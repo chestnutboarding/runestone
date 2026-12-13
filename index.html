@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RuneStone — 2-Bit Ink &amp; Stone Idle MMORPG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ink: #110e0a;
+      --stone-deep: #18140e;
+      --card-stone: #2b241a;
+      --card-stone-bot: #1f1a13;
+      --stone-bevel-hi: #7a6b54;
+      --stone-bevel-lo: #110d09;
+      --border-stone: #5e5342;
+      --ink-black: #060408;
+      --osrs-yellow: #ffe84d;
+      --osrs-orange: #ffaa33;
+      --osrs-green: #34ff96;
+      --text-cream: #fff6e5;
+      --text-muted: #d6c8ae;
+    }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-ink);
+      color: var(--text-cream);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .hidden { display: none !important; }
+    #topStageWrapper { position: relative; width: 100%; flex: 1 1 0%; min-height: 120px; display: flex; flex-direction: column; border-bottom: 3px solid var(--ink-black); box-shadow: inset 0 -1.5px 0 var(--stone-bevel-hi); background: #120f0b; }
+    #stageCanvasWrap { position: relative; flex: 1 1 0%; min-height: 84px; width: 100%; overflow: hidden; }
+    #stageCanvas { width: 100%; height: 100%; display: block; }
+    #stdVitalsRow {
+      background: linear-gradient(180deg, #2d261c 0%, #1c1711 100%);
+      border-top: 2.5px solid var(--ink-black);
+      box-shadow: inset 0 1.5px 0 var(--stone-bevel-hi), inset 0 -1px 0 var(--stone-bevel-lo);
+    }
+    #bottomDeckWrapper { position: relative; flex: 0 0 auto; width: 100%; display: flex; flex-direction: column; background: linear-gradient(180deg, #1a150f 0%, #110d09 100%); overflow: hidden; }
+    #tabContentArea { flex: 0 0 auto; height: 44vh; min-height: 96px; max-height: 76vh; overflow-y: auto; overflow-x: hidden; padding: 10px 12px; transition: height 0.16s ease, padding 0.16s ease; }
+    body.classic-ui-mode #tabContentArea { flex: 1 1 0% !important; height: auto !important; min-height: 0 !important; max-height: none !important; padding: 8px !important; transition: none !important; }
+    #tabContentArea.dragging-menu { transition: none !important; }
+    #tabContentArea.std-menu-collapsed { height: 0 !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; overflow: hidden !important; }
+    .text-zinc-400, .text-zinc-500 { color: #cfc3ab !important; }
+    .text-amber-200\/70, .text-amber-200\/80, .text-amber-100\/80, .text-amber-100\/85 { color: #ede0c6 !important; }
+    #tabContentArea input[type="text"], #tabContentArea input[type="number"], #tabContentArea select, #tabContentArea textarea {
+      background-color: #14100b;
+      color: var(--text-cream);
+      border: 2px solid var(--ink-black);
+      box-shadow: inset 1.5px 1.5px 0 #090705, inset -1px -1px 0 #574c3c;
+      border-radius: 2px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+    }
+    #tabContentArea input:focus, #tabContentArea select:focus, #tabContentArea textarea:focus {
+      outline: none;
+      box-shadow: inset 0 0 0 1.5px var(--osrs-orange), 0 0 0 1px var(--ink-black);
+    }
+    #stdMenuResizeHandle {
+      height: 14px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #3a3124 0%, #211c14 100%);
+      border-top: 2.5px solid var(--ink-black);
+      border-bottom: 2px solid var(--ink-black);
+      box-shadow: inset 0 1px 0 #8a795f;
+      cursor: ns-resize;
+      touch-action: none;
+      user-select: none;
+      z-index: 35;
+    }
+    #stdMenuResizeHandle .std-grab-pill {
+      width: 54px;
+      height: 4px;
+      border-radius: 999px;
+      background: #b5a180;
+      box-shadow: 0 1.5px 0 var(--ink-black);
+      transition: background-color 0.12s ease, width 0.12s ease;
+    }
+    #stdMenuResizeHandle.collapsed .std-grab-pill { background: var(--osrs-orange); width: 62px; }
+    #stdMenuResizeHandle:hover .std-grab-pill, #stdMenuResizeHandle.dragging .std-grab-pill { background: var(--osrs-yellow); width: 72px; }
+    #stdDrawerHeader {
+      background: linear-gradient(180deg, #2b241a 0%, #1b1610 100%);
+      border-bottom: 2.5px solid var(--ink-black);
+      box-shadow: inset 0 1px 0 #73644d;
+      padding: 4px 10px;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    #stdDrawerTitle {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #stdSuperTabBar {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    #stdSuperTabBar::-webkit-scrollbar, #stdNavBar::-webkit-scrollbar { display: none; }
+    #stdDrawerControls {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    #stdDrawerControls .std-snap-btn {
+      padding: 1px 6px;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    #stdNavBar {
+      background: linear-gradient(180deg, #262017 0%, #15110b 100%);
+      border-top: 2.5px solid var(--ink-black);
+      box-shadow: inset 0 1.5px 0 #70624c;
+      padding: 5px 8px max(6px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    #stdNavBar .std-nav-divider {
+      width: 2px;
+      align-self: stretch;
+      margin: 2px 3px;
+      background: linear-gradient(180deg, #6e604b 0%, #060408 100%);
+      border-right: 1px solid #060408;
+      flex-shrink: 0;
+    }
+    #stdNavBar .main-tab-btn {
+      position: relative;
+      flex: 1 1 0%;
+      min-width: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 5px 4px;
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    #stdNavBar .main-tab-btn.tab-active::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: 14%;
+      right: 14%;
+      height: 2.5px;
+      background: var(--osrs-yellow);
+      box-shadow: 0 1px 0 var(--ink-black);
+      border-radius: 1px;
+    }
+    #stdNavBar.drawer-collapsed .main-tab-btn.tab-active {
+      filter: brightness(0.82);
+    }
+    #stdNavBar.drawer-collapsed .main-tab-btn.tab-active::before {
+      opacity: 0.35;
+    }
+    @media (max-width: 768px) {
+      #stdMenuResizeHandle { height: 18px; }
+      #stdVitalsRow { padding: 3px 6px; gap: 4px; font-size: 10px; }
+      #stdDrawerHeader { padding: 4px 6px; gap: 5px; }
+      #stdDrawerTitle { display: none; }
+      #stdDrawerControls .std-snap-btn.std-snap-preset { display: none; }
+      #tabContentArea { padding: 8px; }
+      #stdNavBar {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 3px;
+        padding: 4px 5px max(5px, env(safe-area-inset-bottom));
+      }
+      #stdNavBar .std-nav-divider { display: none; }
+      #stdNavBar .main-tab-btn {
+        padding: 5px 2px;
+        font-size: 9.5px;
+        letter-spacing: 0;
+      }
+      #stdNavBar .main-tab-btn.tab-active::before { top: -3px; }
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .osrs-text-yellow { color: var(--osrs-yellow); text-shadow: 0 1px 0 var(--ink-black), 1px 1px 0 var(--ink-black); }
+    .osrs-text-orange { color: var(--osrs-orange); text-shadow: 0 1px 0 var(--ink-black), 1px 1px 0 var(--ink-black); }
+    .osrs-text-green  { color: var(--osrs-green);  text-shadow: 0 1px 0 var(--ink-black), 1px 1px 0 var(--ink-black); }
+
+    .ink-card {
+      background: linear-gradient(180deg, var(--card-stone) 0%, var(--card-stone-bot) 100%);
+      border: 2.5px solid var(--ink-black);
+      box-shadow: inset 1.5px 1.5px 0 var(--stone-bevel-hi), inset -1.5px -1.5px 0 var(--stone-bevel-lo), 3px 3px 0 var(--ink-black);
+      border-radius: 2px;
+      color: var(--text-cream);
+    }
+    .ink-card .ink-card {
+      background: linear-gradient(180deg, #211c14 0%, #17130d 100%);
+      box-shadow: inset 1.5px 1.5px 0 #5b4f3d, inset -1.5px -1.5px 0 #0c0906, 2.5px 2.5px 0 var(--ink-black);
+    }
+    .ink-btn {
+      background: linear-gradient(180deg, #4b4030 0%, #2d251b 100%);
+      border: 2px solid var(--ink-black);
+      box-shadow: inset 1.5px 1.5px 0 #8f7e63, inset -1.5px -1.5px 0 #16120c, 2.5px 2.5px 0 var(--ink-black);
+      color: var(--text-cream);
+      border-radius: 2px;
+      text-shadow: 1.5px 1.5px 0 var(--ink-black);
+      transition: transform 0.08s ease, filter 0.1s ease, box-shadow 0.08s ease;
+    }
+    .ink-btn:hover {
+      background: linear-gradient(180deg, #594c39 0%, #372d21 100%);
+      box-shadow: inset 0 0 0 1.5px var(--osrs-orange), 2.5px 2.5px 0 var(--ink-black);
+      color: var(--osrs-yellow);
+      transform: translate(-0.5px, -0.5px);
+    }
+    .ink-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: inset 0 0 0 1.5px var(--osrs-yellow), 1px 1px 0 var(--ink-black);
+    }
+    .tab-active {
+      background: linear-gradient(180deg, #94391a 0%, #561d0b 100%) !important;
+      border-color: var(--ink-black) !important;
+      color: var(--osrs-yellow) !important;
+      box-shadow: inset 0 0 0 1.5px var(--osrs-yellow), 2.5px 2.5px 0 var(--ink-black) !important;
+    }
+    .osrs-slot {
+      background: linear-gradient(180deg, #241e16 0%, #18130d 100%);
+      border: 2px solid var(--ink-black);
+      border-radius: 2px;
+      box-shadow: inset 1.5px 1.5px 0 #0d0a07, inset -1.5px -1.5px 0 #5c503e, 2px 2px 0 var(--ink-black);
+      transition: box-shadow 0.1s ease, transform 0.08s ease, background 0.1s ease;
+    }
+    .osrs-slot:hover {
+      background: linear-gradient(180deg, #2e261c 0%, #1f1912 100%);
+      box-shadow: inset 0 0 0 1.5px var(--osrs-orange), 2.5px 2.5px 0 var(--ink-black);
+      transform: translateY(-0.5px);
+    }
+    .osrs-skill-tile {
+      background: linear-gradient(180deg, #352d21 0%, #211b13 100%);
+      border: 2px solid var(--ink-black);
+      border-radius: 2px;
+      box-shadow: inset 1.5px 1.5px 0 #756650, inset -1.5px -1.5px 0 #120e0a, 2.5px 2.5px 0 var(--ink-black);
+    }
+    .osrs-context-menu {
+      background: linear-gradient(180deg, #5d5345 0%, #443c31 100%);
+      border: 2.5px solid var(--ink-black);
+      box-shadow: inset 1.5px 1.5px 0 #948671, inset -1.5px -1.5px 0 #26211a, 4px 4px 0 var(--ink-black);
+      min-width: 185px;
+      z-index: 90;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+    }
+    .osrs-context-header {
+      background-color: var(--ink-black);
+      color: var(--osrs-yellow);
+      font-weight: 800;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-bottom: 1.5px solid #3c3429;
+    }
+    .osrs-context-item {
+      padding: 4px 8px;
+      color: #ffffff;
+      text-shadow: 1.5px 1.5px 0 var(--ink-black);
+      cursor: pointer;
+    }
+    .osrs-context-item:hover {
+      background-color: var(--osrs-yellow);
+      color: var(--ink-black);
+      font-weight: 800;
+      text-shadow: none;
+    }
+    .osrs-hover-tooltip {
+      position: fixed;
+      z-index: 250;
+      pointer-events: none;
+      background: linear-gradient(180deg, #272017 0%, #17120c 100%);
+      border: 2.5px solid var(--ink-black);
+      box-shadow: inset 0 0 0 1.5px var(--osrs-yellow), 4px 4px 0 var(--ink-black);
+      padding: 7px 10px;
+      border-radius: 2px;
+      max-width: min(300px, calc(100vw - 16px));
+      overflow-wrap: break-word;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-cream);
+    }
+    .prayer-emblem-btn {
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #2b241a 0%, #19140e 100%);
+      border: 2px solid var(--ink-black);
+      box-shadow: inset 1.5px 1.5px 0 #6b5e4a, inset -1.5px -1.5px 0 #0e0b08, 2px 2px 0 var(--ink-black);
+      border-radius: 2px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.1s ease;
+    }
+    .prayer-emblem-btn:hover {
+      box-shadow: inset 0 0 0 1.5px var(--osrs-orange), 2px 2px 0 var(--ink-black);
+      transform: translateY(-1px);
+    }
+    .prayer-emblem-active {
+      background: radial-gradient(circle, rgba(255, 232, 77, 0.36) 0%, rgba(128, 46, 18, 0.96) 100%) !important;
+      border-color: var(--ink-black) !important;
+      box-shadow: inset 0 0 0 1.5px var(--osrs-yellow), 2px 2px 0 var(--ink-black) !important;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #14100b; border-left: 1px solid #060408; }
+    ::-webkit-scrollbar-thumb { background: #635643; border: 1px solid #060408; border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--osrs-orange); }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+  <div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-1.5 max-w-sm pointer-events-none"></div>
+  <div id="osrsHoverTooltip" class="hidden osrs-hover-tooltip"></div>
+
+  <!-- TOP HALF: LIVE 2-BIT STAGE CANVAS -->
+  <div id="topStageWrapper" class="relative w-full flex-1 min-h-[120px] bg-[#120f0b] flex flex-col">
+    <div id="stageCanvasWrap" class="relative flex-1 min-h-[84px] w-full overflow-hidden">
+      <canvas id="stageCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+      <div id="stageTopLeftOverlay" class="absolute top-2 left-2 z-20 pointer-events-none space-y-1 max-w-[calc(100%-296px)]">
+        <div class="bg-[#14100c]/95 border-[2.5px] border-[#060408] shadow-[inset_0_0_0_1.5px_#7a6b54,4px_4px_0_#060408] px-3 py-1.5 rounded-[2px] overflow-hidden">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="stageLocationTitle" class="text-[13px] font-extrabold uppercase tracking-wide osrs-text-yellow shrink-0 truncate max-w-[58%]">HOME — WHITECRAG REACH</span>
+            <span id="stageSubTitle" class="text-[11px] font-bold osrs-text-orange min-w-0 truncate">[MINING]</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-semibold text-[#fff6e5] mt-0.5">
+            <span id="identitySummaryText">Nord • Malzorak</span>
+            <span class="text-[#9d8d72]">•</span>
+            <span id="petSummaryText" class="osrs-text-green font-bold">Pet Stone: Fire Imp</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <span id="highRiskBadge" class="hidden px-2 py-0.5 bg-red-950/95 border-2 border-[#060408] shadow-[inset_0_0_0_1px_#ef4444,2.5px_2.5px_0_#060408] rounded-[2px] text-[9px] font-extrabold mono osrs-text-yellow uppercase">☠️ HIGH-RISK ZONE (1.25x SPD / 1.2x LOOT)</span>
+          <span id="emblemStageBadge" class="hidden px-2 py-0.5 bg-rose-950/95 border-2 border-[#060408] shadow-[inset_0_0_0_1px_#fb7185,2.5px_2.5px_0_#060408] rounded-[2px] text-[9px] font-extrabold mono text-rose-200 uppercase">BLOOD EMBLEM +1</span>
+          <span id="shroudImmunityBadge" class="hidden px-2 py-0.5 bg-indigo-950/95 border-2 border-[#060408] shadow-[inset_0_0_0_1px_#818cf8,2.5px_2.5px_0_#060408] rounded-[2px] text-[9px] font-extrabold mono text-indigo-200 uppercase">Shroud Immunity: 8h</span>
+        </div>
+      </div>
+
+      <div id="stageTopRightPlayerBox" class="hidden absolute top-2 right-2 z-20 flex flex-col items-end gap-1"></div>
+      <div id="enemyStatusOverlay" class="absolute top-16 right-2 z-20 flex flex-wrap justify-end gap-1 max-w-md pointer-events-none"></div>
+
+      <div id="ambushBanner" class="hidden absolute inset-x-0 top-12 mx-auto max-w-md z-30 bg-red-950/95 border-2 border-[#060408] shadow-[inset_0_0_0_1.5px_#ffff00,4px_4px_0_#060408] p-2 rounded-[2px] flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase osrs-text-yellow">🗡️ DARK BRETHREN AMBUSH! (<span id="ambushTimerText">7.0s</span>)</div>
+          <div class="text-[10px] text-amber-100">Click Intercept for 0.0s Awake Teammate Peel &amp; Reverse-Plunder!</div>
+        </div>
+        <button onclick="manualInterceptAmbush()" class="ink-btn px-3 py-1 text-xs font-extrabold uppercase tab-active">🛡️ Intercept (0s)</button>
+      </div>
+
+      <div id="hudIdleActivityBar" style="position:absolute;bottom:6px;left:8px;z-index:25;width:min(560px,calc(100% - 16px));pointer-events:none;background:rgba(18,14,10,0.95);border:2.5px solid #060408;border-radius:2px;box-shadow:inset 0 0 0 1px #5e5342,3px 3px 0 #060408;" class="hidden px-2.5 py-1 flex flex-col gap-1 text-[10px] mono">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="hudIdleActivityTitle" class="font-extrabold osrs-text-yellow truncate">⚔️ Idle Activity Active</span>
+            <span id="hudIdleSkillLvlBadge" class="px-1.5 py-0.2 bg-[#1e1a14] border border-[#5b5243] rounded-sm osrs-text-orange font-bold">Lvl 78 (45%)</span>
+          </div>
+          <div id="hudIdleMetricsRow" class="flex flex-wrap items-center gap-2.5 text-amber-100/90">
+            <span id="hudIdleRateMetric">⚡ 0/hr</span>
+            <span class="text-zinc-600">|</span>
+            <span id="hudIdleEtaMetric" class="osrs-text-green">⏱️ ETA: --</span>
+          </div>
+        </div>
+        <div class="w-full flex items-center gap-1.5">
+          <div class="flex-1 h-2 bg-[#090806] border border-[#4a4336] rounded-sm overflow-hidden relative" title="Current Action / Combat Progress">
+            <div id="hudIdleActionFill" class="h-full bg-gradient-to-r from-amber-600 to-yellow-400 transition-all duration-200" style="width: 0%"></div>
+          </div>
+          <div class="w-36 sm:w-48 h-2 bg-[#090806] border border-[#4a4336] rounded-sm overflow-hidden relative" title="Active Skill XP Progress to Next Level">
+            <div id="hudIdleXpFill" class="h-full bg-gradient-to-r from-emerald-700 to-emerald-400 transition-all duration-200" style="width: 50%"></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="stageBottomRightHint" type="button" onclick="this.classList.add('hidden')" data-tip-title="Stage Controls" data-tip-desc="Left-Click or Arrow Keys to walk • Right-Click players or objects for quick actions • Click this badge to hide." class="absolute bottom-1.5 right-2 z-20 bg-[#14100c]/90 hover:bg-[#241e15] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#6b5f4c,2px_2px_0_#060408] px-1.5 py-0.5 rounded-[2px] text-[9px] mono text-amber-200/90 cursor-pointer">
+        ? Controls
+      </button>
+
+      <div id="osrsContextMenu" class="hidden absolute osrs-context-menu"></div>
+    </div>
+
+    <div id="stdVitalsRow" class="bg-[#18140e] border-t-2 border-[#060408] shadow-[inset_0_1px_0_#4a4336] px-2 py-1 flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] flex-shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-[140px]">
+        <div id="stdStripZonePill" class="hidden items-center gap-1.5 px-2 py-0.5 bg-[#120e0a] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#5b5243,2px_2px_0_#060408] rounded-[2px] text-[9.5px] mono text-amber-100/95 truncate max-w-full"></div>
+
+        <div class="w-36 sm:w-44 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#5b5243,2px_2px_0_#060408] h-4 relative overflow-hidden rounded-[2px]" title="Hitpoints &amp; Overheal Crimson Ward">
+          <div id="hpBarFill" class="h-full bg-red-700 transition-all" style="width: 100%"></div>
+          <div id="wardBarFill" class="h-full bg-rose-400/70 absolute top-0 left-0 transition-all" style="width: 0%"></div>
+          <span id="hpBarText" class="absolute inset-0 flex items-center justify-center text-[9px] font-extrabold mono text-white" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">1250 / 1250</span>
+        </div>
+
+        <div class="w-24 sm:w-32 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#5b5243,2px_2px_0_#060408] h-4 relative overflow-hidden rounded-[2px]" title="Sanctuary Prayer Points">
+          <div id="prayerBarFill" class="h-full bg-sky-600 transition-all" style="width: 100%"></div>
+          <span id="prayerBarText" class="absolute inset-0 flex items-center justify-center text-[9px] font-extrabold mono text-white" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">240 / 240</span>
+        </div>
+
+        <div id="specBarContainer" onclick="triggerManualSpec()" class="w-28 sm:w-36 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#f59e0b,2px_2px_0_#060408] h-4 relative overflow-hidden rounded-[2px] cursor-pointer" title="Click to fire Special Attack manually">
+          <div id="specBarFill" class="h-full bg-amber-500 transition-all" style="width: 50%"></div>
+          <span id="specBarText" class="absolute inset-0 flex items-center justify-center text-[9px] font-extrabold mono text-white" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">50% (25% Cost)</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button id="hudAutoModeBtn" onclick="cycleAutoActionMode()" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-extrabold">⏸️ Auto: OFF</button>
+        <button id="hudAutoSpecBtn" onclick="toggleHudAutoSpec()" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold tab-active">⚡ Spec: ON</button>
+        <button id="hudAutoBeltBtn" onclick="toggleHudAutoBelt()" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold tab-active">🧪 Belt: ON</button>
+      </div>
+
+      <div class="flex items-center gap-2 mono text-[9.5px]">
+        <span>🪙 <strong id="hudGoldText" class="osrs-text-yellow">48,500</strong></span>
+        <span>🔒 <strong id="hudEscrowText" class="osrs-text-green">12,000</strong></span>
+        <span>📈 <strong id="hudXpHrText" class="osrs-text-orange">148.5k</strong></span>
+        <button id="stdCollapseToggleBtn" type="button" onclick="if(typeof setStandardMenuCollapsed==='function') setStandardMenuCollapsed(!state.stdMenuCollapsed)" data-tip-title="Toggle Menu Drawer" data-tip-desc="Collapse or expand the bottom menu drawer for a wider view of the 2.5D world." class="ink-btn px-1.5 py-0.5 text-[9.5px] font-extrabold osrs-text-yellow">▾</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM-LOCKED DECK: DRAGGABLE POP-UP MENU WITH TOP HEADER & BALANCED TABS -->
+  <div id="bottomDeckWrapper" class="relative flex-shrink-0 flex flex-col bg-[#14110c] overflow-hidden">
+    <div id="stdMenuResizeHandle" title="Drag up or down to resize • Double-tap to collapse"><span class="std-grab-pill"></span></div>
+
+    <div id="stdDrawerHeader">
+      <span id="stdDrawerTitle" class="osrs-text-yellow">🗺️ Map</span>
+      <div id="stdSuperTabBar"></div>
+      <div id="stdDrawerControls">
+        <button type="button" onclick="if(typeof snapStandardMenuHeight==='function') snapStandardMenuHeight(26)" data-tip-title="Compact Drawer" data-tip-desc="Snap menu height to Compact (26%)" class="ink-btn std-snap-btn std-snap-preset">S</button>
+        <button type="button" onclick="if(typeof snapStandardMenuHeight==='function') snapStandardMenuHeight(46)" data-tip-title="Balanced Split" data-tip-desc="Snap menu height to Balanced 50/50 (46%)" class="ink-btn std-snap-btn std-snap-preset">M</button>
+        <button type="button" onclick="if(typeof snapStandardMenuHeight==='function') snapStandardMenuHeight(68)" data-tip-title="Expanded Drawer" data-tip-desc="Snap menu height to Tall (68%)" class="ink-btn std-snap-btn std-snap-preset">L</button>
+        <button type="button" onclick="if(typeof setStandardMenuCollapsed==='function') setStandardMenuCollapsed(true)" data-tip-title="Collapse Menu" data-tip-desc="Hide menu drawer to view the full 2.5D stage." class="ink-btn std-snap-btn text-amber-200">✕</button>
+      </div>
+    </div>
+
+    <div id="tabContentArea" class="overflow-y-auto p-2.5"></div>
+
+    <div id="stdNavBar" data-nav-order="v4" class="flex-shrink-0">
+      <button data-tab="map" onclick="switchMainTab('map')" data-tip-title="Map" data-tip-desc="Travel across Calderon, 5 Reaches, Activities, Guild Halls, Estates &amp; Wayshrines." class="main-tab-btn ink-btn font-extrabold uppercase tab-active">🗺️ Map</button>
+      <button data-tab="bank" onclick="switchMainTab('bank')" data-tip-title="Bank" data-tip-desc="Deposit and withdraw items (1 / 5 / 10 / All) in your Unified Bank Vault &amp; claim Estate Crates." class="main-tab-btn ink-btn font-extrabold uppercase">🏦 Bank</button>
+      <button data-tab="bag" onclick="switchMainTab('bag')" data-tip-title="Bag" data-tip-desc="28-Slot Bag (Artisan &amp; Bank Modes), 3 Style-Locked Equipment Slots, Relics, Druid Belt &amp; Prayers." class="main-tab-btn ink-btn font-extrabold uppercase">🎒 Bag</button>
+      <button data-tab="skills" onclick="switchMainTab('skills')" data-tip-title="Skills" data-tip-desc="Inspect all 21 uncapped Skills, 24 Gold Buffs &amp; 10 Vocations." class="main-tab-btn ink-btn font-extrabold uppercase">📊 Skills</button>
+      <button data-tab="quests" onclick="switchMainTab('quests')" data-tip-title="Quests" data-tip-desc="Track 20 Milestone Quests, 16 Crucible Rites &amp; Collections." class="main-tab-btn ink-btn font-extrabold uppercase">📜 Quests</button>
+      <span class="std-nav-divider" aria-hidden="true"></span>
+      <button data-tab="market" onclick="switchMainTab('market')" data-tip-title="Market" data-tip-desc="Buy and sell tradable gear, resources, relics &amp; cosmetics on the Calderon Market Offer Book." class="main-tab-btn ink-btn font-extrabold uppercase">⚖️ Market</button>
+      <button data-tab="clan" onclick="switchMainTab('clan')" data-tip-title="Clan" data-tip-desc="Manage your Clan roster, Citadel upgrades, passive clan buffs &amp; Clan Wars." class="main-tab-btn ink-btn font-extrabold uppercase">🏰 Clan</button>
+      <button data-tab="wiki" onclick="switchMainTab('wiki')" data-tip-title="Wiki" data-tip-desc="Search all 72 official RuneStone Codex articles, formulas, drop rates &amp; skill guides." class="main-tab-btn ink-btn font-extrabold uppercase">📖 Wiki</button>
+      <button data-tab="hiscores" onclick="switchMainTab('hiscores')" data-tip-title="Hiscores" data-tip-desc="Global Skill Rankings, Outer Marches PKs, Bounties, Staked Duels, Pet Battles &amp; Boss Hiscores." class="main-tab-btn ink-btn font-extrabold uppercase">🏆 Hiscores</button>
+      <button data-tab="chat" onclick="switchMainTab('chat')" data-tip-title="Chat" data-tip-desc="Public, Local, Party, Clan &amp; Game Log channels plus In-Game Hans assistant." class="main-tab-btn ink-btn font-extrabold uppercase">💬 Chat</button>
+      <button data-tab="settings" onclick="switchMainTab('settings')" data-tip-title="Settings" data-tip-desc="Switch Standard / Classical UI, audio, save backups &amp; visual options." class="main-tab-btn ink-btn font-extrabold uppercase">⚙️</button>
+    </div>
+
+    <div id="charCreationModal" class="hidden absolute inset-0 z-40 bg-[#14110c] p-3 overflow-y-auto">
+      <div id="charCreationAccordionBody" class="space-y-3 pb-4"></div>
+    </div>
+  </div>
+
+  <!-- Player-to-Player Trade Modal -->
+  <div id="tradeModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="ink-card max-w-md w-full p-4 space-y-3 text-xs border-2 border-[#060408] shadow-[inset_0_0_0_1.5px_#ffff00,4px_4px_0_#060408]">
+      <div class="flex items-center justify-between border-b border-[#4a4336] pb-2">
+        <h3 id="tradeHeaderTitle" class="font-extrabold uppercase osrs-text-yellow">🤝 Player Trade</h3>
+        <button onclick="closeTradeModal()" class="ink-btn px-2 py-0.5 text-[10px]">✕ Close</button>
+      </div>
+      <div id="tradeModalBody" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-[#4a4336]">
+        <button onclick="closeTradeModal()" class="ink-btn px-3 py-1.5 font-bold">Decline</button>
+        <button onclick="acceptPlayerTrade()" class="ink-btn px-4 py-1.5 font-extrabold uppercase tab-active">✅ Accept Trade</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data_catalogs.js"></script>
+  <script src="wiki_codex.js"></script>
+  <script src="engine_core.js"></script>
+  <script src="ui_renderer.js"></script>
+</body>
+</html>
