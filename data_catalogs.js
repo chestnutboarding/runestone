@@ -6035,7 +6035,7 @@ function processIncomingRelayEnvelope(raw) {
   let msg = raw;
   if (typeof raw === 'string') { try { msg = JSON.parse(raw); } catch (e) { return; } }
   if (!msg || typeof msg !== 'object') return;
-  const myName = (typeof state !== 'undefined' && state.identity?.name) || 'Sovereign_Tyler';
+  const myName = (typeof state !== 'undefined' && (state.activeAccountUser || state.identity?.name)) || '';
   const myKey = String(myName).toLowerCase().replace(/[^a-z0-9_-]/g, '');
 
   if (msg.type === 'PONG' && msg.ts) { window._rsRelayMeta.latencyMs = Math.max(1, Date.now() - msg.ts); return; }
@@ -6164,6 +6164,15 @@ function disconnectCloudRelay(manual = true) {
   if (typeof state !== 'undefined' && state.activeTab === 'settings' && typeof renderActiveTab === 'function') renderActiveTab();
 }
 
+function isRuneStoneLocalDevOrigin() {
+  try {
+    const proto = String((typeof window !== 'undefined' && window.location && window.location.protocol) || '');
+    const host = String((typeof window !== 'undefined' && window.location && window.location.hostname) || '').toLowerCase();
+    return proto === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  } catch (e) { return false; }
+}
+if (typeof window !== 'undefined') window.isRuneStoneLocalDevOrigin = isRuneStoneLocalDevOrigin;
+
 function connectCloudRelay(urlOverride) {
   clearTimeout(window._rsWsReconnectTimer);
   const cfg = window.getCloudRelayConfig();
@@ -6175,17 +6184,28 @@ function connectCloudRelay(urlOverride) {
     if (typeof showToast === 'function') showToast('Relay URL must start with wss:// or ws://', 'border-red-500');
     return false;
   }
+  let resolvedUrl = rawUrl;
+  const isHttpsPage = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
+  if (isHttpsPage && /^ws:\/\//i.test(resolvedUrl)) {
+    if (/^ws:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(resolvedUrl)) {
+      window._rsRelayMeta.lastErr = 'Insecure ws:// local relay blocked on HTTPS page (use wss://)';
+      if (typeof showToast === 'function') showToast('Use a wss:// relay URL on HTTPS pages', 'border-red-500');
+      return false;
+    }
+    resolvedUrl = resolvedUrl.replace(/^ws:\/\//i, 'wss://');
+  }
   const activeRoom = (typeof window.getCurrentStageRoomKey === 'function' && typeof state !== 'undefined' && state.charCreated) ? window.getCurrentStageRoomKey() : (cfg.room || 'calderon');
-  const uName = (typeof state !== 'undefined' && (state.activeAccountUser || state.identity?.name)) || 'Sovereign_Tyler';
-  const uKey = String(uName).toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  window.saveCloudRelayConfig({ url: rawUrl, autoConnect: true });
+  const uName = String((typeof state !== 'undefined' && (state.activeAccountUser || state.identity?.name)) || '').trim();
+  if (!uName) return false;
+  const uKey = uName.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  window.saveCloudRelayConfig({ url: resolvedUrl, autoConnect: true });
   if (window._rsWsRelay) { try { window._rsWsRelay.onclose = null; window._rsWsRelay.close(); } catch (e) {} }
   try {
-    const sep = rawUrl.includes('?') ? '&' : '?';
+    const sep = resolvedUrl.includes('?') ? '&' : '?';
     let storedWsTok = '';
     try { storedWsTok = localStorage.getItem('runestone_cloud_session_token_v1') || ''; } catch (e) {}
     const wsTok = window._rsCloudSessionToken || storedWsTok;
-    const ws = new WebSocket(`${rawUrl}${sep}room=${encodeURIComponent(activeRoom)}&user=${encodeURIComponent(uKey)}${wsTok ? '&token=' + encodeURIComponent(wsTok) : ''}`);
+    const ws = new WebSocket(`${resolvedUrl}${sep}room=${encodeURIComponent(activeRoom)}&user=${encodeURIComponent(uKey)}${wsTok ? '&token=' + encodeURIComponent(wsTok) : ''}`);
     window._rsWsRelay = ws; window._rsWsConnectedRoom = activeRoom;
     window._rsRelayMeta.status = 'connecting'; window._rsRelayMeta.lastErr = '';
     ws.onopen = () => {
@@ -6220,7 +6240,7 @@ function connectCloudRelay(urlOverride) {
 }
 
 function broadcastWorldEvent(evtType, payload) {
-  const sender = (typeof state !== 'undefined' && state.identity?.name) || 'Sovereign_Tyler';
+  const sender = (typeof state !== 'undefined' && (state.activeAccountUser || state.identity?.name)) || 'Adventurer';
   const env = { msgId: `${sender}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, evtType, payload, sender, room: window.getCloudRelayConfig().room, ts: Date.now() };
   window._rsRelaySeenIds.add(env.msgId);
   if (window._rsRelaySeenIds.size > 400) window._rsRelaySeenIds.delete(window._rsRelaySeenIds.values().next().value);
@@ -6239,7 +6259,10 @@ function initLiveMultiplayerSyncEngine() {
   window.broadcastWorldEvent = broadcastWorldEvent;
   const getWorkerHttpBase = () => {
     const u = String(window.getCloudRelayConfig().url || '').trim();
-    return (u.startsWith('wss://') || u.startsWith('ws://')) ? u.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/(?:ws|party\/[^?]*).*$/i, '') : '';
+    const isHttpsPage = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
+    if (!/^wss?:\/\//i.test(u)) return '';
+    if (isHttpsPage && /^ws:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(u)) return '';
+    return u.replace(/^wss:/i, 'https:').replace(/^ws:/i, isHttpsPage ? 'https:' : 'http:').replace(/\/(?:ws|party\/[^?]*).*$/i, '');
   };
   window.cloudAuthLoginOrRegister = async function (username, password, mode = 'login') {
     const httpBase = getWorkerHttpBase(); if (!httpBase) return { ok: false, unconfigured: true };
@@ -6268,9 +6291,11 @@ function initLiveMultiplayerSyncEngine() {
     const roomKey = typeof window.getCurrentStageRoomKey === 'function' ? window.getCurrentStageRoomKey() : (state.stage?.mode || 'calderon');
     const tel = typeof computeTelemetry === 'function' ? computeTelemetry() : { maxHit: 18, atkSpeedSec: 2.2 };
     const cmb = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3 };
+    const uName = String(state.activeAccountUser || state.identity?.name || '').trim();
+    if (!uName) return null;
     let saveObj = {}; try { saveObj = JSON.parse(localStorage.getItem('runestone_save_v2') || '{}'); } catch (e) {}
     const body = {
-      username: state.activeAccountUser || state.identity?.name || 'Sovereign_Tyler',
+      username: uName,
       roomKey, prevRoomKey: window._rsLastCloudSavedRoom || roomKey, stageMode: state.stage?.mode || 'calderon',
       gx: state.stage?.playerTile?.x ?? 66, gy: state.stage?.playerTile?.y ?? 66,
       combatLevel: cmb.combatLevel || 3, autoActionMode: state.autoActionMode || 0,
@@ -6321,7 +6346,8 @@ function initLiveMultiplayerSyncEngine() {
       const pr = typeof computePlayerPowerRating === 'function' ? computePlayerPowerRating() : { total: 1000 };
       const sType = (bs && (bs.skullSec || 0) > 0 && bs.skullType !== 'none') ? bs.skullType : 'none';
       const rLvl = sType === 'red' ? Math.max(1, Math.min(10, bs.redSkullLevel || state.stage?.bloodEmblem || 1)) : (state.stage?.bloodEmblem || 0);
-      const uName = state.activeAccountUser || state.identity?.name || 'Sovereign_Tyler';
+      const uName = String(state.activeAccountUser || state.identity?.name || '').trim();
+      if (!uName) return;
       const tel = typeof computeTelemetry === 'function' ? computeTelemetry() : { maxHit: 18, atkSpeedSec: 2.2 };
       window.broadcastWorldEvent('PRESENCE', {
         actor: {

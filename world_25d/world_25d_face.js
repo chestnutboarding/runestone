@@ -94,6 +94,12 @@
 
 function makeChibiFaceTextures(r, isFem, hasBeard, eyeStyleOpt, eyeColorOpt) {
   if (!r) return { mapTex: null, emitTex: null };
+  r = {
+    skin: r.skin || '#e8c4a4', skinDk: r.skinDk || r.skin || '#c89878', blush: r.blush || '#d97e68',
+    hairMid: r.hairMid || '#3d2c1e', hairRoot: r.hairRoot || '#1c140e',
+    eyeGlow: r.eyeGlow || '#b8f5ff', eyeMid: r.eyeMid || '#44ccff', eyeTop: r.eyeTop || '#0d4e78',
+    snout: Boolean(r.snout), scar: Boolean(r.scar), slit: Boolean(r.slit)
+  };
   const eyeStyle = String(eyeStyleOpt || (typeof state !== 'undefined' && state?.identity?.eyeStyle) || 'B3');
   let eyeGlow = r.eyeGlow, eyeMid = r.eyeMid, eyeTop = r.eyeTop;
   const eCol = eyeColorOpt || (typeof state !== 'undefined' && state?.identity?.eyeColor) || 'race';
@@ -106,6 +112,14 @@ function makeChibiFaceTextures(r, isFem, hasBeard, eyeStyleOpt, eyeColorOpt) {
     } catch (e) {}
   }
 
+  const fCache = makeChibiFaceTextures._cache || (makeChibiFaceTextures._cache = new Map());
+  const fKey = [r.skin, r.skinDk, r.blush, r.hairMid, r.hairRoot, r.snout ? 1 : 0, r.scar ? 1 : 0, r.slit ? 1 : 0, isFem ? 1 : 0, hasBeard ? 1 : 0, eyeStyle, eyeGlow, eyeMid, eyeTop].join('|');
+  if (fCache.has(fKey)) {
+    const hit = fCache.get(fKey);
+    fCache.delete(fKey);
+    fCache.set(fKey, hit);
+    return hit;
+  }
   const W = 1024, H = 512, cx = 512;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const ec = document.createElement('canvas'); ec.width = W; ec.height = H; const eg = ec.getContext('2d');
@@ -387,8 +401,24 @@ function makeChibiFaceTextures(r, isFem, hasBeard, eyeStyleOpt, eyeColorOpt) {
     g.beginPath(); g.moveTo(cx - 6, my + 9); g.quadraticCurveTo(cx, my + 11.5, cx + 6, my + 9); g.stroke();
   }
   const mapTex = new THREE.CanvasTexture(c); mapTex.encoding = THREE.sRGBEncoding; mapTex.wrapS = THREE.RepeatWrapping; mapTex.wrapT = THREE.ClampToEdgeWrapping; mapTex.anisotropy = 4;
+  mapTex._rsShared = true; mapTex.userData._rsShared = true;
   const emitTex = new THREE.CanvasTexture(ec); emitTex.encoding = THREE.sRGBEncoding; emitTex.wrapS = THREE.RepeatWrapping; emitTex.wrapT = THREE.ClampToEdgeWrapping;
-  return { mapTex, emitTex };
+  emitTex._rsShared = true; emitTex.userData._rsShared = true;
+  const pair = { mapTex, emitTex };
+  if (fCache.size >= 48) {
+    const oldK = fCache.keys().next().value;
+    const oldV = fCache.get(oldK);
+    fCache.delete(oldK);
+    if (oldV) {
+      [oldV.mapTex, oldV.emitTex].forEach(tx => {
+        if (!tx) return;
+        try { if (tx.image && typeof tx.image.width === 'number') { tx.image.width = 0; tx.image.height = 0; } } catch (e) {}
+        try { tx.dispose(); } catch (e) {}
+      });
+    }
+  }
+  fCache.set(fKey, pair);
+  return pair;
 }
 
   window.RS25D_FACE = { _v1: true, paintWhiteOutlineEye, makeChibiFaceTextures };

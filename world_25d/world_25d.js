@@ -63,7 +63,7 @@ const BIOME_PALETTES = {
 
 function makeSmoothOutlineMesh(srcGeo, width, inkCol) {
   const wIn = width ?? 0.015, colIn = inkCol ?? 0x07050a;
-  const posAttr = srcGeo.attributes?.position, nrmAttr = srcGeo.attributes?.normal;
+  const posAttr = srcGeo?.attributes?.position, nrmAttr = srcGeo?.attributes?.normal;
   if (!posAttr || !nrmAttr) return new THREE.Group();
   if (!srcGeo.boundingBox) srcGeo.computeBoundingBox();
   const bb = srcGeo.boundingBox;
@@ -162,6 +162,7 @@ function applyBorderlandsShader(mat, opts) {
 function makeGrainTex(size, base, amp, cracks = false) {
   const seed = typeof cracks === 'number' ? cracks : (cracks ? 1 : 0), S = seed > 0 ? 512 : Math.max(128, size);
   const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  if (!g) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
   let s = (seed + 1) * 7919 + 1337; const rnd = () => { s = (s * 48271 + 17) % 2147483647; return s / 2147483647; };
   const wrapDraw = (fn) => { for (let oy = -S; oy <= S; oy += S) for (let ox = -S; ox <= S; ox += S) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
   const inkLine = (x0, y0, x1, y1, w, col = '#464052') => {
@@ -245,9 +246,9 @@ function hookStageTerrain() {
     const vig = document.getElementById('rs25dVig');
     if (vig) { vig.style.display = 'block'; vig.style.background = 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(28,14,12,0.34) 100%)'; }
     if (!api.stoneTexList || api.stoneTexList.length === 0) {
-      api.stoneTexList = [1, 2, 3, 4].map(n => { const tx = makeGrainTex(128, 136, 26, n); tx.anisotropy = 1; return tx; });
+      api.stoneTexList = [1, 2, 3, 4].map(n => { const tx = makeGrainTex(128, 136, 26, n); tx.anisotropy = 1; tx._rsShared = true; return tx; });
     } else {
-      api.stoneTexList.forEach(tx => { tx.anisotropy = 1; });
+      api.stoneTexList.forEach(tx => { tx.anisotropy = 1; tx._rsShared = true; });
     }
     if (api._hemiLight) { api._hemiLight.color.setHex(0xd69f84); api._hemiLight.groundColor.setHex(0x5c4146); api._hemiLight.intensity = 0.82; }
     if (api._keyLight) { api._keyLight.color.setHex(0xffa24c); api._keyLight.intensity = 2.38; api._keyLight.castShadow = false; }
@@ -267,7 +268,7 @@ function hookStageTerrain() {
       const key = BIOME_PALETTES[rawBio] ? rawBio : 'calderon';
       if (key === api._lastBiomeKey) return;
       api._lastBiomeKey = key; const p = BIOME_PALETTES[key];
-      scene.background.setHex(p.bg);
+      if (scene.background?.setHex) scene.background.setHex(p.bg);
       if (scene.fog) { scene.fog.color.setHex(p.fog); scene.fog.density = key === 'cabin' ? 0.0024 : 0.0038; }
       if (api._floorMats) api._floorMats.forEach((m, i) => m.color.setHex(p.slabs[i % p.slabs.length]));
       if (api._trimMat) api._trimMat.color.setHex(p.trim);
@@ -276,70 +277,83 @@ function hookStageTerrain() {
       if (api._rimLight) { api._rimLight.color.setHex(p.rim); api._rimLight.intensity = 0.58; }
     };
     api._lastBiomeKey = '';
+    api._archCanvasCache = {};
+    api._archTexCache = {};
     api.makeInkArchTex = function (kind, opts = {}) {
-      const W = opts.w || 256, H = opts.h || 256, c = document.createElement('canvas'); c.width = W; c.height = H;
-      const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
-      if (kind === 'plaster_timber') {
-        g.fillStyle = opts.plaster || '#a39381'; g.fillRect(0, 0, W, H);
-        const grime = g.createLinearGradient(0, 0, 0, H);
-        grime.addColorStop(0, 'rgba(14,10,12,0.34)'); grime.addColorStop(0.22, 'rgba(14,10,12,0.0)');
-        grime.addColorStop(0.68, 'rgba(18,12,10,0.06)'); grime.addColorStop(1, 'rgba(12,9,10,0.44)');
-        g.fillStyle = grime; g.fillRect(0, 0, W, H);
-        g.strokeStyle = 'rgba(12,9,14,0.48)'; g.lineWidth = 1.9;
-        for (let i = 0; i < 28; i++) { const hx = ((i * 53) % (W - 36)) + 14, hy = ((i * 89) % (H - 36)) + 14; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(hx + t * 4.5, hy); g.lineTo(hx + t * 4.5 + 10, hy + 10); g.stroke(); } }
-        g.strokeStyle = 'rgba(11,8,12,0.78)'; g.lineWidth = 2.0;
-        for (let k = 0; k < 5; k++) { const cx = ((k * 67 + 28) % (W - 44)) + 20, cy = ((k * 83 + 22) % (H - 54)) + 18; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 12, cy + 16); g.lineTo(cx + 4, cy + 31); g.lineTo(cx + 18, cy + 44); g.stroke(); }
-        const beam = opts.beam || '#3b281c', bw = Math.max(12, Math.round(W * 0.075)); g.fillStyle = beam;
-        g.fillRect(0, 0, W, bw); g.fillRect(0, H - bw, W, bw); g.fillRect(0, Math.round(H * 0.5) - Math.round(bw * 0.5), W, bw);
-        g.fillRect(0, 0, bw, H); g.fillRect(W - bw, 0, bw, H); g.fillRect(Math.round(W * 0.5) - Math.round(bw * 0.5), 0, bw, H);
-        g.strokeStyle = beam; g.lineWidth = bw * 0.85; g.beginPath(); g.moveTo(bw, H * 0.5); g.lineTo(W * 0.5, bw); g.moveTo(W - bw, H * 0.5); g.lineTo(W * 0.5, bw); g.stroke();
-        g.strokeStyle = '#0b090c'; g.lineWidth = 3.4;
-        g.strokeRect(bw, bw, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5); g.strokeRect(W * 0.5 + bw * 0.5, bw, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5);
-        g.strokeRect(bw, H * 0.5 + bw * 0.5, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5); g.strokeRect(W * 0.5 + bw * 0.5, H * 0.5 + bw * 0.5, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5);
-        g.fillStyle = '#0b090c';
-        [[bw * 0.5, bw * 0.5], [W * 0.5, bw * 0.5], [W - bw * 0.5, bw * 0.5], [bw * 0.5, H * 0.5], [W * 0.5, H * 0.5], [W - bw * 0.5, H * 0.5], [bw * 0.5, H - bw * 0.5], [W * 0.5, H - bw * 0.5], [W - bw * 0.5, H - bw * 0.5]].forEach(([rx, ry]) => { g.beginPath(); g.arc(rx, ry, 3.0, 0, Math.PI * 2); g.fill(); });
-      } else if (kind === 'shingles') {
-        const rows = 8, cols = 6, rw = W / cols, rh = H / rows, cA = opts.colA || '#5c3127', cB = opts.colB || '#4a261f';
-        g.fillStyle = '#0b090c'; g.fillRect(0, 0, W, H);
-        for (let r = 0; r < rows; r++) { const y = r * rh, off = (r % 2) * (rw * 0.5); for (let col = -1; col <= cols; col++) { const x = off + col * rw, shade = ((r * 5 + col * 3) & 3) === 0 ? '#3d221c' : ((r + col) % 2 === 0 ? cA : cB);
-          g.fillStyle = shade; g.fillRect(x + 1.5, y + 1.5, rw - 3, rh - 3);
-          g.fillStyle = 'rgba(245,212,176,0.18)'; g.fillRect(x + 2, y + 2, rw - 4, 2.2);
-          g.fillStyle = 'rgba(10,7,10,0.34)'; g.fillRect(x + 2, y + rh - 5.5, rw - 4, 3.8);
-          g.strokeStyle = '#0b090c'; g.lineWidth = 2.9; g.strokeRect(x + 1, y + 1, rw - 2, rh - 2);
-          if (((r * 7 + col * 11) & 3) === 1) { g.strokeStyle = 'rgba(11,9,12,0.58)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x + rw * 0.35, y + rh - 2); g.lineTo(x + rw * 0.48, y + rh * 0.52); g.stroke(); } } }
-      } else if (kind === 'awning') {
-        const stripes = 8, sw = W / stripes, cA = opts.colA || '#9e3422', cB = opts.colB || '#d1c3ac';
-        for (let i = 0; i < stripes; i++) { g.fillStyle = i % 2 === 0 ? cA : cB; g.fillRect(i * sw, 0, sw, H); g.strokeStyle = '#0b090c'; g.lineWidth = 3.0; g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, H); g.stroke(); }
-        g.fillStyle = 'rgba(12,9,10,0.34)'; g.fillRect(0, H - 22, W, 22);
-        g.strokeStyle = 'rgba(11,9,12,0.50)'; g.lineWidth = 1.6;
-        for (let i = 0; i < stripes; i++) { g.beginPath(); g.moveTo(i * sw + sw * 0.5, 6); g.lineTo(i * sw + sw * 0.5, H - 16); g.stroke(); }
-        g.strokeStyle = '#0b090c'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, H - 2); g.lineTo(W, H - 2); g.stroke();
-      } else if (kind === 'woven_rug') {
-        g.fillStyle = '#ddd5c8'; g.fillRect(0, 0, W, H);
-        g.strokeStyle = 'rgba(14,10,16,0.16)'; g.lineWidth = 1.2;
-        for (let y = 4; y < H; y += 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-        g.strokeStyle = 'rgba(255,248,236,0.18)'; g.lineWidth = 1.0;
-        for (let x = 4; x < W; x += 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-        g.strokeStyle = 'rgba(12,9,14,0.34)'; g.lineWidth = 1.8;
-        for (let x = 24; x < W - 16; x += 48) for (let y = 24; y < H - 16; y += 48) {
-          g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x + 14, y); g.lineTo(x, y + 14); g.lineTo(x - 14, y); g.closePath(); g.stroke();
+      const W = opts.w || 256, H = opts.h || 256;
+      const cKey = [kind, W, H, opts.plaster || '', opts.beam || '', opts.colA || '', opts.colB || ''].join('|');
+      const tKey = opts.unique ? '' : (cKey + '|' + (opts.repX || 1) + '|' + (opts.repY || 1));
+      if (tKey && api._archTexCache[tKey]) return api._archTexCache[tKey];
+      let c = api._archCanvasCache[cKey];
+      if (!c) {
+        c = api._archCanvasCache[cKey] = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d');
+        if (!g) { const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; if (tKey) { tx._rsShared = true; api._archTexCache[tKey] = tx; } return tx; }
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        if (kind === 'plaster_timber') {
+          g.fillStyle = opts.plaster || '#a39381'; g.fillRect(0, 0, W, H);
+          const grime = g.createLinearGradient(0, 0, 0, H);
+          grime.addColorStop(0, 'rgba(14,10,12,0.34)'); grime.addColorStop(0.22, 'rgba(14,10,12,0.0)');
+          grime.addColorStop(0.68, 'rgba(18,12,10,0.06)'); grime.addColorStop(1, 'rgba(12,9,10,0.44)');
+          g.fillStyle = grime; g.fillRect(0, 0, W, H);
+          g.strokeStyle = 'rgba(12,9,14,0.48)'; g.lineWidth = 1.9;
+          for (let i = 0; i < 28; i++) { const hx = ((i * 53) % (W - 36)) + 14, hy = ((i * 89) % (H - 36)) + 14; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(hx + t * 4.5, hy); g.lineTo(hx + t * 4.5 + 10, hy + 10); g.stroke(); } }
+          g.strokeStyle = 'rgba(11,8,12,0.78)'; g.lineWidth = 2.0;
+          for (let k = 0; k < 5; k++) { const cx = ((k * 67 + 28) % (W - 44)) + 20, cy = ((k * 83 + 22) % (H - 54)) + 18; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 12, cy + 16); g.lineTo(cx + 4, cy + 31); g.lineTo(cx + 18, cy + 44); g.stroke(); }
+          const beam = opts.beam || '#3b281c', bw = Math.max(12, Math.round(W * 0.075)); g.fillStyle = beam;
+          g.fillRect(0, 0, W, bw); g.fillRect(0, H - bw, W, bw); g.fillRect(0, Math.round(H * 0.5) - Math.round(bw * 0.5), W, bw);
+          g.fillRect(0, 0, bw, H); g.fillRect(W - bw, 0, bw, H); g.fillRect(Math.round(W * 0.5) - Math.round(bw * 0.5), 0, bw, H);
+          g.strokeStyle = beam; g.lineWidth = bw * 0.85; g.beginPath(); g.moveTo(bw, H * 0.5); g.lineTo(W * 0.5, bw); g.moveTo(W - bw, H * 0.5); g.lineTo(W * 0.5, bw); g.stroke();
+          g.strokeStyle = '#0b090c'; g.lineWidth = 3.4;
+          g.strokeRect(bw, bw, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5); g.strokeRect(W * 0.5 + bw * 0.5, bw, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5);
+          g.strokeRect(bw, H * 0.5 + bw * 0.5, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5); g.strokeRect(W * 0.5 + bw * 0.5, H * 0.5 + bw * 0.5, W * 0.5 - bw * 1.5, H * 0.5 - bw * 1.5);
+          g.fillStyle = '#0b090c';
+          [[bw * 0.5, bw * 0.5], [W * 0.5, bw * 0.5], [W - bw * 0.5, bw * 0.5], [bw * 0.5, H * 0.5], [W * 0.5, H * 0.5], [W - bw * 0.5, H * 0.5], [bw * 0.5, H - bw * 0.5], [W * 0.5, H - bw * 0.5], [W - bw * 0.5, H - bw * 0.5]].forEach(([rx, ry]) => { g.beginPath(); g.arc(rx, ry, 3.0, 0, Math.PI * 2); g.fill(); });
+        } else if (kind === 'shingles') {
+          const rows = 8, cols = 6, rw = W / cols, rh = H / rows, cA = opts.colA || '#5c3127', cB = opts.colB || '#4a261f';
+          g.fillStyle = '#0b090c'; g.fillRect(0, 0, W, H);
+          for (let r = 0; r < rows; r++) { const y = r * rh, off = (r % 2) * (rw * 0.5); for (let col = -1; col <= cols; col++) { const x = off + col * rw, shade = ((r * 5 + col * 3) & 3) === 0 ? '#3d221c' : ((r + col) % 2 === 0 ? cA : cB);
+            g.fillStyle = shade; g.fillRect(x + 1.5, y + 1.5, rw - 3, rh - 3);
+            g.fillStyle = 'rgba(245,212,176,0.18)'; g.fillRect(x + 2, y + 2, rw - 4, 2.2);
+            g.fillStyle = 'rgba(10,7,10,0.34)'; g.fillRect(x + 2, y + rh - 5.5, rw - 4, 3.8);
+            g.strokeStyle = '#0b090c'; g.lineWidth = 2.9; g.strokeRect(x + 1, y + 1, rw - 2, rh - 2);
+            if (((r * 7 + col * 11) & 3) === 1) { g.strokeStyle = 'rgba(11,9,12,0.58)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x + rw * 0.35, y + rh - 2); g.lineTo(x + rw * 0.48, y + rh * 0.52); g.stroke(); } } }
+        } else if (kind === 'awning') {
+          const stripes = 8, sw = W / stripes, cA = opts.colA || '#9e3422', cB = opts.colB || '#d1c3ac';
+          for (let i = 0; i < stripes; i++) { g.fillStyle = i % 2 === 0 ? cA : cB; g.fillRect(i * sw, 0, sw, H); g.strokeStyle = '#0b090c'; g.lineWidth = 3.0; g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, H); g.stroke(); }
+          g.fillStyle = 'rgba(12,9,10,0.34)'; g.fillRect(0, H - 22, W, 22);
+          g.strokeStyle = 'rgba(11,9,12,0.50)'; g.lineWidth = 1.6;
+          for (let i = 0; i < stripes; i++) { g.beginPath(); g.moveTo(i * sw + sw * 0.5, 6); g.lineTo(i * sw + sw * 0.5, H - 16); g.stroke(); }
+          g.strokeStyle = '#0b090c'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, H - 2); g.lineTo(W, H - 2); g.stroke();
+        } else if (kind === 'woven_rug') {
+          g.fillStyle = '#ddd5c8'; g.fillRect(0, 0, W, H);
+          g.strokeStyle = 'rgba(14,10,16,0.16)'; g.lineWidth = 1.2;
+          for (let y = 4; y < H; y += 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+          g.strokeStyle = 'rgba(255,248,236,0.18)'; g.lineWidth = 1.0;
+          for (let x = 4; x < W; x += 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+          g.strokeStyle = 'rgba(12,9,14,0.34)'; g.lineWidth = 1.8;
+          for (let x = 24; x < W - 16; x += 48) for (let y = 24; y < H - 16; y += 48) {
+            g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x + 14, y); g.lineTo(x, y + 14); g.lineTo(x - 14, y); g.closePath(); g.stroke();
+          }
+          g.strokeStyle = 'rgba(222,188,116,0.52)'; g.lineWidth = 5.0; g.strokeRect(11, 11, W - 22, H - 22);
+          g.strokeStyle = '#0b090c'; g.lineWidth = 3.2; g.strokeRect(4, 4, W - 8, H - 8);
+          g.lineWidth = 2.0; g.strokeRect(18, 18, W - 36, H - 36);
+          g.strokeStyle = 'rgba(11,8,14,0.44)'; g.lineWidth = 1.5;
+          for (let i = 0; i < 20; i++) { const hx = ((i * 59) % (W - 44)) + 22, hy = ((i * 83) % (H - 44)) + 22; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(hx + t * 4, hy); g.lineTo(hx + t * 4 + 7, hy + 7); g.stroke(); } }
+        } else if (kind === 'felt_cloth') {
+          g.fillStyle = '#d6dcd4'; g.fillRect(0, 0, W, H);
+          g.strokeStyle = 'rgba(10,16,12,0.14)'; g.lineWidth = 1.1;
+          for (let i = 0; i < W; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(W, i); g.stroke(); }
+          g.strokeStyle = 'rgba(10,8,12,0.42)'; g.lineWidth = 2.4; g.strokeRect(3, 3, W - 6, H - 6);
+          g.strokeStyle = 'rgba(222,192,120,0.40)'; g.lineWidth = 2.0; g.strokeRect(10, 10, W - 20, H - 20);
+          g.strokeStyle = 'rgba(11,9,14,0.38)'; g.lineWidth = 1.4;
+          for (let i = 0; i < 24; i++) { const hx = ((i * 47) % (W - 32)) + 16, hy = ((i * 71) % (H - 32)) + 16; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 8, hy + 6); g.stroke(); }
         }
-        g.strokeStyle = 'rgba(222,188,116,0.52)'; g.lineWidth = 5.0; g.strokeRect(11, 11, W - 22, H - 22);
-        g.strokeStyle = '#0b090c'; g.lineWidth = 3.2; g.strokeRect(4, 4, W - 8, H - 8);
-        g.lineWidth = 2.0; g.strokeRect(18, 18, W - 36, H - 36);
-        g.strokeStyle = 'rgba(11,8,14,0.44)'; g.lineWidth = 1.5;
-        for (let i = 0; i < 20; i++) { const hx = ((i * 59) % (W - 44)) + 22, hy = ((i * 83) % (H - 44)) + 22; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(hx + t * 4, hy); g.lineTo(hx + t * 4 + 7, hy + 7); g.stroke(); } }
-      } else if (kind === 'felt_cloth') {
-        g.fillStyle = '#d6dcd4'; g.fillRect(0, 0, W, H);
-        g.strokeStyle = 'rgba(10,16,12,0.14)'; g.lineWidth = 1.1;
-        for (let i = 0; i < W; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(W, i); g.stroke(); }
-        g.strokeStyle = 'rgba(10,8,12,0.42)'; g.lineWidth = 2.4; g.strokeRect(3, 3, W - 6, H - 6);
-        g.strokeStyle = 'rgba(222,192,120,0.40)'; g.lineWidth = 2.0; g.strokeRect(10, 10, W - 20, H - 20);
-        g.strokeStyle = 'rgba(11,9,14,0.38)'; g.lineWidth = 1.4;
-        for (let i = 0; i < 24; i++) { const hx = ((i * 47) % (W - 32)) + 16, hy = ((i * 71) % (H - 32)) + 16; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 8, hy + 6); g.stroke(); }
       }
       const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 1;
-      if (opts.repX || opts.repY) tx.repeat.set(opts.repX || 1, opts.repY || 1); return tx;
+      if (opts.repX || opts.repY) tx.repeat.set(opts.repX || 1, opts.repY || 1);
+      if (tKey) { tx._rsShared = true; api._archTexCache[tKey] = tx; }
+      return tx;
     };
   }
   if (typeof window.drawSeamlessWorldTerrainLayer === 'function' && !window.drawSeamlessWorldTerrainLayer._rs25dWrapped) {
@@ -373,7 +387,8 @@ function hookStageTerrain() {
     const c2d = document.getElementById('stageCanvas');
     if (!wrap || !c2d) return false;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { return false; }
     renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = false;
     renderer.shadowMap.autoUpdate = false;
@@ -403,8 +418,8 @@ function hookStageTerrain() {
     scene.fog = new THREE.FogExp2(0x07060b, 0.024);
 
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 140);
-    api.clayBump = makeGrainTex(128, 128, 44, 0); api.clayBump.repeat.set(2, 2);
-    api.stoneTexList = [1, 2, 3, 4].map(n => { const tx = makeGrainTex(128, 136, 26, n); tx.anisotropy = 1; return tx; });
+    api.clayBump = makeGrainTex(128, 128, 44, 0); api.clayBump.repeat.set(2, 2); api.clayBump._rsShared = true;
+    api.stoneTexList = [1, 2, 3, 4].map(n => { const tx = makeGrainTex(128, 136, 26, n); tx.anisotropy = 1; tx._rsShared = true; return tx; });
 
     const hemi = new THREE.HemisphereLight(0x6e85ad, 0x160f0c, 0.45);
     const keyLight = new THREE.DirectionalLight(0xfae6c8, 1.38);
@@ -476,6 +491,7 @@ function hookStageTerrain() {
     const obBase = new THREE.Mesh(obBaseGeo, trimStone); obBase.position.y = 0.11; obBase.castShadow = obBase.receiveShadow = true; obBase.add(makeSmoothOutlineMesh(obBaseGeo, 0.018));
     const runeFaceTex = (() => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
+      if (!g) { const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx; }
       g.fillStyle = '#191d28'; g.fillRect(0, 0, 128, 256);
       g.strokeStyle = '#07060a'; g.lineWidth = 8; g.strokeRect(4, 4, 120, 248);
       g.strokeStyle = '#48d4ff'; g.lineWidth = 8; g.lineCap = 'round'; g.shadowColor = '#38bdf8'; g.shadowBlur = 12;
@@ -516,17 +532,23 @@ function hookStageTerrain() {
 
   api.resize = function (w, h, zoomVal) {
     if (!api.isReady()) return;
+    const rw = Math.max(1, Math.round(Number(w) || api._lastW || 800));
+    const rh = Math.max(1, Math.round(Number(h) || api._lastH || 420));
     const z = (Number.isFinite(zoomVal) && zoomVal > 0) ? zoomVal : (api._lastZoom > 0 ? api._lastZoom : 1.0);
-    if (w !== api._lastW || h !== api._lastH) {
-      const _pxBudget = 380000, _area = Math.max(1, w * h);
+    if (rw !== api._lastW || rh !== api._lastH) {
+      const _pxBudget = 380000, _area = Math.max(1, rw * rh);
       const _rsScale = _area > _pxBudget ? Math.max(0.60, Math.min(1, Math.sqrt(_pxBudget / _area))) : 1;
       if (typeof api.renderer.setPixelRatio === 'function') api.renderer.setPixelRatio(_rsScale);
-      api.renderer.setSize(w, h, false);
-      api._lastW = w; api._lastH = h;
+      api.renderer.setSize(rw, rh, false);
+      api._lastW = rw; api._lastH = rh;
     }
-    const pxPerUnit = (56 / PROJ_CHAR_H) * z;
-    const hw = (w / pxPerUnit) * 0.5, hh = (h / pxPerUnit) * 0.5;
-    api.camera.left = -hw; api.camera.right = hw; api.camera.top = hh; api.camera.bottom = -hh;
+    if (api.camera.isPerspectiveCamera) {
+      api.camera.aspect = rw / rh;
+    } else {
+      const pxPerUnit = (56 / PROJ_CHAR_H) * z;
+      const hw = (rw / pxPerUnit) * 0.5, hh = (rh / pxPerUnit) * 0.5;
+      api.camera.left = -hw; api.camera.right = hw; api.camera.top = hh; api.camera.bottom = -hh;
+    }
     api.camera.updateProjectionMatrix();
     api._lastZoom = z;
   };
@@ -552,13 +574,15 @@ function hookStageTerrain() {
     hookStageTerrain();
     api.syncBiomePalette(st);
 
-    const zoom = Math.max(0.55, Math.min(3.5, Number(st?.stage?.zoom || window._stageZoom || 1.0)));
+    const rawZ = Number(st?.stage?.zoom || window._stageZoom || 1.0);
+    const zoom = Math.max(0.55, Math.min(3.5, Number.isFinite(rawZ) ? rawZ : 1.0));
     const nw = api._cachedWrapW || api._lastW || 800, nh = api._cachedWrapH || api._lastH || 420;
     if (nw !== api._lastW || nh !== api._lastH || Math.abs(zoom - api._lastZoom) > 0.005) api.resize(nw, nh, zoom);
 
     const pt = st?.stage?.playerTile || { x: 4, y: 3 };
-    const wx = (Number(pt.x) || 0) * TILE_WORLD_SIZE;
-    const wz = (Number(pt.y) || 0) * TILE_WORLD_SIZE;
+    const ptx = Number(pt.x), ptz = Number(pt.y);
+    const wx = (Number.isFinite(ptx) ? ptx : 0) * TILE_WORLD_SIZE;
+    const wz = (Number.isFinite(ptz) ? ptz : 0) * TILE_WORLD_SIZE;
     const gx = Math.round(wx / TILE_WORLD_SIZE) * TILE_WORLD_SIZE;
     const gz = Math.round(wz / TILE_WORLD_SIZE) * TILE_WORLD_SIZE;
     if (gx !== api._lastGridX || gz !== api._lastGridZ) {

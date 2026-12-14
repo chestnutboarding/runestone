@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hans Vision &amp; Bridge</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 10px; width: 332px; background: #14110c; color: #f3ead8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 11px; }
+    .card { background: #1e1a14; border: 1.5px solid #4a4336; border-radius: 3px; padding: 8px; margin-bottom: 8px; box-shadow: inset 0 0 0 1px #0f0d0a; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #4a4336; padding-bottom: 6px; margin-bottom: 8px; }
+    .title { color: #ffff00; font-weight: 800; font-size: 12px; text-shadow: 1px 1px 0 #000; text-transform: uppercase; }
+    .badge { padding: 2px 6px; border-radius: 2px; font-size: 9.5px; font-weight: 700; background: #100d09; border: 1px solid #5b5243; color: #00ff80; }
+    .btn { width: 100%; padding: 7px 8px; background: linear-gradient(180deg, #322b20 0%, #211c14 100%); border: 1.5px solid #5b5243; color: #ffff00; font-family: inherit; font-size: 11px; font-weight: 800; border-radius: 3px; cursor: pointer; text-shadow: 1px 1px 0 #000; }
+    .btn:hover { border-color: #ff981f; filter: brightness(1.12); }
+    .btn-green { background: linear-gradient(180deg, #164e3b 0%, #0d2e23 100%); border-color: #00ff80; color: #00ff80; }
+    .row { display: flex; gap: 6px; margin-top: 6px; }
+    .row .btn { flex: 1; padding: 5px 6px; font-size: 10px; }
+    label { display: block; color: #ff981f; font-weight: 700; font-size: 9.5px; text-transform: uppercase; margin: 5px 0 2px; }
+    input[type="text"], input[type="password"] { width: 100%; background: #0f0d0a; border: 1px solid #5b5243; color: #ffff00; font-family: inherit; font-size: 10px; padding: 4px 6px; border-radius: 2px; }
+    input:focus { outline: none; border-color: #00ff80; }
+    .chk-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10px; color: #e7dcc8; cursor: pointer; }
+    .status { min-height: 15px; font-size: 10px; margin-top: 5px; line-height: 1.35; color: #fde68a; word-break: break-word; }
+    .sub { color: #cbbba0; font-size: 9.5px; line-height: 1.3; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <span class="title">🤖 Hans Vision &amp; Bridge</span>
+    <span id="rsTabBadge" class="badge">Scanning...</span>
+  </div>
+
+  <div class="card">
+    <button id="snapCurrentTabBtn" class="btn btn-green">📸 Send Tab Vision to Hans</button>
+    <div class="sub" style="margin-top:4px;">Captures JPEG (q=72) + visible DOM text from this tab and pushes it to RuneStone.</div>
+    <div id="snapStatusMsg" class="status"></div>
+  </div>
+
+  <div class="card">
+    <div style="color:#ff981f;font-weight:800;font-size:10px;text-transform:uppercase;">🛡️ Discord Identity (Isolated World)</div>
+    <div id="discordIdentityBadge" class="sub" style="margin-top:3px;color:#00ff80;">Checking open Discord tabs...</div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <div style="color:#ffff00;font-weight:800;font-size:10px;text-transform:uppercase;">🔗 Webhook &amp; #hans-browser-bridge</div>
+    <label for="webhookUrlInp">Discord Webhook URL (Officer-Lounge Protected)</label>
+    <input id="webhookUrlInp" type="password" placeholder="https://discord.com/api/webhooks/..." />
+    <div class="row">
+      <div style="flex:1;">
+        <label for="bridgeChannelNameInp">Bridge Channel</label>
+        <input id="bridgeChannelNameInp" type="text" value="hans-browser-bridge" />
+      </div>
+      <div style="flex:1;">
+        <label for="bridgeChannelIdInp">Channel ID (Opt)</label>
+        <input id="bridgeChannelIdInp" type="text" placeholder="1234567890..." />
+      </div>
+    </div>
+    <label for="bridgeServerUrlInp">Local / Relay Bridge URL (Optional)</label>
+    <input id="bridgeServerUrlInp" type="text" placeholder="http://127.0.0.1:18992" />
+    <label for="botTokenInp">Discord Bot Token (Optional 2-Way Poll)</label>
+    <input id="botTokenInp" type="password" placeholder="Optional Bot token for #hans-browser-bridge" />
+    <label class="chk-row">
+      <input id="pollBridgeChk" type="checkbox" />
+      <span>Enable two-way #hans-browser-bridge relay</span>
+    </label>
+    <div class="row">
+      <button id="saveCfgBtn" class="btn">💾 Save Config</button>
+      <button id="testWebhookBtn" class="btn btn-green">🔔 Test Webhook</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

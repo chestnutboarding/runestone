@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hans Unified IDE</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #0f0d0a; color: #f3ead8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow: hidden; display: flex; flex-direction: column; }
+  .hdr { background: #18140e; border-bottom: 2px solid #5b5243; padding: 6px; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+  .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .title { font-weight: 800; color: #ffff00; font-size: 11.5px; }
+  .pill { font-size: 9.5px; padding: 2px 5px; border-radius: 3px; background: #221c14; border: 1px solid #4a4336; color: #86efac; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill.warn { border-color: #f59e0b; color: #fde68a; }
+  .pill.chat { border-color: #c084fc; color: #e9d5ff; }
+  button, .btn-lbl { background: linear-gradient(180deg, #322b20 0%, #211c14 100%); color: #ffff00; border: 1.5px solid #5b5243; border-radius: 3px; padding: 3px 6px; font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+  button:hover, .btn-lbl:hover { border-color: #ff981f; filter: brightness(1.12); }
+  button.green { background: linear-gradient(180deg, #164e3b 0%, #0d2e23 100%); border-color: #00ff80; color: #00ff80; }
+  button.active { background: linear-gradient(180deg, #5c2818 0%, #38160d 100%); border-color: #ffff00; color: #ffff00; }
+  button.danger { background: #6b1616; border-color: #f87171; color: #fecaca; }
+  button.dim { opacity: 0.45; }
+  select, input[type="text"], input[type="password"], textarea { background: #0b0907; color: #ffff00; border: 1.5px solid #5b5243; border-radius: 3px; padding: 4px 6px; font-family: inherit; font-size: 10.5px; outline: none; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .forge-sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 9.5px; color: #cbd5e1; }
+  .forge-sliders label { display: flex; flex-direction: column; gap: 2px; background: #14110c; border: 1px solid #3a3226; border-radius: 3px; padding: 3px 4px; }
+  .forge-sliders input[type="range"] { width: 100%; accent-color: #facc15; }
+  .forge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: 1; min-height: 0; overflow-y: auto; }
+  .forge-tile { position: relative; background: #16120d; border: 2px solid #3d3428; border-radius: 4px; padding: 2px; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
+  .forge-tile.sel { border-color: #facc15; background: #261e14; }
+  .forge-tile canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .forge-idx { position: absolute; top: 2px; left: 3px; font-size: 8.5px; color: #fde68a; background: rgba(11,9,7,0.8); padding: 0 3px; border-radius: 2px; }
+  .forge-stage-row { display: flex; gap: 6px; align-items: center; background: #120f0b; border: 1.5px solid #4a4336; border-radius: 4px; padding: 5px; flex-shrink: 0; }
+  .forge-stage-row canvas { border: 1.5px solid #060408; border-radius: 3px; flex-shrink: 0; }
+  .forge-meta { flex: 1; min-width: 0; }
+  .forge-targets { display: flex; flex-wrap: wrap; gap: 3px; flex-shrink: 0; }
+  .forge-chip { padding: 3px 6px; font-size: 9.5px; border-radius: 3px; border: 1.5px solid #4a4336; background: #18140e; color: #e2d8c3; }
+  .forge-chip.active { border-color: #facc15; background: #3b2210; color: #fef08a; }
+  .forge-chip.baked::after { content: ' ●'; color: #4ade80; }
+  #fgPrompt { width: 100%; min-height: 40px; max-height: 82px; resize: vertical; font-size: 10px; line-height: 1.3; }
+  .drawer { background: #120f0b; border: 1px solid #4a4336; border-radius: 3px; padding: 5px; display: flex; flex-direction: column; gap: 4px; }
+  .hidden { display: none !important; }
+  .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px; gap: 5px; overflow: hidden; }
+  #chatLog { flex: 1; min-height: 0; overflow-y: auto; background: #0b0907; border: 1px solid #4a4336; border-radius: 3px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { padding: 6px 8px; border-radius: 3px; line-height: 1.38; white-space: pre-wrap; word-break: break-word; font-size: 10.5px; }
+  .msg.you { background: #262016; border: 1px solid #5b5243; color: #fef08a; margin-left: 14px; }
+  .msg.hans { background: #16130e; border: 1px solid #3a3226; color: #f3ead8; margin-right: 6px; }
+  .msg.sys { background: #14110c; border: 1px dashed #5b5243; color: #86efac; font-size: 10px; }
+  #msgInput { width: 100%; min-height: 46px; max-height: 110px; resize: vertical; }
+  #patchBox { flex: 1; min-height: 120px; width: 100%; color: #00ff80; resize: none; }
+  #patchLogBox { height: 84px; overflow-y: auto; background: #0b0907; border: 1px solid #4a4336; padding: 5px; font-size: 9.5px; color: #fde68a; border-radius: 3px; white-space: pre-wrap; }
+  .footBar { background: #16130e; border-top: 2px solid #5b5243; padding: 4px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex-shrink: 0; }
+  .footBar button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 3px; min-width: 0; }
+  button, .btn-lbl { white-space: nowrap; min-width: 0; }
+  .composerBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; width: 100%; }
+  .chkGroup { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; flex: 1 1 155px; min-width: 0; }
+  .sendGroup { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; margin-left: auto; }
+  .chk { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: #cbd5e1; cursor: pointer; white-space: nowrap; }
+  @media (max-width: 360px) {
+    button, .btn-lbl { padding: 3px 5px; font-size: 9.5px; }
+    .chk { font-size: 9.5px; }
+    .footBar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  button.btn-prog { position: relative; overflow: hidden; }
+  button.btn-prog .btn-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, rgba(0, 255, 128, 0.28), rgba(0, 255, 128, 0.56)); transition: width 140ms linear, background-color 140ms ease; pointer-events: none; z-index: 0; }
+  button.btn-prog.err .btn-fill { background: rgba(248, 113, 113, 0.45); }
+  button.btn-prog .btn-txt { position: relative; z-index: 1; }
+  .pt-backdrop { position: fixed; inset: 0; background: rgba(6, 4, 8, 0.84); z-index: 90; display: flex; align-items: center; justify-content: center; padding: 8px; }
+  .pt-card { width: 100%; max-height: 94vh; overflow-y: auto; background: #1a1510; border: 2px solid #060408; box-shadow: 3px 3px 0 #060408; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pt-hdr { display: flex; align-items: center; gap: 4px; padding-bottom: 5px; border-bottom: 2px solid #060408; }
+  .pt-title { flex: 1; font-weight: 900; font-size: 11px; color: #facc15; text-transform: uppercase; letter-spacing: 0.4px; }
+  .pt-btn { background: #2b2319; color: #fef08a; border: 2px solid #060408; box-shadow: 2px 2px 0 #060408; border-radius: 3px; padding: 3px 6px; font-size: 9.5px; font-weight: 800; cursor: pointer; }
+  .pt-btn:hover { background: #3b2f21; border-color: #060408; }
+  .pt-btn.ok { background: #14532d; color: #86efac; }
+  .pt-btn.danger { background: #7f1d1d; color: #fecaca; }
+  .pt-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .pt-tab { background: #241d15; color: #e7dec8; border: 2px solid #060408; box-shadow: 2px 2px 0 #060408; border-radius: 3px; padding: 4px 5px; font-size: 9.5px; font-weight: 800; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .pt-tab.active { background: #7c2d12; color: #fef08a; border-color: #060408; }
+  .pt-snap-wrap { background: #0c0a08; border: 2px solid #060408; box-shadow: 2px 2px 0 #060408; border-radius: 3px; overflow: hidden; min-height: 110px; display: flex; align-items: center; justify-content: center; }
+  .pt-snap-wrap img { width: 100%; height: auto; display: block; object-fit: contain; }
+  .pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .pt-stat { background: #231c14; border: 2px solid #060408; box-shadow: 2px 2px 0 #060408; border-radius: 3px; padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; }
+  .pt-stat-lbl { font-size: 8.5px; font-weight: 800; color: #a89f8d; text-transform: uppercase; }
+  .pt-stat-val { font-size: 10.5px; font-weight: 900; color: #f3ead8; }
+  .pt-stat-val.good { color: #4ade80; }
+  .pt-stat-val.warn { color: #fbbf24; }
+  .pt-stat-val.bad { color: #f87171; }
+  .pt-extra { background: #14100c; border: 2px solid #060408; box-shadow: 2px 2px 0 #060408; border-radius: 3px; padding: 5px 6px; font-size: 9.5px; color: #fde68a; line-height: 1.35; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="row">
+      <span class="title">🤖 HANS</span>
+      <span id="mountPill" class="pill warn" style="flex:1">Unmounted</span>
+      <button id="btnReconnect" class="green hidden" title="Reconnect folder">🔗</button>
+      <button id="btnMount" class="green" title="Mount RuneStone folder">📂 Mount</button>
+      <button id="btnReloadGame" title="Reload Game Preview">🔄</button>
+      <button id="btnFocusTab" title="Focus or open RuneStone tab">⚡</button>
+    </div>
+    <div class="row">
+      <span id="statusLine" class="pill" style="flex:1">✨ Checking IDE...</span>
+      <button id="btnStudio" class="green" title="Open RuneStone World Builder & Sprite Studio">🗺️ Studio</button>
+      <button id="btnSettings" title="Models, Thinking, API Key, AGY & GitHub">⚙️</button>
+      <button id="btnClearChat" title="Clear Hans Chat">🧹</button>
+    </div>
+    <div id="settingsDrawer" class="drawer hidden">
+      <div class="row">
+        <select id="selModel" style="flex:1"><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>
+        <select id="selThink">
+          <option value="auto">⚡Auto</option><option value="low">⚡Fast</option><option value="medium">🧠Med</option><option value="high">🧠Deep</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="inpApiKey" type="password" placeholder="Gemini API Key (optional update)..." style="flex:1" />
+        <button id="btnSaveKey" class="green">🔑 Save</button>
+      </div>
+      <div class="row">
+        <button id="btnDiag">🩺 Diag</button>
+        <button id="btnPingAgy">🚀 Ping AGY</button>
+        <button id="btnGitStatus">🐙 Git Status</button>
+        <button id="btnGitPush" class="green">⬆️ Commit &amp; Push</button>
+      </div>
+      <div class="row">
+        <button id="btnSelfTest" title="Run Hans behavioral /selftest">🧪 SelfTest</button>
+        <button id="btnRollbackExt" class="danger" title="Rollback last hans_extension patch">↩ Rollback Ext</button>
+        <button id="btnFreshHandoff" title="Copy 1-click Fresh Chat Handoff prompt">🆕 Handoff</button>
+      </div>
+    </div>
+    <div id="activeTabPill" class="pill">🌐 Active Tab...</div>
+    <div id="pktDrawer" class="drawer hidden">
+      <div class="row">
+        <input id="inpPktQuery" type="text" placeholder="fn@file, outline: file, callers: fn, grep: pat, file:1-90..." style="flex:1" />
+        <button id="btnRunPkt" class="green">📋 Copy</button>
+        <button id="btnClosePkt" class="danger">✕</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button id="tabChat" class="active">💬 Hans Chat</button>
+      <button id="tabPatcher">⚡ Patcher</button>
+      <button id="tabForge">🎨 Forge</button>
+    </div>
+  </div>
+
+  <div id="paneChat" class="pane">
+    <div class="row">
+      <button id="btnUndo" class="dim">↩ Undo</button>
+      <button id="btnGamePtr" class="green" style="flex:1" title="Pick a RuneStone game element">🎯 Game UI</button>
+      <button id="btnChatPtr" style="flex:1;border-color:#c084fc;color:#f3e8ff;" title="Pick a chat window on any tab">💬 Chat Tab</button>
+      <button id="btnGeminiDev" style="flex:1;border-color:#38bdf8;color:#bae6fd;" title="Link Hans ↔ Google Gemini Co-Dev Autopilot">✨ Gemini</button>
+      <button id="btnRedo" class="dim">↪ Redo</button>
+      <button id="btnStopAll" class="danger hidden">🛑 Stop</button>
+    </div>
+    <div class="row">
+      <span id="targetPill" class="pill" style="flex:1">🎯 Target: None</span>
+      <button id="btnClearTarget" class="danger hidden">✕</button>
+    </div>
+    <div id="chatLog"></div>
+    <textarea id="msgInput" placeholder="Talk naturally to Hans about this screen, code, GitHub, or a pointed chat..."></textarea>
+    <div class="composerBar">
+      <div class="chkGroup">
+        <label class="chk" title="Snap active tab on chat send"><input type="checkbox" id="chkAutoSnap" checked /> 📸 Snap</label>
+        <label class="chk" title="Auto-apply validated patches, playtest live speeds/rates/vision, and iterate perpetually"><input type="checkbox" id="chkPerpetual" checked /> 🔄 Perpetual</label>
+        <label class="chk" title="Pause with Confirm &amp; Apply before writing patches (uncheck to disable Confirm &amp; Apply pauses)"><input type="checkbox" id="chkConfirmApply" /> 🔐 Confirm</label>
+        <label class="chk" title="Hard-block any patch to hans_extension/*, runestone_ide.html, or hans_agy_daemon.py"><input type="checkbox" id="chkFreezeHans" /> 🔒 Freeze</label>
+        <label class="chk" title="Allow GitHub uploads ONLY when checked AND you explicitly request a push (/push, Commit &amp; Push button, or explicit chat push request)"><input type="checkbox" id="chkAllowGithubPush" /> ☁️ GitHub</label>
+      </div>
+      <div class="sendGroup">
+        <button id="btnPlaytest" title="Walk through game zones, profile FPS/speeds/rates & capture screenshots">🧪 Test</button>
+        <button id="btnSend" class="green">Send ↵</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panePatcher" class="pane hidden">
+    <div class="row" style="justify-content:space-between">
+      <span style="font-size:10px;color:#fde68a;font-weight:700;">Paste patch / <code>@patch-block:</code>:</span>
+      <div class="row">
+        <label class="btn-lbl green">📄 Load File<input id="inpLoadFile" type="file" accept=".js,.txt,.json,.py,.html,.css,.md" class="hidden" /></label>
+        <button id="btnClearPatch">Clear</button>
+      </div>
+    </div>
+    <textarea id="patchBox" placeholder="Paste function blocks or // @patch-block: hunks here..."></textarea>
+    <div class="drawer">
+      <div class="row">
+        <button id="btnStageStep" style="flex:1;color:#38bdf8;border-color:#38bdf8;">➕ Stage Step</button>
+        <button id="btnCommitBatch" class="green" style="flex:1">🚀 Commit Batch (0)</button>
+      </div>
+      <div id="batchInfo" class="row hidden" style="justify-content:space-between;font-size:9.5px;color:#fde68a;">
+        <span id="batchSummaryTxt">0 steps</span>
+        <span><button id="btnPopStep">↩ Drop</button> <button id="btnClearBatch" class="danger">✕ Clear</button></span>
+      </div>
+    </div>
+    <button id="btnApplyPatch" class="green" style="padding:6px;text-transform:uppercase;">⚡ Apply to Disk &amp; Reload Game</button>
+    <div id="patchLogBox">Waiting for IDE state...</div>
+  </div>
+
+  <div id="paneForge" class="pane hidden"></div>
+
+  <div id="playtestModal" class="pt-backdrop hidden">
+    <div class="pt-card" role="dialog" aria-label="4-Zone Live Playtest Telemetry">
+      <div class="pt-hdr">
+        <span class="pt-title">🧪 4-Zone Telemetry</span>
+        <button id="btnPtCopy" class="pt-btn ok" title="Copy formatted playtest report">📋 Copy</button>
+        <button id="btnPtRerun" class="pt-btn" title="Re-run 4-zone walkthrough">🔄 Re-Run</button>
+        <button id="btnPtClose" class="pt-btn danger" title="Close telemetry modal">✕</button>
+      </div>
+      <div id="ptZoneTabs" class="pt-tabs"></div>
+      <div id="ptSnapWrap" class="pt-snap-wrap">
+        <img id="ptSnapImg" alt="Live zone snapshot" class="hidden" />
+        <span id="ptSnapEmpty" style="color:#a89f8d;font-size:10px;padding:12px;">No screenshot captured for this stop.</span>
+      </div>
+      <div id="ptMetricsGrid" class="pt-grid"></div>
+      <div id="ptExtraLine" class="pt-extra hidden"></div>
+    </div>
+  </div>
+
+  <div class="footBar">
+    <button id="btnReceipt" class="green btn-prog"><span id="btnReceiptFill" class="btn-fill"></span><span id="btnReceiptTxt" class="btn-txt">📋 Receipt</span></button>
+    <button id="btnClean" style="color:#38bdf8;">🧹 Clean</button>
+    <button id="btnAudit" style="color:#ff981f;">🔍 Audit</button>
+    <button id="btnPacket" style="color:#e879f9;">📦 Packet</button>
+  </div>
+  <script src="ide_core.js"></script>
+  <script src="ide_diagnostics.js"></script>
+  <script src="ide_autopilot.js"></script>
+  <script src="ide_forge.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

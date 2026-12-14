@@ -3,14 +3,18 @@
 
   function sculptSdfMesh(cage, levels = 2, matOpts = {}) {
     const api = window.RS25D;
-    const ek = (a, b) => a < b ? (a + '_' + b) : (b + '_' + a);
-    let verts = cage.verts.map(v => [v[0], v[1], v[2]]);
-    let vCols = cage.vCols ? cage.vCols.map(c => [c[0], c[1], c[2]]) : null;
-    let faces = cage.faces.map(f => f.slice());
+    if (!cage || !Array.isArray(cage.verts) || !Array.isArray(cage.faces) || !cage.verts.length || !cage.faces.length) return new THREE.Group();
+    const safeLevels = Math.max(0, Math.min(3, Math.floor(Number.isFinite(Number(levels)) ? Number(levels) : 2)));
+    const ek = (a, b) => a < b ? (a * 65536 + b) : (b * 65536 + a);
+    let verts = cage.verts.map(v => [Number.isFinite(v?.[0]) ? v[0] : 0, Number.isFinite(v?.[1]) ? v[1] : 0, Number.isFinite(v?.[2]) ? v[2] : 0]);
+    const vInitLen = verts.length;
+    let vCols = (Array.isArray(cage.vCols) && cage.vCols.length === vInitLen) ? cage.vCols.map(c => [Number.isFinite(c?.[0]) ? c[0] : 1, Number.isFinite(c?.[1]) ? c[1] : 1, Number.isFinite(c?.[2]) ? c[2] : 1]) : null;
+    let faces = cage.faces.filter(f => Array.isArray(f) && f.length >= 3 && f.every(vi => Number.isInteger(vi) && vi >= 0 && vi < vInitLen)).map(f => f.slice());
+    if (!faces.length) return new THREE.Group();
     let creases = new Map();
-    if (cage.creases) cage.creases.forEach(([a, b, w]) => creases.set(ek(a, b), w));
+    if (Array.isArray(cage.creases)) cage.creases.forEach(([a, b, w]) => { if (Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(w)) creases.set(ek(a, b), w); });
 
-    for (let lv = 0; lv < levels; lv++) {
+    for (let lv = 0; lv < safeLevels && faces.length <= 6000; lv++) {
       const vLen = verts.length, fLen = faces.length;
       const facePts = new Array(fLen), faceCols = vCols ? new Array(fLen) : null;
       const adjFaces = Array.from({ length: vLen }, () => []), adjEdges = Array.from({ length: vLen }, () => []);
@@ -56,7 +60,7 @@
         const v = verts[i], ae = adjEdges[i], af = adjFaces[i];
         const bnd = ae.filter(e => e.boundary), shp = ae.filter(e => e.crease > 0);
         const calcSmooth = () => {
-          const n = af.length; if (n < 3) return v.slice();
+          const n = af.length; if (n < 3 || !ae.length) return v.slice();
           let fx = 0, fy = 0, fz = 0, rx = 0, ry = 0, rz = 0;
           for (let k = 0; k < n; k++) { const fp = facePts[af[k]]; fx += fp[0]; fy += fp[1]; fz += fp[2]; }
           for (let k = 0; k < ae.length; k++) { const m = ae[k].mid; rx += m[0]; ry += m[1]; rz += m[2]; }
@@ -123,8 +127,14 @@
     const triIdx = [];
     for (let f = 0; f < faces.length; f++) { const fv = faces[f]; for (let j = 1; j < fv.length - 1; j++) triIdx.push(fv[0], fv[j], fv[j + 1]); }
     const tmpGeo = new THREE.BufferGeometry();
-    tmpGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3)); tmpGeo.setIndex(triIdx); tmpGeo.computeVertexNormals();
-    const weldedNorms = tmpGeo.attributes.normal.array;
+    let weldedNorms;
+    try {
+      tmpGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3)); tmpGeo.setIndex(triIdx); tmpGeo.computeVertexNormals();
+      weldedNorms = new Float32Array(tmpGeo.attributes.normal.array);
+    } finally {
+      tmpGeo.dispose();
+    }
+    for (let i = 0; i < weldedNorms.length; i++) if (!Number.isFinite(weldedNorms[i])) weldedNorms[i] = (i % 3 === 1) ? 1 : 0;
 
     let geo;
     if (matOpts.map && uvMode !== 'crown') {
@@ -154,8 +164,6 @@
       geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(weldedNorms), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2)); geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3)); geo.setIndex(triIdx);
     }
-    tmpGeo.dispose();
-
     const isInkMode = !api || api.curLook === 'ink';
     const matCfg = isInkMode
       ? { vertexColors: true }
@@ -165,8 +173,8 @@
     const baseMat = isInkMode ? new THREE.MeshLambertMaterial(matCfg) : new THREE.MeshStandardMaterial(matCfg);
     const mat = api ? api.applyBorderlandsShader(baseMat, matOpts) : baseMat;
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    if (api && api.curLook === 'ink' && (matOpts.outline ?? 0.014) > 0) mesh.add(api.makeSmoothOutlineMesh(geo, matOpts.outline ?? 0.014));
+    mesh.castShadow = mesh.receiveShadow = !isInkMode;
+    if (api && api.curLook === 'ink' && (matOpts.outline ?? 0.014) > 0 && typeof api.makeSmoothOutlineMesh === 'function') mesh.add(api.makeSmoothOutlineMesh(geo, matOpts.outline ?? 0.014));
     return mesh;
   }
 

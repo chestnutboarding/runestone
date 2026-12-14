@@ -1,0 +1,17 @@
+{
+  "name": "runestone-live-world",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-01-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM_SIMULATOR", "class_name": "RoomSimulatorDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RoomSimulatorDO"] }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://YOUR_PROJECT_ID.supabase.co",
+    "ALLOWED_ORIGIN": "*"
+  }
+}

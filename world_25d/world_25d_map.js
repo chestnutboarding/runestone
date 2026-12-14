@@ -62,7 +62,8 @@ function initMapLayer() {
   const grp = new THREE.Group(); api.worldRoot.add(grp);
   let s = 73856093; const rnd = () => { s = (s * 48271 + 17) % 2147483647; return s / 2147483647; };
   const mkTex = (w, h, drawFn, repX = 1, repY = 1, clamp = false) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; drawFn(c.getContext('2d'), w, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); if (g) drawFn(g, w, h);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
     t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.repeat.set(repX, repY); t.anisotropy = 4; return t;
   };
@@ -76,6 +77,7 @@ function initMapLayer() {
       for (const bx of [jx - 8, jx + 9, (jx + 120) % 240 + 8]) { g.beginPath(); g.arc(bx, y + 10, 2.4, 0, Math.PI * 2); g.arc(bx, y + 22, 2.4, 0, Math.PI * 2); g.fill(); }
     }
   });
+  dockTex._rsShared = true;
   const waterTex = mkTex(256, 256, (g, w, h) => {
     g.fillStyle = '#4a90c4'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
     for (let i = 0; i < 34; i++) {
@@ -93,6 +95,7 @@ function initMapLayer() {
       g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + (rnd() - 0.5) * 12, ly + 13 + rnd() * 16); g.stroke();
     }
   });
+  leafTex._rsShared = true;
   const aoTex = mkTex(128, 128, (g) => {
     const gr = g.createRadialGradient(64, 64, 8, 64, 64, 60);
     gr.addColorStop(0, 'rgba(8,6,12,0.50)'); gr.addColorStop(0.55, 'rgba(10,8,14,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -137,14 +140,15 @@ function initMapLayer() {
   const slabInst = mkInst(new THREE.PlaneGeometry(TILE_W * 1.02, TILE_Z * 1.02).rotateX(-Math.PI * 0.5), mkMat(0xffffff, { crease: 0.04 }), MAX_SLABS, false); slabInst.visible = false;
   const dockInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.03, 0.28, TILE_Z * 1.03), mkMat(0xffffff, { map: dockTex, crease: 0.42 }), MAX_SLABS);
   const pilingMesh = mkInst(new THREE.CylinderGeometry(0.19, 0.24, 1.55, 7), mkMat(0x5c3e26, { map: dockTex, crease: 0.52 }), MAX_PROPS);
-  const quayInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.04, 0.62, 0.42), mkMat(0xa8a298, { map: api.stoneTexList[1], crease: 0.54 }), MAX_WALLS);
-  const wallInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.03, 3.15, TILE_Z * 1.03), mkMat(0xffffff, { map: api.stoneTexList[1], bumpMap: api.stoneTexList[1], bumpScale: 0.032, crease: 0.52 }), MAX_WALLS);
-  const wallCapInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.06, 0.28, TILE_Z * 1.06), mkMat(0x464252, { map: api.stoneTexList[2], crease: 0.50 }), MAX_WALLS);
+  const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
+  const quayInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.04, 0.62, 0.42), mkMat(0xa8a298, { map: stTex[1] || null, crease: 0.54 }), MAX_WALLS);
+  const wallInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.03, 3.15, TILE_Z * 1.03), mkMat(0xffffff, { map: stTex[1] || null, bumpMap: stTex[1] || null, bumpScale: 0.032, crease: 0.52 }), MAX_WALLS);
+  const wallCapInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.06, 0.28, TILE_Z * 1.06), mkMat(0x464252, { map: stTex[2] || null, crease: 0.50 }), MAX_WALLS);
   const waterInst = mkInst(new THREE.BoxGeometry(TILE_W * 1.03, 0.12, TILE_Z * 1.03), mkMat(0xffffff, { map: waterTex, crease: 0.12, cel: 0.40 }), MAX_WATER, false);
-  const pillarInst = mkInst(new THREE.DodecahedronGeometry(0.76, 0), mkMat(0xffffff, { map: api.stoneTexList[2], crease: 0.58 }), MAX_PROPS);
+  const pillarInst = mkInst(new THREE.DodecahedronGeometry(0.76, 0), mkMat(0xffffff, { map: stTex[2] || null, crease: 0.58 }), MAX_PROPS);
   const trunkInst = mkInst(new THREE.CylinderGeometry(0.24, 0.42, 1.55, 7), mkMat(0x6b482e, { map: dockTex, crease: 0.54 }), MAX_PROPS); trunkInst.count = 0;
   const treeInst = mkInst(new THREE.ConeGeometry(1.38, 3.35, 7), mkMat(0xffffff, { map: leafTex, crease: 0.50 }), MAX_PROPS);
-  const cobbleInst = mkInst(new THREE.CylinderGeometry(0.62, 0.78, 0.15, 6), mkMat(0xffffff, { map: api.stoneTexList[2], crease: 0.50 }), MAX_SLABS); cobbleInst.count = 0;
+  const cobbleInst = mkInst(new THREE.CylinderGeometry(0.62, 0.78, 0.15, 6), mkMat(0xffffff, { map: stTex[2] || null, crease: 0.50 }), MAX_SLABS); cobbleInst.count = 0;
   const aoInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.8, 2.8 * (TILE_Z / TILE_W)).rotateX(-Math.PI * 0.5), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }), MAX_SLABS);
   aoInst.frustumCulled = false; aoInst.count = 0;
   const pebbleInst = mkInst(new THREE.DodecahedronGeometry(0.14, 0), mkMat(0x7c756c), MAX_PROPS, false); pebbleInst.count = 0;
@@ -170,51 +174,53 @@ function initMapLayer() {
       const mw = mId === 'calderon' || mId === 'wilds' ? 512 : 256, mh = Math.max(128, Math.round(mw * (geo.rows || 46) / Math.max(1, geo.cols || 68)));
       const sx = mw / Math.max(1, geo.cols), sy = mh / Math.max(1, geo.rows);
       const mc = document.createElement('canvas'); mc.width = mw; mc.height = mh; const mg = mc.getContext('2d');
-      mg.fillStyle = '#000000'; mg.fillRect(0, 0, mw, mh); mg.lineCap = 'round'; mg.lineJoin = 'round';
       const tc = document.createElement('canvas'); tc.width = mw; tc.height = mh; const tg = tc.getContext('2d');
-      tg.fillStyle = '#f8f5ef'; tg.fillRect(0, 0, mw, mh); tg.lineCap = 'round'; tg.lineJoin = 'round';
-      const drawRoadPath = (fn, wTiles) => {
-        tg.strokeStyle = '#1c1824'; tg.lineWidth = (wTiles + 0.75) * sx; fn(tg); tg.stroke();
-        tg.strokeStyle = '#fffdf8'; tg.lineWidth = wTiles * sx; fn(tg); tg.stroke();
-        mg.strokeStyle = '#ff0000'; mg.lineWidth = wTiles * sx; fn(mg); mg.stroke();
-      };
-      if (mId === 'calderon') {
-        const cx = (geo.cx || 66) * sx, cy = (geo.cy || 66) * sy, rad = geo.radius || 60;
-        drawRoadPath((g) => { g.beginPath(); g.moveTo(cx, (66 - rad) * sy); g.lineTo(cx, (66 + rad) * sy); g.moveTo((66 - rad) * sx, cy); g.lineTo((66 + rad) * sx, cy); }, 6.4);
-        drawRoadPath((g) => { g.beginPath(); g.arc(cx, cy, 33.8 * sx, 0.06, Math.PI * 1.47); }, 4.6);
-        drawRoadPath((g) => { g.beginPath(); g.arc(cx, cy, (rad - 2.2) * sx, 0, Math.PI * 2); }, 3.4);
-        tg.fillStyle = '#1c1824'; tg.beginPath(); tg.arc(cx, cy, 16.0 * sx, 0, Math.PI * 2); tg.fill();
-        tg.fillStyle = '#fffdf8'; tg.beginPath(); tg.arc(cx, cy, 15.5 * sx, 0, Math.PI * 2); tg.fill();
-        mg.fillStyle = '#ff0000'; mg.beginPath(); mg.arc(cx, cy, 15.5 * sx, 0, Math.PI * 2); mg.fill();
-        [[40, 36, 15, 10], [41, 88, 11, 8], [91, 88, 11, 8], [88, 73.5, 10, 7], [44, 73.5, 10, 7], [66, 49.5, 8, 8]].forEach(([bx, by, bw, bh]) => {
-          tg.strokeStyle = '#1c1824'; tg.lineWidth = 2.2; tg.strokeRect((bx - bw * 0.5) * sx, (by - bh * 0.5) * sy, bw * sx, bh * sy);
-          mg.fillRect((bx - bw * 0.5) * sx, (by - bh * 0.5) * sy, bw * sx, bh * sy);
-        });
-        mg.fillStyle = '#00ff00';
-        if (colCfg.roadParallel) {
-          mg.save(); mg.beginPath(); mg.arc(cx, cy, (colCfg.outerR || 48) * sx, -Math.PI * 0.5, 0); mg.lineTo((66 + 6) * sx, (66 - 6) * sy); mg.closePath(); mg.clip();
-          mg.fillRect((66 + 6.5) * sx, (66 - 50) * sy, 46 * sx, 43.5 * sy); mg.restore();
+      if (mg && tg) {
+        mg.fillStyle = '#000000'; mg.fillRect(0, 0, mw, mh); mg.lineCap = 'round'; mg.lineJoin = 'round';
+        tg.fillStyle = '#f8f5ef'; tg.fillRect(0, 0, mw, mh); tg.lineCap = 'round'; tg.lineJoin = 'round';
+        const drawRoadPath = (fn, wTiles) => {
+          tg.strokeStyle = '#1c1824'; tg.lineWidth = (wTiles + 0.75) * sx; fn(tg); tg.stroke();
+          tg.strokeStyle = '#fffdf8'; tg.lineWidth = wTiles * sx; fn(tg); tg.stroke();
+          mg.strokeStyle = '#ff0000'; mg.lineWidth = wTiles * sx; fn(mg); mg.stroke();
+        };
+        if (mId === 'calderon') {
+          const cx = (geo.cx || 66) * sx, cy = (geo.cy || 66) * sy, rad = geo.radius || 60;
+          drawRoadPath((g) => { g.beginPath(); g.moveTo(cx, (66 - rad) * sy); g.lineTo(cx, (66 + rad) * sy); g.moveTo((66 - rad) * sx, cy); g.lineTo((66 + rad) * sx, cy); }, 6.4);
+          drawRoadPath((g) => { g.beginPath(); g.arc(cx, cy, 33.8 * sx, 0.06, Math.PI * 1.47); }, 4.6);
+          drawRoadPath((g) => { g.beginPath(); g.arc(cx, cy, (rad - 2.2) * sx, 0, Math.PI * 2); }, 3.4);
+          tg.fillStyle = '#1c1824'; tg.beginPath(); tg.arc(cx, cy, 16.0 * sx, 0, Math.PI * 2); tg.fill();
+          tg.fillStyle = '#fffdf8'; tg.beginPath(); tg.arc(cx, cy, 15.5 * sx, 0, Math.PI * 2); tg.fill();
+          mg.fillStyle = '#ff0000'; mg.beginPath(); mg.arc(cx, cy, 15.5 * sx, 0, Math.PI * 2); mg.fill();
+          [[40, 36, 15, 10], [41, 88, 11, 8], [91, 88, 11, 8], [88, 73.5, 10, 7], [44, 73.5, 10, 7], [66, 49.5, 8, 8]].forEach(([bx, by, bw, bh]) => {
+            tg.strokeStyle = '#1c1824'; tg.lineWidth = 2.2; tg.strokeRect((bx - bw * 0.5) * sx, (by - bh * 0.5) * sy, bw * sx, bh * sy);
+            mg.fillRect((bx - bw * 0.5) * sx, (by - bh * 0.5) * sy, bw * sx, bh * sy);
+          });
+          mg.fillStyle = '#00ff00';
+          if (colCfg.roadParallel) {
+            mg.save(); mg.beginPath(); mg.arc(cx, cy, (colCfg.outerR || 48) * sx, -Math.PI * 0.5, 0); mg.lineTo((66 + 6) * sx, (66 - 6) * sy); mg.closePath(); mg.clip();
+            mg.fillRect((66 + 6.5) * sx, (66 - 50) * sy, 46 * sx, 43.5 * sy); mg.restore();
+          } else {
+            mg.beginPath(); mg.arc(cx, cy, (colCfg.outerR || 48) * sx, -80 * Math.PI / 180, -10 * Math.PI / 180);
+            mg.arc(cx, cy, (colCfg.innerR || 28) * sx, -10 * Math.PI / 180, -80 * Math.PI / 180, true); mg.closePath(); mg.fill();
+          }
+        } else if (mId === 'wilds') {
+          (window.OUTER_MARCHES_LAYOUT?.dirtTrails || []).forEach(pts => {
+            if (!pts || pts.length < 2) return;
+            drawRoadPath((g) => { g.beginPath(); pts.forEach((p, i) => { const px = (Array.isArray(p) ? p[0] : p.x) * sx, py = (Array.isArray(p) ? p[1] : p.y) * sy; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }); }, 6.0);
+          });
         } else {
-          mg.beginPath(); mg.arc(cx, cy, (colCfg.outerR || 48) * sx, -80 * Math.PI / 180, -10 * Math.PI / 180);
-          mg.arc(cx, cy, (colCfg.innerR || 28) * sx, -10 * Math.PI / 180, -80 * Math.PI / 180, true); mg.closePath(); mg.fill();
+          const l1 = mObj?.layer1 || {};
+          for (const [k, stp] of Object.entries(l1)) if (Array.isArray(stp) && stp[0] === 'starter_ref_32' && stp[2] === 1 && stp[1] >= 4 && stp[1] <= 6) {
+            const [tx, ty] = k.split(',').map(Number); tg.fillStyle = '#1c1824'; tg.fillRect((tx - 0.3) * sx, (ty - 0.3) * sy, 1.6 * sx, 1.6 * sy);
+          }
+          for (const [k, stp] of Object.entries(l1)) if (Array.isArray(stp) && stp[0] === 'starter_ref_32' && stp[2] === 1 && stp[1] >= 4 && stp[1] <= 6) {
+            const [tx, ty] = k.split(',').map(Number);
+            tg.fillStyle = '#fffdf8'; tg.fillRect((tx - 0.1) * sx, (ty - 0.1) * sy, 1.2 * sx, 1.2 * sy);
+            mg.fillStyle = '#ff0000'; mg.fillRect((tx - 0.1) * sx, (ty - 0.1) * sy, 1.2 * sx, 1.2 * sy);
+          }
+          (window.FIVE_REACHES_LAYOUTS?.[mId]?.portals || []).forEach(p => { if (p.wTiles) { mg.fillStyle = '#ff0000'; mg.fillRect((p.gx - p.wTiles * 0.55) * sx, (p.gy - p.dTiles * 0.55) * sy, p.wTiles * 1.1 * sx, (p.dTiles * 1.1 + 2.2) * sy); } });
+          if (['whitecrag', 'seerwood', 'frosthold'].includes(mId)) { mg.fillStyle = '#00ff00'; mg.beginPath(); mg.arc(34 * sx, 22.5 * sy, 4.8 * sx, 0, Math.PI * 2); mg.fill(); }
         }
-      } else if (mId === 'wilds') {
-        (window.OUTER_MARCHES_LAYOUT?.dirtTrails || []).forEach(pts => {
-          if (!pts || pts.length < 2) return;
-          drawRoadPath((g) => { g.beginPath(); pts.forEach((p, i) => { const px = (Array.isArray(p) ? p[0] : p.x) * sx, py = (Array.isArray(p) ? p[1] : p.y) * sy; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }); }, 6.0);
-        });
-      } else {
-        const l1 = mObj?.layer1 || {};
-        for (const [k, stp] of Object.entries(l1)) if (Array.isArray(stp) && stp[0] === 'starter_ref_32' && stp[2] === 1 && stp[1] >= 4 && stp[1] <= 6) {
-          const [tx, ty] = k.split(',').map(Number); tg.fillStyle = '#1c1824'; tg.fillRect((tx - 0.3) * sx, (ty - 0.3) * sy, 1.6 * sx, 1.6 * sy);
-        }
-        for (const [k, stp] of Object.entries(l1)) if (Array.isArray(stp) && stp[0] === 'starter_ref_32' && stp[2] === 1 && stp[1] >= 4 && stp[1] <= 6) {
-          const [tx, ty] = k.split(',').map(Number);
-          tg.fillStyle = '#fffdf8'; tg.fillRect((tx - 0.1) * sx, (ty - 0.1) * sy, 1.2 * sx, 1.2 * sy);
-          mg.fillStyle = '#ff0000'; mg.fillRect((tx - 0.1) * sx, (ty - 0.1) * sy, 1.2 * sx, 1.2 * sy);
-        }
-        (window.FIVE_REACHES_LAYOUTS?.[mId]?.portals || []).forEach(p => { if (p.wTiles) { mg.fillStyle = '#ff0000'; mg.fillRect((p.gx - p.wTiles * 0.55) * sx, (p.gy - p.dTiles * 0.55) * sy, p.wTiles * 1.1 * sx, (p.dTiles * 1.1 + 2.2) * sy); } });
-        if (['whitecrag', 'seerwood', 'frosthold'].includes(mId)) { mg.fillStyle = '#00ff00'; mg.beginPath(); mg.arc(34 * sx, 22.5 * sy, 4.8 * sx, 0, Math.PI * 2); mg.fill(); }
       }
       const mt = new THREE.CanvasTexture(mc); mt.wrapS = mt.wrapT = THREE.ClampToEdgeWrapping;
       const tt = new THREE.CanvasTexture(tc); tt.encoding = THREE.sRGBEncoding; tt.wrapS = tt.wrapT = THREE.ClampToEdgeWrapping;
@@ -242,7 +248,7 @@ function initMapLayer() {
         if (pos.count > 60 && ch.position.x === 0 && ch.position.z === 0) {
           for (let i = 0; i < pos.count; i++) if (Math.abs(nrm.getY(i)) > 0.75) uv.setXY(i, pos.getX(i) * 0.16, pos.getZ(i) * (0.16 * TILE_W / TILE_Z));
           uv.needsUpdate = true;
-          if (ch.position.y === 0 && pos.getY(0) < 0.35 && ch.material) { ch.material = ch.material.clone(); ch.material.color.setHex(0xe8dfd0); ch.material.map = api.stoneTexList[0]; }
+          if (ch.position.y === 0 && pos.getY(0) < 0.35 && ch.material) { ch.material = ch.material.clone(); ch.material.color.setHex(0xe8dfd0); ch.material.map = stTex[0] || null; }
         }
       });
     }
@@ -266,14 +272,16 @@ function initMapLayer() {
   api.tileToWorld = (gx, gy) => ({ x: gx * TILE_W, z: gy * TILE_Z });
   api.renderFrame = renderMapDrivenFrame;
   const _pV = new THREE.Vector3(), _rO = new THREE.Vector3(), _rE = new THREE.Vector3();
+  const getStageCnv = () => (mod._cnvEl && mod._cnvEl.isConnected) ? mod._cnvEl : (mod._cnvEl = document.getElementById('stageCanvas'));
   if (typeof window.tileToScreen === 'function' && !window.tileToScreen._rs25dPerspBound) {
     const origT2S = window.tileToScreen;
     const perspT2S = function (gx, gy) {
       if (!window._rsWorld10xInitialized || !api.isReady() || !api.camera || !api.camera.isPerspectiveCamera || !mod._lastKey) return origT2S(gx, gy);
-      const cnv = document.getElementById('stageCanvas'), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450;
+      const cnv = getStageCnv(), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450;
       const zoom = (typeof state !== 'undefined' && state.stage && Number.isFinite(state.stage.zoom)) ? Math.max(0.55, Math.min(2.25, state.stage.zoom)) : 1.0;
       const wy = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(gx, gy) : 0;
-      _pV.set(gx * TILE_W, wy, gy * TILE_Z).project(api.camera);
+      _pV.set(gx * TILE_W, Number.isFinite(wy) ? wy : 0, gy * TILE_Z).project(api.camera);
+      if (!Number.isFinite(_pV.x) || !Number.isFinite(_pV.y)) return origT2S(gx, gy);
       return { x: W * 0.50 + (((_pV.x * 0.5 + 0.5) * W) - W * 0.50) / zoom, y: H * 0.54 + (((-_pV.y * 0.5 + 0.5) * H) - H * 0.54) / zoom };
     };
     perspT2S._rs25dPerspBound = true; window.tileToScreen = perspT2S;
@@ -283,7 +291,7 @@ function initMapLayer() {
     const perspS2G = function (mx, my) {
       const base = origS2G(mx, my);
       if (!api.isReady() || !api.camera || !api.camera.isPerspectiveCamera || !mod._lastKey) return base;
-      const cnv = document.getElementById('stageCanvas'), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450;
+      const cnv = getStageCnv(), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450;
       const geo = typeof getStageMapGeometry === 'function' ? getStageMapGeometry() : { cols: 36, rows: 20 };
       const ndcX = (mx / Math.max(1, W)) * 2 - 1, ndcY = -(my / Math.max(1, H)) * 2 + 1;
       _rO.set(ndcX, ndcY, -1).unproject(api.camera); _rE.set(ndcX, ndcY, 0.5).unproject(api.camera).sub(_rO);
@@ -316,7 +324,7 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
       const _sKeys = Object.keys(mod._splatCache);
       if (_sKeys.length >= 8) { const _oldTx = mod._splatCache[_sKeys[0]]; if (_oldTx && typeof _oldTx.dispose === 'function') { try { _oldTx.dispose(); } catch (e) {} } delete mod._splatCache[_sKeys[0]]; }
       mod._splatCache[splatKey] = mod.mkTex(1024, 1024, (g, w, h) => {
-        const sx = w / geo.cols, sy = h / geo.rows, ft = mapObj?.fillTile; g.fillStyle = '#f4f0e8'; g.fillRect(0, 0, w, h);
+        const sx = w / Math.max(1, geo.cols || 1), sy = h / Math.max(1, geo.rows || 1), ft = mapObj?.fillTile; g.fillStyle = '#f4f0e8'; g.fillRect(0, 0, w, h);
         if (Array.isArray(ft) && ft[0] === '@ground') { const gHex = KIT_SPLAT_HEX[ft[1]], shCv = tmEngine?.sheets?.[ft[1]]?.canvas; if (gHex) { g.fillStyle = gHex; g.fillRect(0, 0, w, h); } else if (shCv && shCv.width > 0) g.drawImage(shCv, 0, 0, w, h); }
         Object.values(l0).forEach(stp => {
           if (!Array.isArray(stp) || stp[0] !== '@img') return;
@@ -339,8 +347,10 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
   const isGridWall = (gx, gy) => !skipGridWalls && ((tmEngine && tmEngine.getCellCollision(mapId, gx, gy) === 1) || (gy <= bY0 + 1 && (gx === bX0 || gx === bX1 - 1 || gy === bY0 || gy === bY1 - 1)));
   const pushAo = (ax, az, scX = 1.0, scZ = 1.0) => { if (!mod.aoInst || aoN >= MAX_SLABS) return; _dummy.position.set(ax, 0.015, az); _dummy.rotation.set(0, 0, 0); _dummy.scale.set(scX, 1, scZ); _dummy.updateMatrix(); mod.aoInst.setMatrixAt(aoN++, _dummy.matrix); };
   const wildsFast5 = mapId === 'wilds' && !hasL012 && !(mapObj?.collision && Object.keys(mapObj.collision).length > 0);
+  if (tmEngine && !tmEngine._rsFastColGridV3 && typeof window.isStageTileBlocked === 'function') window.isStageTileBlocked(camX, camY, 0.05);
   const stepT = wildsFast5 ? 5 : 1, sy0 = wildsFast5 ? Math.ceil(y0 / 5) * 5 : y0, sx0 = wildsFast5 ? Math.ceil(x0 / 5) * 5 : x0;
-  for (let ty = sy0; ty <= y1; ty += stepT) for (let tx = sx0; tx <= x1; tx += stepT) {
+  const skipCaldScan = mapId === 'calderon' && !hasL012;
+  if (!skipCaldScan) for (let ty = sy0; ty <= y1; ty += stepT) for (let tx = sx0; tx <= x1; tx += stepT) {
     const key = needCellKey ? (tx + ',' + ty) : '', wx = (tx + 0.5) * TILE_W, wz = (ty + 0.5) * TILE_Z, hHash = Math.abs((tx * 37 + ty * 19) ^ (tx * 13 + ty * 7)), col = tmEngine ? tmEngine.getCellCollision(mapId, tx, ty) : 0;
     const st1 = key ? l1[key] : null, st0 = key ? l0[key] : null, isDock = Array.isArray(st1) && st1[0] === 'starter_ref_32' && st1[1] === 7 && st1[2] === 1;
     const isWater = col === 2 || (Array.isArray(st0) && st0[0] === 'starter_ref_32' && (st0[1] === 8 || st0[1] === 9) && st0[2] === 0 && !isDock);
@@ -390,12 +400,45 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
   [[mod.dockInst, dN], [mod.pilingInst, pilN], [mod.quayInst, qN], [mod.wallInst, wN], [mod.wallCapInst, wN], [mod.waterInst, wtN], [mod.pillarInst, pN], [mod.treeInst, trN], [mod.trunkInst, tkN], [mod.cobbleInst, cbN], [mod.aoInst, aoN], [mod.pebbleInst, pbN]].forEach(([inst, cnt]) => { if (!inst) return; inst.count = cnt; inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true; });
   const dressKey = 'v5|' + mapId + (mapId === 'tpl_cabin' ? '|' + (st?.stage?.houseTier || 1) : '') + '|' + revTag + '|' + Object.keys(l2).length;
   if (mod._setDressMapId !== dressKey && rig) {
-    mod._setDressMapId = dressKey; if (mod.setDressGroup.userData) mod.setDressGroup.userData._rsBatched = false; mod.setDressGroup.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat) { try { ch.material.dispose(); } catch (e) {} } } }); while (mod.setDressGroup.children.length) mod.setDressGroup.remove(mod.setDressGroup.children[0]);
+    mod._setDressCache = mod._setDressCache || new Map();
+    if (mod.setDressGroup && mod.setDressGroup.parent === mod.group) mod.group.remove(mod.setDressGroup);
+    const cachedDress = mod._setDressCache.get(dressKey);
+    if (cachedDress && cachedDress.group) {
+      mod._setDressCache.delete(dressKey);
+      mod._setDressCache.set(dressKey, cachedDress);
+      mod._setDressMapId = dressKey;
+      mod.setDressGroup = cachedDress.group;
+      mod.setDressGroup.visible = true;
+      mod.group.add(mod.setDressGroup);
+      if (mapId === 'calderon') {
+        mod._calderonSectorRoofs = cachedDress.caldRoofs || [];
+        mod._calderonIndRoofsGrp = cachedDress.caldIndRoofs || null;
+        mod._calderonAllRoofsBatch = cachedDress.caldAllRoofs || null;
+      }
+      return;
+    }
+    if (mod._setDressCache.size >= 6) {
+      const oldKey = mod._setDressCache.keys().next().value;
+      const oldEntry = mod._setDressCache.get(oldKey);
+      mod._setDressCache.delete(oldKey);
+      if (oldEntry && oldEntry.group) {
+        if (oldEntry.group.parent) oldEntry.group.parent.remove(oldEntry.group);
+        oldEntry.group.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat) { try { ch.material.dispose(); } catch (e) {} } } });
+      }
+    }
+    mod._setDressMapId = dressKey;
+    const freshDressGrp = new THREE.Group();
+    mod.setDressGroup = freshDressGrp;
+    mod.group.add(freshDressGrp);
+    if (tmEngine && !tmEngine._rsFastColGridV3 && typeof window.isStageTileBlocked === 'function') window.isStageTileBlocked(camX, camY, 0.05);
+    if (tmEngine && typeof tmEngine.getCellCollision === 'function') tmEngine.getCellCollision(mapId, 0, 0);
+    if (mod.dockTex) mod.dockTex._rsShared = true;
+    if (mod.leafTex) mod.leafTex._rsShared = true;
+    const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
     const mkM = (c, o = {}) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o));
-    const mWood = mkM(0x5c3e26, { map: mod.dockTex }), mCrate = mkM(0x7c5a3a, { map: mod.dockTex }), mIron = mkM(0x1f1c26), mStone = mkM(t.wall, { map: api.stoneTexList[1] });
-    const rugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug') : null;
-    if (rugTex) rugTex.repeat.set(2, 4);
-    const mTrim = mkM(0x4a4d58, { map: api.stoneTexList[2] }), mPlast = mkM(0x9a8d7e, { map: api.stoneTexList[0] }), mRoof = mkM(0x5c2c24, { map: api.stoneTexList[2] }), mRug = mkM(0x6e2026, { map: rugTex, rough: 0.96, metal: 0.0 });
+    const mWood = mkM(0x5c3e26, { map: mod.dockTex }), mCrate = mkM(0x7c5a3a, { map: mod.dockTex }), mIron = mkM(0x1f1c26), mStone = mkM(t.wall, { map: stTex[1] || null });
+    const rugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug', { repX: 2, repY: 4, shared: true }) : null;
+    const mTrim = mkM(0x4a4d58, { map: stTex[2] || null }), mPlast = mkM(0x9a8d7e, { map: stTex[0] || null }), mRoof = mkM(0x5c2c24, { map: stTex[2] || null }), mRug = mkM(0x6e2026, { map: rugTex, rough: 0.96, metal: 0.0 });
     const mLeaf = mkM(0x365430, { map: mod.leafTex }), mGlow = new THREE.MeshBasicMaterial({ color: 0xffb84d }), mFrost = new THREE.MeshBasicMaterial({ color: 0x64b8e6 }), mVoid = new THREE.MeshBasicMaterial({ color: 0xa86ce8 });
     const buildArcSolid = (cxT, cyT, r0, r1, y0, y1, a0, a1, segs, mat, ink = 0.022) => {
       const pos = [], uvs = [], idx = [], p = (r, a, y) => [(cxT + Math.cos(a) * r) * TILE_W, y, (cyT + Math.sin(a) * r) * TILE_Z];
@@ -459,8 +502,7 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
       [[11.5, 4.5], [24.5, 4.5], [11.5, 13.5], [24.5, 13.5]].forEach(([x, y]) => addBrazier(x, y, 0)); const rp = api.tileToWorld(18, 9.5); rig.addG(mod.setDressGroup, new THREE.BoxGeometry(4.2, 0.06, 16.0), mRug, rp.x, 0.03, rp.z, 0, 0, 0, 1, 1, 1, 0.012);
     } else if (mapId === 'tpl_dungeon_crypt') {
       const rp = api.tileToWorld(18.0, 10.2);
-      const cryptRugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug') : null;
-      if (cryptRugTex) { cryptRugTex.repeat.set(1, 5); }
+      const cryptRugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug', { repX: 1, repY: 5, shared: true }) : null;
       const mCryptVelvet = mkM(0x5c1828, { map: cryptRugTex, rough: 0.96, metal: 0.0 });
       const mCryptGold = mkM(0x9a7836, { rough: 0.95, metal: 0.0 });
       rig.addG(mod.setDressGroup, new THREE.BoxGeometry(5.5, 0.055, 27.6), mCryptVelvet, rp.x, 0.028, rp.z, 0, 0, 0, 1, 1, 1, 0.014);
@@ -585,13 +627,21 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
       else if (sid === 'kit_prop_signpost') { rig.addG(sg, new THREE.CylinderGeometry(0.11, 0.14, 2.1, 6), mWood, 0, 1.05, 0, 0, 0, 0, 1, 1, 1, 0.014); rig.addG(sg, new THREE.BoxGeometry(1.55, 0.48, 0.16), mCrate, 0.22, 1.72, 0, 0, 0.15, 0, 1, 1, 1, 0.016); }
       else {
         const shCv = tmEngine?.sheets?.[sid]?.canvas; if (shCv && shCv.width > 0) {
-          if (!mod._customPropTex) mod._customPropTex = {}; if (!mod._customPropTex[sid]) { const tx = new THREE.CanvasTexture(shCv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 1; mod._customPropTex[sid] = tx; }
+          if (!mod._customPropTex) mod._customPropTex = {}; if (!mod._customPropTex[sid]) { const tx = new THREE.CanvasTexture(shCv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 1; tx._rsShared = true; mod._customPropTex[sid] = tx; }
           const pGeo = new THREE.PlaneGeometry(bw, hT * 2.1); pGeo.userData._rsOwned = true; const pMat = new THREE.MeshBasicMaterial({ map: mod._customPropTex[sid], transparent: true, alphaTest: 0.12, side: THREE.DoubleSide }); pMat._rsOwnedMat = true; const pm = new THREE.Mesh(pGeo, pMat); pm.position.set(0, hT * 1.05, 0); pm.rotation.x = -0.42; sg.add(pm);
         }
       }
       if (sg.children.length) mod.setDressGroup.add(sg);
     };
     Object.values(l1).forEach(renderStudioMesh); Object.values(l2).forEach(renderStudioMesh);
+    if (mod._setDressCache) {
+      mod._setDressCache.set(dressKey, {
+        group: mod.setDressGroup,
+        caldRoofs: mapId === 'calderon' ? mod._calderonSectorRoofs : null,
+        caldIndRoofs: mapId === 'calderon' ? mod._calderonIndRoofsGrp : null,
+        caldAllRoofs: mapId === 'calderon' ? mod._calderonAllRoofsBatch : null
+      });
+    }
   }
 }
 
@@ -601,8 +651,8 @@ function renderMapDrivenFrame(st, theme, geoIn) {
     if (api._propGroup) { while (api._propGroup.children.length) api._propGroup.remove(api._propGroup.children[0]); api._propGroup.visible = false; }
     if (api._slabGrid) { while (api._slabGrid.children.length) api._slabGrid.remove(api._slabGrid.children[0]); api._slabGrid.visible = false; } if (api._keyLight) api._keyLight.castShadow = false;
     if (api.renderer) { const _cEl = api.renderer.domElement, _cw = _cEl ? (_cEl.clientWidth || 960) : 960, _ch = _cEl ? (_cEl.clientHeight || 540) : 540, _sc = (_cw * _ch > 380000) ? Math.max(0.60, Math.min(1, Math.sqrt(380000 / (_cw * _ch)))) : 1; api.renderer.setPixelRatio(_sc); api.renderer.shadowMap.enabled = false; api.renderer.shadowMap.autoUpdate = false; api.renderer.toneMapping = THREE.NoToneMapping; api.renderer.outputEncoding = THREE.sRGBEncoding; }
-    if (api.makeInkArchTex && !api.makeInkArchTex._v7Cached) { const rawArch = api.makeInkArchTex; api._archTexCache = {};
-    const cachedArch = (kind, opts) => { const o = opts || {}, k = kind + '|' + (o.plaster || '') + '|' + (o.beam || '') + '|' + (o.colA || '') + '|' + (o.colB || '') + '|' + (o.repX || 1) + '|' + (o.repY || 1); return api._archTexCache[k] || (api._archTexCache[k] = rawArch(kind, o)); };
+    if (api.makeInkArchTex && !api.makeInkArchTex._v7Cached) { const rawArch = api.makeInkArchTex; api._archTexCache = api._archTexCache || {};
+    const cachedArch = (kind, opts) => { const o = opts || {}, k = kind + '|' + (o.plaster || '') + '|' + (o.beam || '') + '|' + (o.colA || '') + '|' + (o.colB || '') + '|' + (o.repX || 1) + '|' + (o.repY || 1); const tx = api._archTexCache[k] || (api._archTexCache[k] = rawArch(kind, o)); if (tx) tx._rsShared = true; return tx; };
     cachedArch._v7Cached = true; api.makeInkArchTex = cachedArch; } const c2dEl = document.getElementById('stageCanvas'), c2d = c2dEl ? c2dEl.getContext('2d') : null; if (c2d && !c2d._rsNoBlurPatched) {
     c2d._rsNoBlurPatched = true; try { Object.defineProperty(c2d, 'shadowBlur', { get: () => 0, set: () => {}, configurable: true }); } catch (e) {} const rawFillRect = c2d.fillRect.bind(c2d);
     c2d.fillRect = (x, y, w, h) => ((x === 0 && y === 0 && c2dEl && w >= c2dEl.width && h >= c2dEl.height && typeof state !== 'undefined' && state.charCreated) ? undefined : rawFillRect(x, y, w, h)); } }
@@ -648,13 +698,13 @@ function renderMapDrivenFrame(st, theme, geoIn) {
           float rsMacro = sin(vUv.x * 29.0 + sin(vUv.y * 17.0) * 1.4) * cos(vUv.y * 23.0 - cos(vUv.x * 19.0) * 1.3);
           rsPure *= (0.91 + 0.07 * step(-0.22, rsMacro) + 0.07 * step(0.30, rsMacro));
           diffuseColor.rgb = mix(rsPure, diffuseColor.rgb * rsPure * 1.12, uRsCustomSplat);`);
-    }; mod.groundMat.needsUpdate = true; } const cnv = mod._cnvEl || (mod._cnvEl = document.getElementById('stageCanvas')), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450, now = tStart;
+    }; mod.groundMat.needsUpdate = true; } const cnv = (mod._cnvEl && mod._cnvEl.isConnected) ? mod._cnvEl : (mod._cnvEl = document.getElementById('stageCanvas')), W = cnv ? cnv.width : 800, H = cnv ? cnv.height : 450, now = tStart;
   const cssW = Math.max(320, W), cssH = Math.max(180, H);
   if (cssW !== api._lastW || cssH !== api._lastH) { const _rSc = (cssW * cssH > 380000) ? Math.max(0.60, Math.min(1, Math.sqrt(380000 / (cssW * cssH)))) : 1; api.renderer.setPixelRatio(_rSc); api.renderer.setSize(cssW, cssH, false); api._lastW = cssW; api._lastH = cssH; if (api.renderer.domElement) { api.renderer.domElement.style.width = '100%'; api.renderer.domElement.style.height = '100%'; } }
   const geo = geoIn || (typeof getStageMapGeometry === 'function' ? getStageMapGeometry() : { tilePx: 64, cols: 36, rows: 20, defaultSpawn: { x: 18, y: 10 }, mapId: 'whitecrag' });
   const tilePx = geo.tilePx || 64, zoom = (st && st.stage && Number.isFinite(st.stage.zoom)) ? Math.max(0.55, Math.min(2.25, st.stage.zoom)) : 1.0;
   const camTilePx = Math.max(54, tilePx), visWorldH = H / Math.max(12, (camTilePx * zoom) / TILE_W); const pt = (st && st.stage && st.stage.playerTile) ? st.stage.playerTile : (geo.defaultSpawn || { x: 18, y: 10 });
-  const aa = st?.stage?._agiAnim; let agiHeroY = null, agiTiltZ = 0; if (aa && !aa.done && (!aa.expectedMode || aa.expectedMode === st?.stage?.mode)) { const rawT = Math.max(0, Math.min(1, (now - aa.startMs) / Math.max(120, aa.durMs)));
+  const aa = st?.stage?._agiAnim; let agiHeroY = null, agiTiltZ = 0; if (aa && !aa.done && (!aa.expectedMode || aa.expectedMode === st?.stage?.mode)) { const rawT = Math.max(0, Math.min(1, (now - (Number(aa.startMs) || now)) / Math.max(120, Number(aa.durMs) || 600)));
     let gxNow = aa.toGx, gyNow = aa.toGy, yNow = aa.toY, dxT = aa.toGx - aa.fromGx, dyT = aa.toGy - aa.fromGy; if (aa.obsType === 'climb') {
     if (rawT < 0.72) { const u = rawT / 0.72; gxNow = aa.fromGx + dxT * u * 0.62; gyNow = aa.fromGy + dyT * u * 0.62; yNow = aa.fromY + (aa.midY - aa.fromY) * u; }
     else { const v = (rawT - 0.72) / 0.28; gxNow = aa.fromGx + dxT * (0.62 + 0.38 * v); gyNow = aa.fromGy + dyT * (0.62 + 0.38 * v); yNow = aa.midY + Math.sin(Math.PI * v) * 0.28; } } else if (aa.isLapEnd) {
@@ -701,7 +751,7 @@ function renderMapDrivenFrame(st, theme, geoIn) {
     const cX = smallMap ? geo.cols * 0.5 : camX, cY = smallMap ? geo.rows * 0.5 : camY; rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, cX, cY, padC, padR); mod._planarKey = mod._setDressMapId;
     const dressChanged = mapChanged || prevPlanarKey !== mod._setDressMapId || !mod.setDressGroup?.userData?._rsBatched;
     if (mod.setDressGroup && !mod.setDressGroup.userData?._rsBatched) batchStaticGroup25D(mod.setDressGroup);
-    if (mod.setDressGroup && dressChanged) { mod.setDressGroup.traverse((nd) => { if (nd.isMesh && !nd.userData?._rsKeepDyn && !nd.userData?.bob && !nd.userData?.spin && !nd.userData?.flicker && !nd.userData?.anim) { nd.updateMatrix(); nd.matrixAutoUpdate = false; } }); mod.setDressGroup.updateMatrixWorld(true); }
+    if (mod.setDressGroup && dressChanged && !mod.setDressGroup.userData?._rsMatrixFrozen) { mod.setDressGroup.userData._rsMatrixFrozen = true; mod.setDressGroup.traverse((nd) => { if (nd.isMesh && !nd.userData?._rsKeepDyn && !nd.userData?.bob && !nd.userData?.spin && !nd.userData?.flicker && !nd.userData?.anim) { nd.updateMatrix(); nd.matrixAutoUpdate = false; } }); mod.setDressGroup.updateMatrixWorld(true); }
     [mod.groundMesh, mod.dockInst, mod.pilingInst, mod.quayInst, mod.wallInst, mod.wallCapInst, mod.pillarInst, mod.trunkInst, mod.treeInst, mod.waterInst].forEach((stM) => { if (stM) { stM.updateMatrix(); stM.matrixAutoUpdate = false; stM.updateMatrixWorld(true); } }); } const cwx = camX * TILE_W, cwz = camY * TILE_Z;
   let heroY = agiHeroY !== null ? agiHeroY : (typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(safePtX, safePtY) : 0);
   if (agiHeroY === null && st?.stage?.onRooftop) heroY = Math.max(heroY, st?.stage?.rooftopElevY || 3.1); if (!Number.isFinite(heroY)) heroY = 0; mod._lastHeroY = heroY; const pwx = safePtX * TILE_W, pwz = safePtY * TILE_Z;
@@ -728,9 +778,13 @@ function renderMapDrivenFrame(st, theme, geoIn) {
 })();
 
 function buildRS25DFloorAtlas(mapId, mkTex) {
+  mapId = String(mapId || 'calderon');
   let seed = 2166136261; for (let i = 0; i < mapId.length; i++) seed = Math.imul(seed ^ mapId.charCodeAt(i), 16777619) >>> 0; seed = ((seed >>> 0) % 2147483646) + 1;
-  const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; const S = 512, wrap = (g, fn) => {
-    for (let oy = -S; oy <= S; oy += S) for (let ox = -S; ox <= S; ox += S) { g.save(); g.translate(ox, oy); fn(); g.restore(); } }; const ink = (g, x0, y0, x1, y1, lw, col = '#171321') => {
+  const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; const S = 512, wrap = (g, fn, x0, y0, x1, y1) => {
+    const hasB = x0 !== undefined;
+    const minOx = hasB ? (x1 > S ? -S : 0) : -S, maxOx = hasB ? (x0 < 0 ? S : 0) : S;
+    const minOy = hasB ? (y1 > S ? -S : 0) : -S, maxOy = hasB ? (y0 < 0 ? S : 0) : S;
+    for (let oy = minOy; oy <= maxOy; oy += S) for (let ox = minOx; ox <= maxOx; ox += S) { if (ox === 0 && oy === 0) fn(); else { g.save(); g.translate(ox, oy); fn(); g.restore(); } } }; const ink = (g, x0, y0, x1, y1, lw, col = '#171321') => {
     g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) * 0.5 + (rnd() - 0.5) * 1.9, (y0 + y1) * 0.5 + (rnd() - 0.5) * 1.9, x1, y1); g.stroke(); };
   const hatch = (g, x, y, n, len, ang = -2.35, col = 'rgba(15,11,22,0.42)') => { const dx = Math.cos(ang) * len, dy = Math.sin(ang) * len, px = -Math.sin(ang) * 4.0, py = Math.cos(ang) * 4.0;
     g.strokeStyle = col; g.lineWidth = 1.45; for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(x + px * i, y + py * i); g.lineTo(x + px * i + dx, y + py * i + dy); g.stroke(); } };
@@ -746,7 +800,7 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
     if (((r * 7 + c * 11) & 3) === 0) { g.fillStyle = 'rgba(12,9,18,0.14)'; g.beginPath(); g.ellipse(bx + bw * 0.52, y + rh * 0.56, bw * 0.26, rh * 0.22, 0.35, 0, Math.PI * 2); g.fill(); }
     if (((r + c) & 1) === 0) { g.fillStyle = 'rgba(14,10,22,0.55)'; g.fillRect(bx + 6, y + rh - 7, 2.2, 2.2); g.fillRect(bx + bw - 9, y + 6, 1.8, 1.8); }
     if (showInlay) {
-    g.fillStyle = inlayCol; g.beginPath(); g.moveTo(bx, y - 6); g.lineTo(bx + 6, y); g.lineTo(bx, y + 6); g.lineTo(bx - 6, y); g.closePath(); g.fill(); g.strokeStyle = mortar; g.lineWidth = 2.3; g.stroke(); } }); } } });
+    g.fillStyle = inlayCol; g.beginPath(); g.moveTo(bx, y - 6); g.lineTo(bx + 6, y); g.lineTo(bx, y + 6); g.lineTo(bx - 6, y); g.closePath(); g.fill(); g.strokeStyle = mortar; g.lineWidth = 2.3; g.stroke(); } }, bx - 10, y - 10, bx + bw + 10, y + rh + 10); } } });
   const mkFlagstone = (rows, cols, tones, mortar, extra) => mkTex(S, S, (g) => { const rw = S / cols, rh = S / rows; g.fillStyle = mortar; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round';
     const seamY = []; for (let r = 0; r <= rows; r++) { if (r === rows) { seamY[r] = seamY[0].map((v) => v + S); continue; } seamY[r] = [];
     for (let k = 0; k <= 16; k++) seamY[r][k] = k === 0 || k === 16 ? r * rh : r * rh + (rnd() - 0.5) * 6.0; }
@@ -765,7 +819,7 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
     if (((r * 2 + c) % 3) === 0) { g.fillStyle = 'rgba(12,9,20,0.58)'; g.fillRect(p0[0] + 7, p0[1] + 6, 2.2, 2.2); g.fillRect(p1[0] - 10, p2[1] - 8, 2.0, 2.0); }
     if (ember) { g.strokeStyle = '#f97316'; g.lineWidth = 2.0; g.beginPath(); g.moveTo(p3[0] + 5, p3[1]); g.lineTo(pmB[0], pmB[1]); g.stroke(); } if (moss) {
     for (let mb = -1; mb <= 1; mb++) { g.strokeStyle = '#142610'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(p0[0] + mb * 2.5, p0[1] + 1); g.lineTo(p0[0] + mb * 4.2, p0[1] - 5.5); g.stroke();
-    g.strokeStyle = '#74c655'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(p0[0] + mb * 2.5, p0[1]); g.lineTo(p0[0] + mb * 4.2, p0[1] - 5.5); g.stroke(); } } }); } } });
+    g.strokeStyle = '#74c655'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(p0[0] + mb * 2.5, p0[1]); g.lineTo(p0[0] + mb * 4.2, p0[1] - 5.5); g.stroke(); } } }, x0 - 12, Math.min(p0[1], pmT[1], p1[1]) - 12, x1 + 12, Math.max(p3[1], pmB[1], p2[1]) + 12); } } });
   const mkTurf = (base, midCols, bladeInk, tipCol, flowerCols) => mkTex(S, S, (g) => {
     g.fillStyle = base; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round';
     for (let p = 0; p < 38; p++) {
@@ -826,12 +880,53 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
     ink(g, sx, y, sx, y + ph, 2.7, '#1b110b'); hatch(g, sx - 22, y + ph - 10, 3, 6.5, -2.4, 'rgba(24,14,8,0.36)');
     g.fillStyle = '#140c08'; g.beginPath(); g.arc(sx - 7, y + ph * 0.30, 2.3, 0, Math.PI * 2); g.arc(sx + 7, y + ph * 0.70, 2.3, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(38,22,10,0.34)'; g.lineWidth = 1.45;
     for (let k = 0; k < 2; k++) { const gy = y + 12 + k * (ph * 0.42); g.beginPath(); g.moveTo(0, gy); g.bezierCurveTo(S * 0.35, gy + 3.5, S * 0.68, gy - 3.5, S, gy); g.stroke(); } }); } });
-  if (mapId === 'calderon') return { ground: mkFlagstone(8, 7, ['#7a7270', '#6e6665', '#857c79', '#635c5b'], '#120e18', 'ember'), road: mkAshlar(8, 5, ['#a69582', '#998876', '#b09f8b', '#8d7d6c'], '#130e19', 'rgba(255,220,185,0.34)', '#5c505e'), accent: mkSandOrSnow('#9a7752', '#b08b62', '#7a5a3a', 'rgba(22,14,12,0.68)', false) };
-  if (mapId === 'whitecrag') return { ground: mkFlagstone(8, 7, ['#756e7d', '#696271', '#81798a', '#5e5866'], '#100c16', 'ember'), road: mkAshlar(8, 5, ['#948e9c', '#87818f', '#a19ba8', '#7b7582'], '#110d17', 'rgba(255,212,176,0.34)', '#5e5460'), accent: mkSandOrSnow('#846e60', '#988070', '#6a564a', 'rgba(18,12,14,0.64)', false) };
-  if (mapId === 'seerwood' || mapId === 'tpl_woodland_grove') return { ground: mkTurf('#38442a', ['#445232', '#2e3822', '#4f5d38'], '#0e120c', '#828a52', ['#c98a3a', '#a85a3a']), road: mkFlagstone(8, 7, ['#8a7c6c', '#7e7060', '#948676', '#726556'], '#161214', 'moss'), accent: mkSandOrSnow('#664e3a', '#785d46', '#4d3a2a', 'rgba(20,14,10,0.66)', false) };
-  if (mapId === 'frosthold' || mapId === 'tpl_dungeon_frost') return { ground: mkSandOrSnow('#8e9aad', '#a8b5c8', '#6c798e', 'rgba(18,22,36,0.64)', true), road: mkAshlar(8, 5, ['#7f8ea2', '#738296', '#8a99ad', '#68768a'], '#131926', 'rgba(230,238,255,0.40)', '#4e6c96'), accent: mkAshlar(8, 6, ['#677f98', '#5b728a', '#728aa3', '#50667d'], '#111c2b', 'rgba(215,232,250,0.38)', '') };
-  if (mapId === 'mariners_port') return { ground: mkTurf('#3f4a32', ['#4a573a', '#343e29', '#556142'], '#0f140d', '#868d58', ['#c29b54']), road: mkFlagstone(8, 7, ['#8e8478', '#81776c', '#988e82', '#756c62'], '#181416', 'moss'), accent: mkOakPlanks() };
-  if (mapId === 'riftway') return { ground: mkTex(S, S, (g) => { g.fillStyle = '#685a68'; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round'; for (let p = 0; p < 46; p++) {
+  const bindForgeFloor = (atlas) => {
+    const biomeKey = (mapId === 'seerwood' || mapId === 'tpl_woodland_grove') ? 'seerwood'
+      : ((mapId === 'frosthold' || mapId === 'tpl_dungeon_frost') ? 'frosthold'
+      : (['calderon', 'riftway', 'mariners_port', 'wilds', 'whitecrag'].includes(mapId) ? mapId : ''));
+    const applySlot = (targetTex, entry) => {
+      if (!entry || !entry.path || !targetTex || !targetTex.image || !targetTex.image.getContext) return;
+      const im = new Image();
+      im.onload = () => {
+        const g = targetTex.image.getContext('2d');
+        if (!g) return;
+        g.drawImage(im, 0, 0, S * 0.5, S * 0.5); g.drawImage(im, S * 0.5, 0, S * 0.5, S * 0.5);
+        g.drawImage(im, 0, S * 0.5, S * 0.5, S * 0.5); g.drawImage(im, S * 0.5, S * 0.5, S * 0.5, S * 0.5);
+        targetTex.needsUpdate = true;
+      };
+      im.src = entry.path + '?v=' + (entry.updatedAt || 1);
+    };
+    const applyFromLayers = (layers) => {
+      if (!layers || !biomeKey) return;
+      applySlot(atlas.ground, layers['stage_floor_' + biomeKey]);
+      applySlot(atlas.road, layers['stage_road_' + biomeKey]);
+      applySlot(atlas.accent, layers['stage_accent_' + biomeKey]);
+    };
+    const curLayers = window._rsForgeManifest && window._rsForgeManifest.layers;
+    if (curLayers) applyFromLayers(curLayers);
+    else if (typeof fetch === 'function') {
+      if (!window._rsForgeManifestPromise) {
+        window._rsForgeManifestPromise = fetch('assets/forge/forge_manifest.json?v=' + Date.now())
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            window._rsForgeManifest = (j && typeof j === 'object') ? j : { version: 1, layers: {} };
+            return window._rsForgeManifest;
+          })
+          .catch(() => {
+            window._rsForgeManifest = { version: 1, layers: {} };
+            return window._rsForgeManifest;
+          });
+      }
+      window._rsForgeManifestPromise.then((j) => { if (j && j.layers) applyFromLayers(j.layers); });
+    }
+    return atlas;
+  };
+  if (mapId === 'calderon') return bindForgeFloor({ ground: mkFlagstone(8, 7, ['#7a7270', '#6e6665', '#857c79', '#635c5b'], '#120e18', 'ember'), road: mkAshlar(8, 5, ['#a69582', '#998876', '#b09f8b', '#8d7d6c'], '#130e19', 'rgba(255,220,185,0.34)', '#5c505e'), accent: mkSandOrSnow('#9a7752', '#b08b62', '#7a5a3a', 'rgba(22,14,12,0.68)', false) });
+  if (mapId === 'whitecrag') return bindForgeFloor({ ground: mkFlagstone(8, 7, ['#756e7d', '#696271', '#81798a', '#5e5866'], '#100c16', 'ember'), road: mkAshlar(8, 5, ['#948e9c', '#87818f', '#a19ba8', '#7b7582'], '#110d17', 'rgba(255,212,176,0.34)', '#5e5460'), accent: mkSandOrSnow('#846e60', '#988070', '#6a564a', 'rgba(18,12,14,0.64)', false) });
+  if (mapId === 'seerwood' || mapId === 'tpl_woodland_grove') return bindForgeFloor({ ground: mkTurf('#38442a', ['#445232', '#2e3822', '#4f5d38'], '#0e120c', '#828a52', ['#c98a3a', '#a85a3a']), road: mkFlagstone(8, 7, ['#8a7c6c', '#7e7060', '#948676', '#726556'], '#161214', 'moss'), accent: mkSandOrSnow('#664e3a', '#785d46', '#4d3a2a', 'rgba(20,14,10,0.66)', false) });
+  if (mapId === 'frosthold' || mapId === 'tpl_dungeon_frost') return bindForgeFloor({ ground: mkSandOrSnow('#8e9aad', '#a8b5c8', '#6c798e', 'rgba(18,22,36,0.64)', true), road: mkAshlar(8, 5, ['#7f8ea2', '#738296', '#8a99ad', '#68768a'], '#131926', 'rgba(230,238,255,0.40)', '#4e6c96'), accent: mkAshlar(8, 6, ['#677f98', '#5b728a', '#728aa3', '#50667d'], '#111c2b', 'rgba(215,232,250,0.38)', '') });
+  if (mapId === 'mariners_port') return bindForgeFloor({ ground: mkTurf('#3f4a32', ['#4a573a', '#343e29', '#556142'], '#0f140d', '#868d58', ['#c29b54']), road: mkFlagstone(8, 7, ['#8e8478', '#81776c', '#988e82', '#756c62'], '#181416', 'moss'), accent: mkOakPlanks() });
+  if (mapId === 'riftway') return bindForgeFloor({ ground: mkTex(S, S, (g) => { g.fillStyle = '#685a68'; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round'; for (let p = 0; p < 46; p++) {
     const px = rnd() * S, py = rnd() * S, rx = 18 + rnd() * 34, ry = 10 + rnd() * 20, rot = rnd() * Math.PI; const col = p % 3 === 0 ? '#5b4e5e' : (p % 3 === 1 ? '#766674' : '#5d645b');
     wrap(g, () => { g.fillStyle = col; g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2); g.fill();
     if (p % 2 === 0) { g.strokeStyle = 'rgba(14,10,20,0.62)'; g.lineWidth = 2.0; g.beginPath(); g.arc(px, py, rx * 0.72, 0.2, 2.3); g.stroke(); } }); } for (let k = 0; k < 62; k++) {
@@ -843,10 +938,10 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
     wrap(g, () => { for (let b = 0; b < blades; b++) { const u = blades === 1 ? 0 : (b / (blades - 1)) * 2 - 1, bx = gx + u * 3.6, bh = baseH * (1 - Math.abs(u) * 0.2), tx = bx + u * 5.2, ty = gy - bh;
     g.strokeStyle = '#110c16'; g.lineWidth = 3.1; g.beginPath(); g.moveTo(bx, gy); g.quadraticCurveTo((bx + tx) * 0.5, gy - bh * 0.55, tx, ty); g.stroke();
     g.strokeStyle = midC; g.lineWidth = 1.8; g.beginPath(); g.moveTo(bx, gy - 0.5); g.quadraticCurveTo((bx + tx) * 0.5, gy - bh * 0.55, tx, ty + 0.5); g.stroke(); } }); }
-  }), road: mkFlagstone(7, 6, ['#9a92ad', '#8c849f', '#a69eb8', '#7d758f'], '#120d1a', 'moss'), accent: mkOakPlanks() };
-  if (mapId === 'tpl_cabin' || mapId === 'tpl_guild') { const oak = mkOakPlanks(); return { ground: oak, road: oak, accent: oak }; }
-  if (mapId === 'wilds') return { ground: mkTurf('#666746', ['#767852', '#585a3d', '#827c54'], '#1b1a14', '#b8a86a', ['#d48244', '#b89f74']), road: mkFlagstone(8, 7, ['#8a725b', '#7d6650', '#967c64', '#705a46'], '#181210', 'ember'), accent: mkFlagstone(8, 7, ['#6c6770', '#5e5a62', '#78737c', '#524e56'], '#131018', '') };
-  return { ground: mkFlagstone(8, 7, ['#7e7c8a', '#72707f', '#898796', '#676574'], '#181521', mapId === 'tpl_sewers' ? 'moss' : ''), road: mkAshlar(8, 5, ['#9e9ba8', '#918e9c', '#aaa7b4', '#858290'], '#171420', 'rgba(238,235,248,0.42)', ''), accent: mkSandOrSnow('#c8a670', '#debc86', '#a88752', 'rgba(30,20,10,0.56)', false) };
+  }), road: mkFlagstone(7, 6, ['#9a92ad', '#8c849f', '#a69eb8', '#7d758f'], '#120d1a', 'moss'), accent: mkOakPlanks() });
+  if (mapId === 'tpl_cabin' || mapId === 'tpl_guild') { const oak = mkOakPlanks(); return bindForgeFloor({ ground: oak, road: oak, accent: oak }); }
+  if (mapId === 'wilds') return bindForgeFloor({ ground: mkTurf('#666746', ['#767852', '#585a3d', '#827c54'], '#1b1a14', '#b8a86a', ['#d48244', '#b89f74']), road: mkFlagstone(8, 7, ['#8a725b', '#7d6650', '#967c64', '#705a46'], '#181210', 'ember'), accent: mkFlagstone(8, 7, ['#6c6770', '#5e5a62', '#78737c', '#524e56'], '#131018', '') });
+  return bindForgeFloor({ ground: mkFlagstone(8, 7, ['#7e7c8a', '#72707f', '#898796', '#676574'], '#181521', mapId === 'tpl_sewers' ? 'moss' : ''), road: mkAshlar(8, 5, ['#9e9ba8', '#918e9c', '#aaa7b4', '#858290'], '#171420', 'rgba(238,235,248,0.42)', ''), accent: mkSandOrSnow('#c8a670', '#debc86', '#a88752', 'rgba(30,20,10,0.56)', false) });
 }
 
 function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
@@ -1023,25 +1118,39 @@ function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
       rig.addG(lp, new THREE.BoxGeometry(1.22, 0.12, 0.24), mGold, 0, 0.22, 1.38, -0.14, 0, 0, 1, 1, 1, 0.012); tgA.add(lp);
     }
   }
-  batchStaticGroup25D(grp); (mod._calderonSectorRoofs || []).forEach((sr) => { batchStaticGroup25D(sr.roofG); grp.add(sr.roofG); });
+  batchStaticGroup25D(grp);
+  const indRoofsG = new THREE.Group(), allRoofsG = new THREE.Group();
+  (mod._calderonSectorRoofs || []).forEach((sr) => {
+    batchStaticGroup25D(sr.roofG);
+    sr.roofG.traverse((ch) => { if (ch.isMesh && ch.geometry) ch.geometry.userData._rsShared = true; });
+    const cl = sr.roofG.clone(true); cl.traverse((c) => { c.visible = true; });
+    allRoofsG.add(cl); indRoofsG.add(sr.roofG);
+  });
+  batchStaticGroup25D(allRoofsG);
+  indRoofsG.visible = false; allRoofsG.visible = true;
+  grp.add(indRoofsG); grp.add(allRoofsG);
+  mod._calderonIndRoofsGrp = indRoofsG; mod._calderonAllRoofsBatch = allRoofsG;
   const caldMap = window.RS_THREE_LAYER_MAP_ENGINE?.maps?.calderon;
   if (caldMap && !caldMap._v16SectorColSynced) {
     caldMap._v16SectorColSynced = true;
+    const setCol = (k, blocked) => { if (blocked) caldMap.collision[k] = 1; else if (caldMap.collision[k]) delete caldMap.collision[k]; };
     for (let y = 6; y <= 126; y++) for (let x = 6; x <= 126; x++) {
-      const px = x + 0.5, py = y + 0.5, dx = px - cx, dy = py - cy, r = Math.hypot(dx, dy), key = x + ',' + y; if (r > 60.0) continue;
+      const px = x + 0.5, py = y + 0.5, dx = px - cx, dy = py - cy, r = Math.hypot(dx, dy); if (r > 60.0) continue;
+      const key = x + ',' + y;
       if (dx > 0 && dy < 0) {
-        if ((px >= 73.6 && px <= 76.6 && py >= 10.2 && py <= 14.6) || (py >= 55.4 && py <= 58.4 && px >= 117.4 && px <= 122.0)) { caldMap.collision[key] = 0; continue; }
-        if (!(px >= 72.8 && py <= 59.2 && r >= 25.2 && r <= 54.4)) { caldMap.collision[key] = 0; continue; }
+        if ((px >= 73.6 && px <= 76.6 && py >= 10.2 && py <= 14.6) || (py >= 55.4 && py <= 58.4 && px >= 117.4 && px <= 122.0)) { setCol(key, false); continue; }
+        if (!(px >= 72.8 && py <= 59.2 && r >= 25.2 && r <= 54.4)) { setCol(key, false); continue; }
         const walk = (px >= 73.6 && px <= 76.6 && py >= 13.0 && py <= 41.4) || (py >= 55.4 && py <= 58.4 && px >= 90.4 && px <= 119.0) || (r >= 49.6 && r <= 53.2 && px >= 73.6 && py <= 58.4) || (px >= 78.4 && py <= 53.6 && r >= 27.8 && r <= 47.7);
-        caldMap.collision[key] = walk ? 0 : 1; continue;
+        setCol(key, !walk); continue;
       }
       const u = Math.abs(dx), v = Math.abs(dy), th = Math.atan2(v, u);
-      if (u < 7.0 || v < 7.0 || r < 25.0 || r > 54.4) { caldMap.collision[key] = 0; continue; }
+      if (u < 7.0 || v < 7.0 || r < 25.0 || r > 54.4) { setCol(key, false); continue; }
       const onU = u <= 8.1 && v >= 24.0 && v <= 53.9 && !(v >= 34.4 && v <= 41.6), onV = v <= 8.1 && u >= 24.0 && u <= 53.9 && !(u >= 34.4 && u <= 41.6);
-      caldMap.collision[key] = (onU || onV || (r <= 26.2 && !(th >= 35.5 * d && th <= 54.5 * d)) || r >= 53.2) ? 1 : 0;
+      setCol(key, onU || onV || (r <= 26.2 && !(th >= 35.5 * d && th <= 54.5 * d)) || r >= 53.2);
     }
     [[57.2, 59.5], [60.2, 56.8], [71.2, 56.6], [57.2, 72.5], [59.0, 74.8], [73.2, 74.8], [74.8, 72.5]].forEach(([sx, sy]) => { for (let y = Math.floor(sy - 0.6); y <= Math.floor(sy + 0.6); y++) for (let x = Math.floor(sx - 0.8); x <= Math.floor(sx + 0.8); x++) caldMap.collision[x + ',' + y] = 1; });
     if (window.RS_THREE_LAYER_MAP_ENGINE._rsBakedColMaps) delete window.RS_THREE_LAYER_MAP_ENGINE._rsBakedColMaps.calderon;
+    if (typeof window.RS_THREE_LAYER_MAP_ENGINE.getCellCollision === 'function') window.RS_THREE_LAYER_MAP_ENGINE.getCellCollision('calderon', 0, 0);
   }
   const zKey = 'calderon:132x132:rp1:' + ((caldMap && caldMap._studioRev) || 0) + ':0';
   if (mod._zoneMaskCache && !mod._zoneMaskCache._v16FourSectorMaskCleared) { mod._zoneMaskCache._v16FourSectorMaskCleared = true; delete mod._zoneMaskCache[zKey]; }
@@ -1088,7 +1197,8 @@ function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
 function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
   const TILE_W = mod.TILE_W || 2.0, TILE_Z = mod.TILE_Z || 3.5901, grp = mod.setDressGroup, cx = 66.0, cy = 66.0, d = Math.PI / 180;
   const mkArch = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : api.stoneTexList[0]);
-  const roofMats = { slate: mkM(0x9aa4b4, { map: mkArch('shingles', { colA: '#353e4e', colB: '#282f3d', repX: 3, repY: 2 }), crease: 0.64 }), terra: mkM(0xb8968a, { map: mkArch('shingles', { colA: '#6c3226', colB: '#54261c', repX: 3, repY: 2 }), crease: 0.64 }), crimson: mkM(0xb8949e, { map: mkArch('shingles', { colA: '#611e2d', colB: '#4a1622', repX: 3, repY: 2 }), crease: 0.64 }) };
+  const caldShingTex = mkArch('shingles', { colA: '#d8dce2', colB: '#a4aab4', repX: 3, repY: 2 });
+  const roofMats = { slate: mkM(0x465268, { map: caldShingTex, crease: 0.64 }), terra: mkM(0x8c4636, { map: caldShingTex, crease: 0.64 }), crimson: mkM(0x7c2a3a, { map: caldShingTex, crease: 0.64 }) };
   const awnMats = { emerald: mkM(0xbcb6ac, { map: mkArch('awning', { colA: '#28563a', colB: '#b8aa94' }), crease: 0.54 }), crimson: mkM(0xbcb6ac, { map: mkArch('awning', { colA: '#7a2224', colB: '#b8aa94' }), crease: 0.54 }), amber: mkM(0xbcb6ac, { map: mkArch('awning', { colA: '#965c1e', colB: '#b8aa94' }), crease: 0.54 }), royal: mkM(0xbcb6ac, { map: mkArch('awning', { colA: '#26426c', colB: '#b8aa94' }), crease: 0.54 }) };
   const mStone = mkM(0x7c746c, { map: api.stoneTexList[1], crease: 0.66 }), mAshlar = mkM(0x96897a, { map: api.stoneTexList[0], crease: 0.60 }), mPale = mkM(0xa69b8e, { map: api.stoneTexList[1], crease: 0.60 });
   const mTimber = mkM(0xc4b8a8, { map: mkArch('plaster_timber', { plaster: '#b6a58e', beam: '#342216', repX: 2, repY: 1 }), crease: 0.58 }), mRoseWall = mkM(0xc4b4b8, { map: mkArch('plaster_timber', { plaster: '#b89ea6', beam: '#381824', repX: 2, repY: 1 }), crease: 0.58 });
@@ -1743,8 +1853,9 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   const mClinkerTeal = mkM(0x286470, { map: mod.dockTex, crease: 0.54 }); const mHullDark = mkM(0x462b1c, { map: mod.dockTex, crease: 0.56 }); const mHullTar = mkM(0x2b1e1b, { map: mod.dockTex, crease: 0.58 });
   const mDeck = mkM(0x8c603a, { map: mod.dockTex, crease: 0.50 }); const mCrate = mkM(0xa67a4e, { map: mod.dockTex, crease: 0.50 }); const mIron = mkM(0x242330, { crease: 0.56 }), mBrass = mkM(0xdca83e, { crease: 0.46 });
   const mSailCream = mkM(0xf6efe0, { crease: 0.36 }), mSailBlack = mkM(0x262032, { crease: 0.48 }), mSailCrim = mkM(0x9a2034, { crease: 0.44 }); const mBanner = mkM(isRift ? 0x6c2484 : 0x1b6e7c, { crease: 0.42 });
-  const rfPort = mkM(0xd6e4ec, { map: mkA('shingles', { colA: '#365468', colB: '#263e4e' }), crease: 0.54 }); const rfTerra = mkM(0xf2dfd6, { map: mkA('shingles', { colA: '#924230', colB: '#703022' }), crease: 0.54 });
-  const rfRift = mkM(0xe4daf2, { map: mkA('shingles', { colA: '#4e2a66', colB: '#361c48' }), crease: 0.54 }); const awnPort = mkM(0xffffff, { map: mkA('awning', { colA: isRift ? '#8e1e3c' : '#1b747c', colB: '#f6eedc' }), crease: 0.40 });
+  const hrbShingTex = mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' });
+  const rfPort = mkM(0x44687e, { map: hrbShingTex, crease: 0.54 }); const rfTerra = mkM(0x9c4c38, { map: hrbShingTex, crease: 0.54 });
+  const rfRift = mkM(0x5e347a, { map: hrbShingTex, crease: 0.54 }); const awnPort = mkM(0xffffff, { map: mkA('awning', { colA: isRift ? '#8e1e3c' : '#1b747c', colB: '#f6eedc' }), crease: 0.40 });
   const awnGold = mkM(0xffffff, { map: mkA('awning', { colA: isRift ? '#52246e' : '#c88428', colB: '#f6eedc' }), crease: 0.40 }); const glWarm = new THREE.MeshBasicMaterial({ color: 0xffe078 }), glTeal = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
   const glViolet = new THREE.MeshBasicMaterial({ color: 0xc084fc }), glRuby = new THREE.MeshBasicMaterial({ color: 0xfb7185 }); const rLayout = window.FIVE_REACHES_LAYOUTS?.[mapId] || {}, portals = rLayout.portals || [], actNodes = rLayout.activeNodes || [];
   const mObj = window.RS_THREE_LAYER_MAP_ENGINE?.maps?.[mapId], l1 = mObj?.layer1 || {}; const isFree = (hx, hy, wT, dT) => { const hw = wT * 0.5 + 1.15, hd = dT * 0.5 + 1.35; if (Math.hypot(hx - 34.0, hy - 22.8) < Math.max(hw, hd) + 4.8) return false;
@@ -2087,7 +2198,7 @@ function batchStaticGroup25D(root) {
   if (!root || root.userData?._rsBatched || typeof THREE === 'undefined') return;
   root.userData._rsBatched = true; root.updateMatrix(); root.matrixWorld.identity();
   for (let i = 0; i < root.children.length; i++) root.children[i].updateMatrixWorld(true);
-  const stdBuckets = new Map(), inkBuckets = new Map(), keepNodes = new Set(), keepMeshes = [], mergedGeos = new Set(), keepGeos = new Set();
+  const stdBuckets = new Map(), inkBuckets = new Map(), keepNodes = new Set(), keepMeshes = [], mergedGeos = new Set(), keepGeos = new Set(), mergedMats = new Set(), keepMats = new Set();
   const v3 = new THREE.Vector3(), nMat = new THREE.Matrix3(), api = window.RS25D, defOBR = THREE.Object3D?.prototype?.onBeforeRender;
   const hasProtectedAncestor = (node) => {
     for (let cur = node; cur && cur !== root; cur = cur.parent) {
@@ -2101,7 +2212,7 @@ function batchStaticGroup25D(root) {
   root.traverse((ch) => {
     if (ch === root || ch.isLight || !ch.isMesh || !ch.geometry || hasProtectedAncestor(ch)) return;
     const mat = ch.material, hasCustomOBR = ch.onBeforeRender && defOBR && ch.onBeforeRender !== defOBR;
-    if (ch.isInstancedMesh || Array.isArray(mat) || !mat || mat.transparent || mat.alphaMap || mat.emissiveMap || (mat.alphaTest && mat.alphaTest > 0) || hasCustomOBR) { keepGeos.add(ch.geometry); keepMeshes.push({ geo: ch.geometry, mat, mw: ch.matrixWorld.clone() }); return; }
+    if (ch.isInstancedMesh || Array.isArray(mat) || !mat || mat.transparent || mat.alphaMap || mat.emissiveMap || (mat.alphaTest && mat.alphaTest > 0) || hasCustomOBR) { keepGeos.add(ch.geometry); if (Array.isArray(mat)) mat.forEach((m0) => { if (m0) keepMats.add(m0); }); else if (mat) keepMats.add(mat); keepMeshes.push({ geo: ch.geometry, mat, mw: ch.matrixWorld.clone() }); return; }
     const geo = ch.geometry, posA = geo.attributes?.position; if (!posA || posA.count === 0) return;
     if (!geo.attributes.normal) geo.computeVertexNormals();
     const nrmA = geo.attributes.normal, uvA = geo.attributes.uv, colA = geo.attributes.color, vCnt = posA.count, mw = ch.matrixWorld, flip = mw.determinant() < 0;
@@ -2111,18 +2222,41 @@ function batchStaticGroup25D(root) {
     let bIdx = 0, key = baseKey + '_0', b = targetMap.get(key);
     while (b && b.base + vCnt > 60000) { bIdx++; key = baseKey + '_' + bIdx; b = targetMap.get(key); }
     if (!b) { b = { protoMat: mat, isOutline, pos: [], nrm: [], uv: [], col: [], idx: [], base: 0 }; targetMap.set(key, b); }
-    for (let i = 0; i < vCnt; i++) {
-      v3.fromBufferAttribute(posA, i).applyMatrix4(mw); b.pos.push(v3.x, v3.y, v3.z);
-      if (nrmA) { v3.fromBufferAttribute(nrmA, i).applyMatrix3(nMat).normalize(); b.nrm.push(v3.x, v3.y, v3.z); } else b.nrm.push(0, 1, 0);
-      b.uv.push(uvA ? uvA.getX(i) : 0, uvA ? uvA.getY(i) : 0);
-      b.col.push(useVCol ? cr * colA.getX(i) : cr, useVCol ? cg * colA.getY(i) : cg, useVCol ? cb * colA.getZ(i) : cb);
+    const fastPos = !posA.isInterleavedBufferAttribute && posA.array && posA.itemSize === 3;
+    const fastNrm = nrmA && !nrmA.isInterleavedBufferAttribute && nrmA.array && nrmA.itemSize === 3;
+    const fastUv = uvA && !uvA.isInterleavedBufferAttribute && uvA.array && uvA.itemSize === 2;
+    const fastCol = useVCol && !colA.isInterleavedBufferAttribute && colA.array && colA.itemSize === 3;
+    if (fastPos) {
+      const me = mw.elements, m0 = me[0], m1 = me[1], m2 = me[2], m4 = me[4], m5 = me[5], m6 = me[6], m8 = me[8], m9 = me[9], m10 = me[10], m12 = me[12], m13 = me[13], m14 = me[14];
+      const ne = nMat.elements, n0 = ne[0], n1 = ne[1], n2 = ne[2], n3 = ne[3], n4 = ne[4], n5 = ne[5], n6 = ne[6], n7 = ne[7], n8 = ne[8];
+      const pArr = posA.array, nArr = fastNrm ? nrmA.array : null, uArr = fastUv ? uvA.array : null, cArr = fastCol ? colA.array : null;
+      const bPos = b.pos, bNrm = b.nrm, bUv = b.uv, bCol = b.col;
+      for (let i = 0; i < vCnt; i++) {
+        const i3 = i * 3, px = pArr[i3], py = pArr[i3 + 1], pz = pArr[i3 + 2];
+        bPos.push(m0 * px + m4 * py + m8 * pz + m12, m1 * px + m5 * py + m9 * pz + m13, m2 * px + m6 * py + m10 * pz + m14);
+        if (nArr) {
+          const ox = nArr[i3], oy = nArr[i3 + 1], oz = nArr[i3 + 2];
+          let nx = n0 * ox + n3 * oy + n6 * oz, ny = n1 * ox + n4 * oy + n7 * oz, nz = n2 * ox + n5 * oy + n8 * oz;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          bNrm.push(nx / nl, ny / nl, nz / nl);
+        } else bNrm.push(0, 1, 0);
+        if (uArr) { const i2 = i * 2; bUv.push(uArr[i2], uArr[i2 + 1]); } else bUv.push(0, 0);
+        if (cArr) bCol.push(cr * cArr[i3], cg * cArr[i3 + 1], cb * cArr[i3 + 2]); else bCol.push(cr, cg, cb);
+      }
+    } else {
+      for (let i = 0; i < vCnt; i++) {
+        v3.fromBufferAttribute(posA, i).applyMatrix4(mw); b.pos.push(v3.x, v3.y, v3.z);
+        if (nrmA) { v3.fromBufferAttribute(nrmA, i).applyMatrix3(nMat).normalize(); b.nrm.push(v3.x, v3.y, v3.z); } else b.nrm.push(0, 1, 0);
+        b.uv.push(uvA ? uvA.getX(i) : 0, uvA ? uvA.getY(i) : 0);
+        b.col.push(useVCol ? cr * colA.getX(i) : cr, useVCol ? cg * colA.getY(i) : cg, useVCol ? cb * colA.getZ(i) : cb);
+      }
     }
     const ix = geo.index;
     if (ix) { for (let t = 0; t < ix.count; t += 3) b.idx.push(b.base + ix.getX(t), b.base + ix.getX(flip ? t + 2 : t + 1), b.base + ix.getX(flip ? t + 1 : t + 2)); }
     else { for (let t = 0; t + 2 < vCnt; t += 3) b.idx.push(b.base + t, b.base + (flip ? t + 2 : t + 1), b.base + (flip ? t + 1 : t + 2)); }
-    b.base += vCnt; mergedGeos.add(geo);
+    b.base += vCnt; mergedGeos.add(geo); mergedMats.add(mat);
   });
-  keepNodes.forEach((kn) => { if (kn && kn.traverse) kn.traverse((nd) => { if (nd.isMesh && nd.geometry) keepGeos.add(nd.geometry); }); });
+  keepNodes.forEach((kn) => { if (kn && kn.traverse) kn.traverse((nd) => { if (!nd.isMesh) return; if (nd.geometry) keepGeos.add(nd.geometry); if (Array.isArray(nd.material)) nd.material.forEach((m0) => { if (m0) keepMats.add(m0); }); else if (nd.material) keepMats.add(nd.material); }); });
   for (let i = root.children.length - 1; i >= 0; i--) { if (!keepNodes.has(root.children[i])) root.remove(root.children[i]); }
   mergedGeos.forEach((g) => { if (g && !keepGeos.has(g) && !g.userData?._rsShared && typeof g.dispose === 'function') { try { g.dispose(); } catch (e) {} } });
   const emitBucket = (b) => {
@@ -2141,11 +2275,12 @@ function batchStaticGroup25D(root) {
       if (b.protoMat.map) b.protoMat.map.anisotropy = 1;
       if (!window._rsSharedBatchedMats) window._rsSharedBatchedMats = {};
       const smKey = (b.protoMat.map ? b.protoMat.map.uuid : '0') + '|' + b.protoMat.side + '|' + (b.protoMat.polygonOffset ? '1' : '0');
-      const isCanvasMap = Boolean(b.protoMat.map && b.protoMat.map.isCanvasTexture); bMat = isCanvasMap ? new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: b.protoMat.map, side: b.protoMat.side, polygonOffset: Boolean(b.protoMat.polygonOffset), polygonOffsetFactor: b.protoMat.polygonOffsetFactor || 0, polygonOffsetUnits: b.protoMat.polygonOffsetUnits || 0 }) : (window._rsSharedBatchedMats[smKey] || (window._rsSharedBatchedMats[smKey] = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: b.protoMat.map || null, side: b.protoMat.side, polygonOffset: Boolean(b.protoMat.polygonOffset), polygonOffsetFactor: b.protoMat.polygonOffsetFactor || 0, polygonOffsetUnits: b.protoMat.polygonOffsetUnits || 0 }))); if (isCanvasMap) bMat._rsOwnedMat = true; else bMat._rsShared = true;
+      const isCanvasMap = Boolean(b.protoMat.map && b.protoMat.map.isCanvasTexture && !b.protoMat.map._rsShared); bMat = isCanvasMap ? new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: b.protoMat.map, side: b.protoMat.side, polygonOffset: Boolean(b.protoMat.polygonOffset), polygonOffsetFactor: b.protoMat.polygonOffsetFactor || 0, polygonOffsetUnits: b.protoMat.polygonOffsetUnits || 0 }) : (window._rsSharedBatchedMats[smKey] || (window._rsSharedBatchedMats[smKey] = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: b.protoMat.map || null, side: b.protoMat.side, polygonOffset: Boolean(b.protoMat.polygonOffset), polygonOffsetFactor: b.protoMat.polygonOffsetFactor || 0, polygonOffsetUnits: b.protoMat.polygonOffsetUnits || 0 }))); if (isCanvasMap) bMat._rsOwnedMat = true; else bMat._rsShared = true;
       if (!bMat._rsShaderApplied) { bMat._rsShaderApplied = true; if (api && typeof api.applyBorderlandsShader === 'function') api.applyBorderlandsShader(bMat, { cel: 0.88, crease: 0.62 }); }
     }
     const m = new THREE.Mesh(mg, bMat); m.position.y = 0.0001; m.castShadow = m.receiveShadow = false; root.add(m);
   };
   stdBuckets.forEach(emitBucket); inkBuckets.forEach(emitBucket);
+  mergedMats.forEach((m0) => { if (m0 && !keepMats.has(m0) && !m0._rsShared && !m0.userData?._rsShared && m0 !== api?.outlineMat && typeof m0.dispose === 'function') { try { m0.dispose(); } catch (e) {} } });
   keepMeshes.forEach((k) => { const m = new THREE.Mesh(k.geo, k.mat); m.applyMatrix4(k.mw); m.castShadow = m.receiveShadow = false; root.add(m); }); root.updateMatrixWorld(true);
 }

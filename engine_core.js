@@ -223,16 +223,12 @@ const state = {
     activeBountyContractTarget: null,
     shroudImmunitySec: 0,
     autoJoinParty: true, // Default ON: Seamless automatic 4P party joining!
-    partySize: 4, // 1..4 (forced to 1 when bountyHunterMode or bloodEmblem > 0)
+    partySize: 1, // 1..4 (forced to 1 when bountyHunterMode or bloodEmblem > 0)
     homeActivity: 'mining',
     houseTier: 2,
     playerTile: { x: 4, y: 3, tx: 4, ty: 3, facing: 1 },
     groundStones: [],
-    roomPlayers: [
-      { id: 'p_kael', name: 'Vanguard_Kael', style: 'melee', level: 84, gx: 5.8, gy: 2.3, col: '#f87171', offerItem: '5x Wyrm Scale Dust', offerVal: 1500 },
-      { id: 'p_lyra', name: 'Sylvan_Lyra', style: 'ranged', level: 79, gx: 3.1, gy: 1.8, col: '#4ade80', offerItem: '3x Abyssal Roe', offerVal: 2200 },
-      { id: 'p_vex', name: 'Arcane_Vex', style: 'magic', level: 88, gx: 2.7, gy: 4.1, col: '#60a5fa', offerItem: '4x Alchemical Solvent', offerVal: 1800 }
-    ]
+    roomPlayers: []
   },
 
   // Slayer Task & Growstone-Style Temporary Dungeon Contract Lobby State
@@ -242,7 +238,7 @@ const state = {
     contractLobby: {
       isOpen: false,
       tier: 1,
-      members: ['You (Host)', 'Vanguard_Kael', 'Sylvan_Lyra', 'Arcane_Vex'],
+      members: ['You (Host)'],
       inProgress: false
     }
   },
@@ -430,59 +426,38 @@ const state = {
     magic: 4
   },
 
-  // Clan State (Full GDD Section 11 Implementation)
+  // Clan State (Clean live-player state — no seeded clans or fake members)
   clan: {
-    name: 'LASH — Sovereign Vanguard',
-    rank: 4,
-    greatHallLevel: 99,
-    membersCount: 99,
-    integrity: 100,
-    dailyCycleHour: 19, // Hours 1..22 = Personal Quota Lock; Hours 23..24 = 2h Overtime Window
+    joined: false,
+    name: '',
+    rank: 0,
+    greatHallLevel: 0,
+    membersCount: 0,
+    integrity: 0,
+    dailyCycleHour: 19,
     personalShareDonatedToday: false,
-    dailySharesCompleted: 94,
-    dailySharesRequired: 99,
-    autoCallEnabled: true,
-    autoAttendEnabled: true,
-    leaderActiveWithin24h: true,
-    memberActiveWithin24h: true,
+    dailySharesCompleted: 0,
+    dailySharesRequired: 0,
+    autoCallEnabled: false,
+    autoAttendEnabled: false,
+    leaderActiveWithin24h: false,
+    memberActiveWithin24h: false,
     warActive: false,
-    allyAlive: 99,
-    enemyAlive: 99,
-    warLog: 'Next Scheduled Clan Wars Formation Battle Ready.',
+    allyAlive: 0,
+    enemyAlive: 0,
+    warLog: 'No Clan War scheduled.',
     bossHourMT: '18:00 MT',
-    bossStage: 1, // 1: Iron Carapace, 2: Brood Heart, 3: Storm Wings
-    bossHp: 850000,
+    bossStage: 1,
+    bossHp: 1000000,
     bossMaxHp: 1000000,
-    fortStructures: CLAN_FORT_STRUCTURES.map(s => ({ ...s })),
-    roster: [
-      { name: 'You (Tyler / High Commander)', rankOrder: 1, rankName: 'High Commander', joinDate: '2025-09-01', active24h: true, dailyShareDone: true, supplyPts: 184500, upgradePts: 92000, streakDays: 68 },
-      { name: 'Vanguard_Kael', rankOrder: 2, rankName: 'Warlord', joinDate: '2025-09-04', active24h: true, dailyShareDone: true, supplyPts: 152000, upgradePts: 74000, streakDays: 64 },
-      { name: 'Sylvan_Lyra', rankOrder: 2, rankName: 'Warlord', joinDate: '2025-09-12', active24h: true, dailyShareDone: true, supplyPts: 141200, upgradePts: 68500, streakDays: 59 },
-      { name: 'Arcane_Vex', rankOrder: 3, rankName: 'Officer', joinDate: '2025-10-02', active24h: true, dailyShareDone: true, supplyPts: 118400, upgradePts: 53000, streakDays: 47 },
-      { name: 'Iron_Bora', rankOrder: 3, rankName: 'Officer', joinDate: '2025-10-19', active24h: true, dailyShareDone: true, supplyPts: 104900, upgradePts: 49200, streakDays: 41 },
-      { name: 'Shadow_Malkin', rankOrder: 4, rankName: 'Vanguard', joinDate: '2025-11-01', active24h: true, dailyShareDone: false, supplyPts: 88300, upgradePts: 31000, streakDays: 29 },
-      { name: 'Rime_Piercer', rankOrder: 4, rankName: 'Vanguard', joinDate: '2025-11-15', active24h: true, dailyShareDone: true, supplyPts: 76400, upgradePts: 28400, streakDays: 24 },
-      { name: 'Bog_Alchemist', rankOrder: 5, rankName: 'Initiate', joinDate: '2026-01-08', active24h: true, dailyShareDone: false, supplyPts: 42100, upgradePts: 14000, streakDays: 12 }
-    ],
-    rivals: [
-      { rank: 2, name: 'Obsidian Dreadnoughts', members: 99, pts: 1480 },
-      { rank: 3, name: 'Gilded Archons', members: 99, pts: 1410 },
-      { rank: 4, name: 'LASH — Sovereign Vanguard (YOU)', members: 99, pts: 1365, self: true },
-      { rank: 5, name: 'Crimson Nightblades', members: 96, pts: 1290 },
-      { rank: 6, name: 'Astral Covenant', members: 94, pts: 1220 }
-    ]
+    fortStructures: CLAN_FORT_STRUCTURES.map(s => ({ ...s, level: 0 })),
+    roster: [],
+    rivals: []
   },
 
-  // Grand Exchange Listings
-  geListings: [
-    { id: 'wyrm_dust', name: 'Wyrm Scale Dust (Thieving Secondary)', price: 420, floor: 300, stock: 1450, cat: 'Secondary' },
-    { id: 'abyssal_roe', name: 'Abyssal Roe (Tier 7 Overload Secondary)', price: 1150, floor: 800, stock: 620, cat: 'Secondary' },
-    { id: 'alch_solvent', name: 'Smuggled Alchemical Solvent (Dust Transmute)', price: 680, floor: 450, stock: 890, cat: 'Catalyst' },
-    { id: 'high_cast_flux', name: 'High-Cast Spawner Flux (+2 Stone)', price: 540, floor: 380, stock: 710, cat: 'Catalyst' },
-    { id: 'armor_dust', name: 'Bundled Armor Dust (x100)', price: 1800, floor: 1500, stock: 540, cat: 'Dust' },
-    { id: 'spec_stone_1', name: 'Cataclysm Storm Spec Stone (+1 Unbound)', price: 18500, floor: 12000, stock: 14, cat: 'Spec Stone' }
-  ],
-  geCofferGold: 148200,
+  // Grand Exchange Listings (Clean live-player state — no fake listings)
+  geListings: [],
+  geCofferGold: 0,
 
   // Chat & Action Logs (Supports General, Trade, LFG, Party, Clan, and Log sub-tabs!)
   chatChannel: 'log',
@@ -970,9 +945,9 @@ function computeTelemetry() {
   const compendiumMasteryMult = 1 + (compendiumMasteryPct / 100), safeStyles = (Array.isArray(wProf.styles) && wProf.styles.length) ? wProf.styles : [style || 'melee'];
   const styleScaledLvls = safeStyles.map(s => effectiveScaledLevel(state.skills[s]?.level || 1));
   const maxFusedLvl = Math.max(...styleScaledLvls), avgFusedLvl = styleScaledLvls.reduce((a, b) => a + b, 0) / styleScaledLvls.length, combatLvl = safeStyles.length > 1 ? (0.65 * maxFusedLvl + 0.35 * avgFusedLvl) : maxFusedLvl;
-  const defLvl = effectiveScaledLevel(state.skills.defense.level), hpLvl = effectiveScaledLevel(state.skills.hitpoints.level);
-  const prySkillLvl = effectiveScaledLevel(state.skills.prayer.level), agiLvl = effectiveScaledLevel(state.skills.agility.level);
-  const thvLvl = effectiveScaledLevel(state.skills.thieving.level), crfLvl = effectiveScaledLevel(state.skills.crafting.level);
+  const defLvl = effectiveScaledLevel(state.skills?.defense?.level || 1), hpLvl = effectiveScaledLevel(state.skills?.hitpoints?.level || 1);
+  const prySkillLvl = effectiveScaledLevel(state.skills?.prayer?.level || 1), agiLvl = effectiveScaledLevel(state.skills?.agility?.level || 1);
+  const thvLvl = effectiveScaledLevel(state.skills?.thieving?.level || 1), crfLvl = effectiveScaledLevel(state.skills?.crafting?.level || 1);
   const hstLvl = effectiveScaledLevel(state.skills.homesteading ? state.skills.homesteading.level : 1), wepObj = state.loadout.weapon, offObj = state.loadout.offhand, armObj = state.loadout.armor;
   const equippedSpecObj = state.loadout.specId ? SPECIAL_STONES.find(s => s.id === state.loadout.specId) : null, specStyleMatched = !!(equippedSpecObj && (!equippedSpecObj.style || wProf.styles.includes(equippedSpecObj.style)));
   const specLvlScaled = equippedSpecObj ? effectiveScaledLevel(state.loadout.specLevels?.[equippedSpecObj.id] || 1) : 1;
@@ -992,10 +967,10 @@ function computeTelemetry() {
     : armWeightStyle === 'ranged' ? { hpLvlK: 6.5, hpArmK: 1.85, fortDefK: 0.28, fortArmK: 0.42, fortCap: 62, tenDefK: 0.14 }
     : { hpLvlK: 5.8, hpArmK: 1.10, fortDefK: 0.18, fortArmK: 0.26, fortCap: 48, tenDefK: 0.08 };
   const stStatuses = state.combat.enemyStatuses || {}, dragonforgeMult = 1 + (stStatuses.dragonforge || 0) * 0.004 + (hasEquippedRelic('boss_arisen') ? 0.10 : 0);
-  const wepStep = wepObj ? (((wepObj.tier - 1) * 4.5 + effectiveScaledLevel(wepObj.level || 1) * 0.50) * dragonforgeMult * rmTel.gearStepMult) : 0;
-  const offStep = (offSpecStyleMatched ? (((offSpecTier - 1) * 4.5 + offSpecLvlScaled * 0.50) * dragonforgeMult)
-    : (offObj ? (((offObj.tier - 1) * 4.5 + effectiveScaledLevel(offObj.level || 1) * 0.50) * dragonforgeMult) : 0)) * rmTel.gearStepMult;
-  const armStep = armObj ? (((armObj.tier - 1) * 4.5 + effectiveScaledLevel(armObj.level || 1) * 0.50) * dragonforgeMult * armFavorScale * rmTel.gearStepMult) : 0;
+  const wepStep = wepObj ? ((((wepObj.tier || 1) - 1) * 4.5 + effectiveScaledLevel(wepObj.level || 1) * 0.50) * dragonforgeMult * rmTel.gearStepMult) : 0;
+  const offStep = (offSpecStyleMatched ? ((((offSpecTier || 1) - 1) * 4.5 + offSpecLvlScaled * 0.50) * dragonforgeMult)
+    : (offObj ? ((((offObj.tier || 1) - 1) * 4.5 + effectiveScaledLevel(offObj.level || 1) * 0.50) * dragonforgeMult) : 0)) * rmTel.gearStepMult;
+  const armStep = armObj ? ((((armObj.tier || 1) - 1) * 4.5 + effectiveScaledLevel(armObj.level || 1) * 0.50) * dragonforgeMult * armFavorScale * rmTel.gearStepMult) : 0;
   const emblemRank = Math.max(0, Math.min(10, state.stage.bloodEmblem || 0)), emblemHaste = +(emblemRank * 0.12).toFixed(2), embDrop = +(emblemRank * 0.035).toFixed(3);
   const atkGoldPct = getGoldBuffScaledPct('atk_power'), minFloorGoldPct = getGoldBuffScaledPct('min_floor'), precisionGoldPct = getGoldBuffScaledPct('precision');
   const hasteGoldPct = getGoldBuffScaledPct('atk_haste'), critGoldPct = getGoldBuffScaledPct('crit_chance'), critDmgGoldPct = getGoldBuffScaledPct('crit_dmg');
@@ -1031,8 +1006,8 @@ function computeTelemetry() {
   const computedMaxPrayer = Math.max(100, Math.round((80 + prySkillLvl * 2.3) * (1 + prayerGoldPct + (rmTel.prayerMaxPct + spTel.prayerMaxPct) / 100) * compendiumMasteryMult));
   if (state.charCreated && state.combat.maxHp !== computedMaxHp) { const hpRatio = (state.combat.maxHp > 0 && Number.isFinite(state.combat.hp)) ? (state.combat.hp / state.combat.maxHp) : 1; state.combat.maxHp = computedMaxHp; state.combat.hp = Math.max(1, Math.min(computedMaxHp, Math.round(computedMaxHp * hpRatio))); }
   if (state.charCreated && state.combat.maxPrayer !== computedMaxPrayer) { state.combat.maxPrayer = computedMaxPrayer; state.combat.prayer = Number.isFinite(state.combat.prayer) ? Math.max(0, Math.min(computedMaxPrayer, state.combat.prayer)) : computedMaxPrayer; }
-  const clanIntegrityMult = (state.clan.integrity || 100) / 100, clanOffenseBonus = ((state.clan.fortStructures?.[1]?.level || 44) * 0.002) * clanIntegrityMult;
-  const clanSpawnerBonus = ((state.clan.fortStructures?.[2]?.level || 41) * 0.002) * clanIntegrityMult, clanSalvageBonus = ((state.clan.fortStructures?.[5]?.level || 46) * 0.5) * clanIntegrityMult;
+  const clanIntegrityMult = (Number.isFinite(state.clan?.integrity) ? state.clan.integrity : 100) / 100, clanOffenseBonus = ((state.clan?.fortStructures?.[1]?.level || 44) * 0.002) * clanIntegrityMult;
+  const clanSpawnerBonus = ((state.clan?.fortStructures?.[2]?.level || 41) * 0.002) * clanIntegrityMult, clanSalvageBonus = ((state.clan?.fortStructures?.[5]?.level || 46) * 0.5) * clanIntegrityMult;
   const wsActiveId = (state.wayshrineState && state.wayshrineState.activeId) ? state.wayshrineState.activeId : null;
   const covBoundId = (state.abyssalState && state.abyssalState.boundId && state.abyssalState.completedQuests?.[state.abyssalState.boundId] && state.abyssalState.agreedPacts?.[state.abyssalState.boundId]) ? state.abyssalState.boundId : null;
   const sheoAspect = (covBoundId === 'sheogorath' && typeof getSheogorathDualAspect === 'function') ? getSheogorathDualAspect() : null;
@@ -1982,8 +1957,8 @@ function acceptPlayerTrade() {
   if (typeof window.broadcastWorldEvent === 'function') {
     window.broadcastWorldEvent('TRADE_COMPLETE', { target: pName, gold: offer });
   }
-  const myName = (state.identity && state.identity.name) ? state.identity.name : 'Developer';
-  const myId = String(myName).toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'local_dev';
+  const myName = (state.identity && state.identity.name) ? state.identity.name : (state.activeAccountUser || 'Adventurer');
+  const myId = String(myName).toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'adventurer';
   const partnerId = String(pName).toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'partner';
   const logMkt = typeof queueRuneStoneDiscordMarketLog === 'function' ? queueRuneStoneDiscordMarketLog : window.queueRuneStoneDiscordMarketLog;
   if (typeof logMkt === 'function') {
@@ -4099,9 +4074,10 @@ function runGameTick() {
         spawnSplat(nPos.x, nPos.y - 24, `🌊 Slip (${catchChance}%)`, '#64748b', false, 'miss');
       }
     } else if (act === 'herblore') {
-      if (state.bank.herbs[tierIdx] > 0 && state.bank.secondaries.wyrmScaleDust > 0) {
+      if ((state.bank?.herbs?.[tierIdx] || 0) > 0 && (state.bank?.secondaries?.wyrmScaleDust || 0) > 0) {
         state.bank.herbs[tierIdx]--; state.bank.secondaries.wyrmScaleDust--;
-        state.bank.potions.overload += hstMultiYield;
+        if (!state.bank.potions || typeof state.bank.potions !== 'object') state.bank.potions = {};
+        state.bank.potions.overload = (Number.isFinite(state.bank.potions.overload) ? state.bank.potions.overload : 0) + hstMultiYield;
         grantSkillXp('herblore', 60 * hstMultiYield); grantSkillXp('homesteading', 10);
         spawnSplat(nPos.x, nPos.y - 24, `🧪 +${hstMultiYield} Elixir`, '#34d399', false, 'poison');
       }
@@ -4114,10 +4090,14 @@ function runGameTick() {
   }
 
   if (state.stage.mode === 'clan_war') {
-    if (state.clan.warActive) {
-      state.clan.allyAlive = Math.max(0, state.clan.allyAlive - Math.floor(Math.random() * 4));
-      state.clan.enemyAlive = Math.max(0, state.clan.enemyAlive - (Math.floor(Math.random() * 6) + 1));
-      spawnProjectile(canvas.width * 0.25, canvas.height * 0.68, canvas.width * 0.75, canvas.height * 0.68, '#ef4444');
+    if (state.clan && state.clan.warActive) {
+      const curAlly = Number.isFinite(state.clan.allyAlive) ? state.clan.allyAlive : 0;
+      const curEnemy = Number.isFinite(state.clan.enemyAlive) ? state.clan.enemyAlive : 0;
+      state.clan.allyAlive = Math.max(0, curAlly - Math.floor(Math.random() * 4));
+      state.clan.enemyAlive = Math.max(0, curEnemy - (Math.floor(Math.random() * 6) + 1));
+      const cw = (typeof canvas !== 'undefined' && canvas && canvas.width) ? canvas.width : 640;
+      const ch = (typeof canvas !== 'undefined' && canvas && canvas.height) ? canvas.height : 360;
+      spawnProjectile(cw * 0.25, ch * 0.68, cw * 0.75, ch * 0.68, '#ef4444');
       if (state.clan.enemyAlive === 0 || state.clan.allyAlive === 0) {
         state.clan.warActive = false;
         const won = state.clan.allyAlive >= state.clan.enemyAlive;
@@ -4161,8 +4141,14 @@ function runGameTick() {
   let roomNum = Math.max(1, rawStageTier || 1);
   if (state.stage.mode === 'monster') {
     const rm = typeof window.getMonsterRoomByTier === 'function' ? window.getMonsterRoomByTier(rawStageTier) : (MONSTER_ROOMS[Math.max(0, rawStageTier - 1)] || MONSTER_ROOMS[0]);
-    const mob = rm.monsters[state.stage.activeMonsterIdx] || rm.monsters[0];
-    targetWeakness = mob.weakness; targetGx = mob.gx; targetGy = mob.gy; targetPos = tileToScreen(mob.gx, mob.gy); roomEnemyAtk = rm.atk || 3;
+    const mob = (rm && Array.isArray(rm.monsters)) ? (rm.monsters[state.stage.activeMonsterIdx] || rm.monsters[0]) : null;
+    if (mob) {
+      targetWeakness = mob.weakness || state.loadout.style;
+      targetGx = Number.isFinite(mob.gx) ? mob.gx : 18.5;
+      targetGy = Number.isFinite(mob.gy) ? mob.gy : 10.0;
+      targetPos = tileToScreen(targetGx, targetGy);
+    }
+    roomEnemyAtk = (rm && Number.isFinite(rm.atk)) ? rm.atk : 3;
   } else if (state.stage.mode === 'boss' || state.stage.mode === 'dungeon_contract') {
     roomNum = state.stage.mode === 'boss' ? (state.selectedBossFloor || 1) : (state.stage.contractFloor || 1);
     roomEnemyAtk = (BOSS_DUNGEONS[Math.max(0, Math.min(98, roomNum - 1))] || BOSS_DUNGEONS[0]).atk || 18;
@@ -4199,7 +4185,7 @@ function runGameTick() {
   const tryConsumeSuperPrayer = (allowFreeBeat) => {
     const hasBankPot = (state.bank.potions?.superPrayer || 0) > 0;
     const vPotIdx = !hasBankPot && Array.isArray(state.bank.vaultItems) ? state.bank.vaultItems.findIndex(v => v && v.kind === 'potion' && (v.potionId || v.id) === 'superPrayer' && (v.count || 1) > 0) : -1;
-    const bPotIdx = !hasBankPot && vPotIdx === -1 ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.id) === 'superPrayer' && (s.count || 1) > 0) : -1;
+    const bPotIdx = !hasBankPot && vPotIdx === -1 && Array.isArray(state.bagSlots) ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.id) === 'superPrayer' && (s.count || 1) > 0) : -1;
     if (!hasBankPot && vPotIdx === -1 && bPotIdx === -1) return false;
     if (!(allowFreeBeat && isTempoFreeBeat) && Math.random() >= freeSipChance) {
       if (hasBankPot) state.bank.potions.superPrayer--;
@@ -4231,9 +4217,9 @@ function runGameTick() {
     const fObj = FISH_CATALOG[ft - 1] || FISH_CATALOG[4];
     const isFallowGod = (typeof normalizeGodId === 'function' ? normalizeGodId(state.identity.god) : state.identity.god) === 'guthix';
     const perkFoodMult = tel.stonePerksTel?.foodHealMult || 1.0;
-    const bagFoodIdx = state.bagSlots.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft);
-    const vaultFoodIdx = Array.isArray(state.bank.vaultItems) ? state.bank.vaultItems.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft && (s.count || 1) > 0) : -1;
-    const hasBankFood = (state.bank.cookedFood[ft - 1] || 0) > 0;
+    const bagFoodIdx = Array.isArray(state.bagSlots) ? state.bagSlots.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft) : -1;
+    const vaultFoodIdx = Array.isArray(state.bank?.vaultItems) ? state.bank.vaultItems.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft && (s.count || 1) > 0) : -1;
+    const hasBankFood = Array.isArray(state.bank?.cookedFood) && (state.bank.cookedFood[ft - 1] || 0) > 0;
     if (hasBankFood || vaultFoodIdx !== -1 || bagFoodIdx !== -1) {
       const eatenSpiced = !hasBankFood && (vaultFoodIdx !== -1 ? Boolean(state.bank.vaultItems[vaultFoodIdx]?.spiced) : Boolean(state.bagSlots[bagFoodIdx]?.spiced));
       const healAmt = Math.round((fObj.heal || 500) * (eatenSpiced ? 1.25 : 1.0) * (isFallowGod ? 1.08 : 1.0) * (tel.wsActiveId === 'mara' ? 1.12 : 1.0) * perkFoodMult);
@@ -4491,7 +4477,7 @@ function handleMonsterKill(tel) {
   const activeRoom = typeof window.getMonsterRoomByTier === 'function' ? window.getMonsterRoomByTier(roomNum) : (MONSTER_ROOMS[effFloorCalc - 1] || MONSTER_ROOMS[0]);
   const killedMobIdx = state.stage.activeMonsterIdx || 0;
   const activeMob = activeRoom?.monsters?.[killedMobIdx] || activeRoom?.monsters?.[0] || { weakness: 'melee', dropVariation: 1 };
-  const tri = getCombatTriangleInteraction(primaryStyle, activeMob.weakness, state.combat.ambush.active);
+  const tri = getCombatTriangleInteraction(primaryStyle, activeMob.weakness, Boolean(state.combat.ambush?.active));
   const weaknessLootMult = tri.triangleState === 'advantage' ? 1.20 : tri.triangleState === 'disadvantage' ? 0.85 : 1.00;
   const isSkulledFrontier = !!(bs && (bs.skullSec || 0) > 0);
   const supBeaconMult = (isSkulledFrontier || isSup) && hasEquippedRelic('rel_eco_superior_beacon') ? (1 + 0.12 * getEquippedRelicPotencyMult('rel_eco_superior_beacon')) : 1.0;
@@ -4507,6 +4493,7 @@ function handleMonsterKill(tel) {
   if (bs) bs.tripGoldEarned = (Number.isFinite(bs.tripGoldEarned) ? bs.tripGoldEarned : 0) + goldGain;
   const rawDustDrop = Math.round(1.15 * Math.pow(1.0715, effFloorCalc - 1) * (1 + effFloorCalc * 0.013) * (isOutskirts ? 0.65 : 1) * (isSup ? 2.2 : 1) * slayerLvlBonus * partyEconMult * jackpotMult * colDustMult);
   const baseDustDrop = Number.isFinite(rawDustDrop) ? Math.max(1, rawDustDrop) : 1;
+  if (!state.dust || typeof state.dust !== 'object') state.dust = { weapon: 0, armor: 0, offhand: 0, relic: 0, spec: 0 };
   const dustPoolKeys = ['armor', 'offhand', 'relic', 'spec'];
   const pickedDustKey = dustPoolKeys[Math.floor(Math.random() * dustPoolKeys.length)];
   state.dust[pickedDustKey] = (Number.isFinite(state.dust[pickedDustKey]) ? state.dust[pickedDustKey] : 0) + baseDustDrop;
@@ -4552,7 +4539,7 @@ function handleMonsterKill(tel) {
   }
   const waveInfo = isContract ? getContractTotalWavesForFloor(effFloorCalc) : null;
   const isFinalContractBoss = isContract && Boolean(waveInfo) && state.stage.contractWave >= waveInfo.bossWave;
-  const killHpBase = state.combat.enemyMaxHp || activeRoom.hp || 32;
+  const killHpBase = state.combat.enemyMaxHp || activeRoom?.hp || 32;
   const toughDiv = typeof getCombatXpToughnessDivisor === 'function' ? getCombatXpToughnessDivisor(roomNum) : 1.0;
   const normalizedKillHp = killHpBase / Math.max(1, toughDiv);
   const slayerModeMult = isContract ? 1.25 : isBossMode ? 1.20 : 1.0;
@@ -4649,7 +4636,7 @@ function handleMonsterKill(tel) {
   const effFightSec = Math.min(95, Math.max(0.65, prevFightElapsedSec)) + Math.max(0.25, parseFloat(tel.respawnDelay) || 0.80);
   const roomHerbScale = isOutskirts ? 0.85 : Math.pow(1.012, roomNum - 1);
   const triHerbMult = tri.triangleState === 'advantage' ? 1.20 : (tri.triangleState === 'neutral' ? 1.14 : 0.68);
-  const favoredBonus = (!isOutskirts && activeRoom.favoredStyle && wProf.styles.includes(activeRoom.favoredStyle)) ? 1.06 : 1.00;
+  const favoredBonus = (!isOutskirts && activeRoom?.favoredStyle && Array.isArray(wProf.styles) && wProf.styles.includes(activeRoom.favoredStyle)) ? 1.06 : 1.00;
   const expectedHerbs = 0.045 * effFightSec * roomHerbScale * triHerbMult * favoredBonus * (isSup ? 1.65 : 1.0) * Math.min(1.6, thievingLootMult) * partyEconMult;
   const herbQty = Math.floor(expectedHerbs) + (Math.random() < (expectedHerbs % 1) ? 1 : 0);
   if (herbQty > 0) routeHerbDropToPouchOrBag(dropVar - 1, herbQty);
@@ -4722,7 +4709,7 @@ function updateHud() {
   const cmbInfo = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3, exactCombatLevel: 3.4 };
   const totalLevel = SKILLS_LIST.reduce((acc, s) => acc + (state.skills[s.id]?.level || 1), 0);
   const totalAccountXp = SKILLS_LIST.reduce((acc, s) => acc + (state.skills[s.id]?.xp || 0), 0);
-  const playerName = state.identity.name || 'Sovereign_Tyler';
+  const playerName = state.identity.name || state.activeAccountUser || 'Adventurer';
   const mutEval = typeof window.evaluateActiveMutations === 'function'
     ? window.evaluateActiveMutations()
     : { count: 0, strains: [], chimeraName: 'Pure Mortal Vessel', apexMatch: null };
@@ -4801,7 +4788,8 @@ function updateHud() {
     : effMode === 'arena' ? `1v1 DUEL COLOSSEUM`
     : monsterTitle;
 
-  document.getElementById('stageLocationTitle').textContent = modeTitle;
+  const setHudText = (id, txt) => { const el = document.getElementById(id); if (el && el.textContent !== txt) el.textContent = txt; };
+  setHudText('stageLocationTitle', modeTitle);
   const styleLabel = wProf.isVocation
     ? `${wProf.vocObj.name.toUpperCase().replace(' CONFLUENCE STONE', '')} • ${wProf.rangeObj.maxRange}T`
     : `${state.loadout.style === 'ranged' ? 'ARCHERY' : state.loadout.style.toUpperCase()} • ${wProf.rangeObj.maxRange}T`;
@@ -4817,16 +4805,16 @@ function updateHud() {
     : focusedObj
     ? `${focusedObj.act.toUpperCase()}: ${(focusedObj.shortLbl || focusedObj.label || focusedObj.act).toUpperCase()}`
     : 'CLICK ANY NODE TO SKILL';
-  document.getElementById('stageSubTitle').textContent = inSafe
+  setHudText('stageSubTitle', inSafe
     ? `[SAFE ZONE • BANK UNLOCKED • ${safeSubDetail}]`
-    : `[DANGER ZONE • BANK LOCKED • ${state.stage.bountyHunterMode ? 'SOLO HUNTER' : state.stage.partySize + '/4 PARTY'} • ${styleLabel}]`;
+    : `[DANGER ZONE • BANK LOCKED • ${state.stage.bountyHunterMode ? 'SOLO HUNTER' : state.stage.partySize + '/4 PARTY'} • ${styleLabel}]`);
 
   const locGod = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(godObj, state.identity.race) : godObj.name;
-  document.getElementById('identitySummaryText').textContent = `${raceObj.name} (${state.identity.gender === 'female' ? '♀' : '♂'}) • ${vocBadgeTxt} • ${locGod}`;
+  setHudText('identitySummaryText', `${raceObj.name} (${state.identity.gender === 'female' ? '♀' : '♂'}) • ${vocBadgeTxt} • ${locGod}`);
   const starterPet = STARTER_PETS.find(p => p.id === state.loadout.activePetId);
   const wildPet = WILD_EVOLVING_PETS.find(p => p.id === state.loadout.activePetId);
   const petName = starterPet ? starterPet.name : wildPet ? `${(typeof getPetEvolutionState === 'function' ? getPetEvolutionState(wildPet).stageName : wildPet.stages[0])} (+${wildPet.level})` : 'Fire Imp';
-  document.getElementById('petSummaryText').textContent = `Pet Stone: ${petName}`;
+  setHudText('petSummaryText', `Pet Stone: ${petName}`);
 
   const autoBtn = document.getElementById('hudAutoModeBtn');
   if (autoBtn) {
@@ -4879,7 +4867,8 @@ function updateHud() {
   }
 
   const tel = computeTelemetry();
-  if (inSafe || effMode === 'clan_war' || effMode === 'wilds') {
+  if (!statusOverlay) {
+  } else if (inSafe || effMode === 'clan_war' || effMode === 'wilds') {
     if (statusOverlay._lastHtml !== '') { statusOverlay._lastHtml = ''; statusOverlay.innerHTML = ''; }
   } else {
     const st = state.combat.enemyStatuses;
@@ -4915,14 +4904,20 @@ function updateHud() {
   }
 
   const hpFillEl = document.getElementById('hpBarFill');
+  const wardFillEl = document.getElementById('wardBarFill');
   const pryFillEl = document.getElementById('prayerBarFill');
-  hpFillEl.style.width = `${Math.min(100, (state.combat.hp / state.combat.maxHp) * 100)}%`;
-  document.getElementById('wardBarFill').style.width = `${Math.min(100, (state.combat.bloodWard / state.combat.maxHp) * 100)}%`;
-  document.getElementById('hpBarText').textContent = `${state.combat.hp} / ${state.combat.maxHp} (+${state.combat.bloodWard} Ward)`;
-  pryFillEl.style.width = `${Math.min(100, (state.combat.prayer / state.combat.maxPrayer) * 100)}%`;
-  document.getElementById('prayerBarText').textContent = `${state.combat.prayer} / ${state.combat.maxPrayer}`;
-  if (hpFillEl.parentElement) hpFillEl.parentElement.classList.toggle('hidden', inSafe);
-  if (pryFillEl.parentElement) pryFillEl.parentElement.classList.toggle('hidden', inSafe);
+  const safeMaxHp = Math.max(1, Number(state.combat.maxHp) || 1);
+  const safeHp = Math.max(0, Number(state.combat.hp) || 0);
+  const safeWard = Math.max(0, Number(state.combat.bloodWard) || 0);
+  const safeMaxPry = Math.max(1, Number(state.combat.maxPrayer) || 1);
+  const safePry = Math.max(0, Number(state.combat.prayer) || 0);
+  if (hpFillEl) hpFillEl.style.width = `${Math.min(100, (safeHp / safeMaxHp) * 100)}%`;
+  if (wardFillEl) wardFillEl.style.width = `${Math.min(100, (safeWard / safeMaxHp) * 100)}%`;
+  setHudText('hpBarText', `${safeHp} / ${safeMaxHp} (+${safeWard} Ward)`);
+  if (pryFillEl) pryFillEl.style.width = `${Math.min(100, (safePry / safeMaxPry) * 100)}%`;
+  setHudText('prayerBarText', `${safePry} / ${safeMaxPry}`);
+  if (hpFillEl && hpFillEl.parentElement) hpFillEl.parentElement.classList.toggle('hidden', inSafe);
+  if (pryFillEl && pryFillEl.parentElement) pryFillEl.parentElement.classList.toggle('hidden', inSafe);
   const stripZonePill = document.getElementById('stdStripZonePill');
   if (stripZonePill) {
     if (inSafe && state.charCreated && !state.classicUiMode) {
@@ -4994,8 +4989,8 @@ function updateHud() {
     eqOffText.textContent = `🛡️ ${offSpecFull.name} • ${offE}% / ${offCost}%`;
   }
 
-  document.getElementById('hudGoldText').textContent = state.gold.toLocaleString();
-  document.getElementById('hudEscrowText').textContent = state.escrowGold.toLocaleString();
+  setHudText('hudGoldText', (Number(state.gold) || 0).toLocaleString());
+  setHudText('hudEscrowText', (Number(state.escrowGold) || 0).toLocaleString());
   const speedMult = Math.max(1, state.tickSpeedMult || 1);
   const tickSec = 0.65 / speedMult;
   const ticksPerHour = 3600 / tickSec;
@@ -5052,7 +5047,7 @@ function updateHud() {
       const enemyHpProgress = (state.combat.respawnTimerSec || 0) > 0 ? 100 : Math.min(100, Math.max(0, Math.round(((enemyMaxHp - state.combat.enemyHp) / enemyMaxHp) * 100)));
       const respLabel = (state.combat.respawnTimerSec || 0) > 0 ? ` [Respawning ${state.combat.respawnTimerSec.toFixed(1)}s...]` : '';
       document.getElementById('hudIdleActivityTitle').textContent = `⚔️ Combat (${trainedLabel}): ${state.combat.enemyName}${respLabel}`;
-      document.getElementById('hudIdleSkillLvlBadge').textContent = wProf.styles.length > 1 ? `${wProf.styles.map(s => state.skills[s].level).join('/')} (${lvlPct}%)` : `${trainedLabel} Lvl ${skObj.level} (${lvlPct}%)`;
+      setHudText('hudIdleSkillLvlBadge', wProf.styles.length > 1 ? `${wProf.styles.map(s => state.skills[s]?.level || 1).join('/')} (${lvlPct}%)` : `${trainedLabel} Lvl ${skObj.level} (${lvlPct}%)`);
       document.getElementById('hudIdleRateMetric').textContent = `⚔️ ${killsPerHr.toLocaleString()}/hr • 📈 ${(perSkillXpHr / 1000).toFixed(1)}k XP/hr EACH`;
       document.getElementById('hudIdleEtaMetric').textContent = `🍖 Bag Food: ${bagFoodCnt.toLocaleString()}x T${eqFoodTier}`;
       document.getElementById('hudIdleActionFill').style.width = `${enemyHpProgress}%`;
@@ -5882,6 +5877,8 @@ const RUNESTONE_SAVE_KEY = 'runestone_save_v2';
 let lastSaveTimestamp = 0;
 
 function saveGameStateToStorage(force = false) {
+  const activeUser = String(state?.activeAccountUser || state?.identity?.name || '').trim();
+  if (!state?.isLoggedIn || !activeUser) return;
   const now = Date.now();
   if (!force && now - lastSaveTimestamp < 12000) return;
   lastSaveTimestamp = now;
@@ -5917,7 +5914,7 @@ function saveGameStateToStorage(force = false) {
       stageHeightVh: Number.isFinite(state.stageHeightVh) ? state.stageHeightVh : 38, stageZoom: Number.isFinite(state.stage?.zoom) ? state.stage.zoom : 1.0,
       pveGroupPref: state.stage?.pveGroupPref || 'party', estateBiome: stageLocation.estateBiome,
       stageLocation, abyssalGates: state.abyssalGates || null, serverAbyssalBuff: state.serverAbyssalBuff || null,
-      activeAccountUser: state.activeAccountUser || state.identity?.name || 'Sovereign_Tyler', identity: state.identity,
+      activeAccountUser: activeUser, identity: state.identity,
       vocationState: state.vocationState || null, mutationState: state.mutationState || null, milestoneQuestsClaimed: state.milestoneQuestsClaimed || {},
       bountyState: state.bountyState || null, shipState: ensurePrivateerShipState(), uiCollapsed: state.uiCollapsed || {}, uiSeenUnlocks: state.uiSeenUnlocks || {},
       uiTutorialFlags: state.uiTutorialFlags || {}, pvpStats: state.pvpStats || {}, pickpocketState: state.pickpocketState || {},
@@ -5950,10 +5947,12 @@ function saveGameStateToStorage(force = false) {
       try {
         const rawAccs = JSON.parse(localStorage.getItem('runestone_accounts_v2') || '{}');
         const accs = (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs)) ? rawAccs : {};
-        const uKey = String(payload.activeAccountUser || 'Sovereign_Tyler').trim().toLowerCase() || 'sovereign_tyler';
-        if (!accs[uKey] || typeof accs[uKey] !== 'object' || Array.isArray(accs[uKey])) accs[uKey] = { username: payload.activeAccountUser, password: '' };
-        accs[uKey].saveData = payload;
-        localStorage.setItem('runestone_accounts_v2', JSON.stringify(accs));
+        const uKey = String(payload.activeAccountUser || '').trim().toLowerCase();
+        if (uKey) {
+          if (!accs[uKey] || typeof accs[uKey] !== 'object' || Array.isArray(accs[uKey])) accs[uKey] = { username: payload.activeAccountUser, password: '' };
+          accs[uKey].saveData = payload;
+          localStorage.setItem('runestone_accounts_v2', JSON.stringify(accs));
+        }
       } catch (_accErr) {}
     }
   } catch (err) {
@@ -6067,6 +6066,23 @@ function loadGameStateFromStorage() {
       });
     }
     ['bank', 'guildJoined', 'guildQuestProgress', 'guildOffhandTierUnlocked', 'slayerShopUnlocks', 'wayshrineState', 'abyssalState', 'beltSettings', 'potionTimers', 'homesteadState', 'slayerUi', 'clan'].forEach(k => { if (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k])) Object.assign(state[k] || (state[k] = {}), data[k]); });
+    const _fakeMembers = new Set(['you (tyler / high commander)', 'vanguard_kael', 'sylvan_lyra', 'arcane_vex', 'iron_bora', 'shadow_malkin', 'shadow_khalin', 'rime_piercer', 'bog_alchemist']);
+    const _fakeClans = new Set(['lash — sovereign vanguard', 'lash — sovereign vanguard (you)', 'obsidian dreadnoughts', 'gilded archons', 'crimson nightblades', 'astral covenant']);
+    if (state.clan) {
+      if (_fakeClans.has(String(state.clan.name || '').trim().toLowerCase())) {
+        state.clan.joined = false; state.clan.name = ''; state.clan.rank = 0; state.clan.greatHallLevel = 0; state.clan.membersCount = 0; state.clan.integrity = 0; state.clan.dailySharesCompleted = 0; state.clan.dailySharesRequired = 0;
+        if (Array.isArray(state.clan.fortStructures)) state.clan.fortStructures.forEach(s => { if (s) s.level = 0; });
+      }
+      if (Array.isArray(state.clan.roster)) state.clan.roster = state.clan.roster.filter(m => m && !_fakeMembers.has(String(m.name || '').trim().toLowerCase()));
+      if (Array.isArray(state.clan.rivals)) state.clan.rivals = state.clan.rivals.filter(rv => rv && !_fakeClans.has(String(rv.name || '').trim().toLowerCase()));
+      state.clan.membersCount = Array.isArray(state.clan.roster) ? state.clan.roster.length : 0;
+    }
+    if (state.stage && Array.isArray(state.stage.roomPlayers)) {
+      state.stage.roomPlayers = state.stage.roomPlayers.filter(p => p && !_fakeMembers.has(String(p.name || '').trim().toLowerCase()));
+    }
+    if (state.slayerUi?.contractLobby && Array.isArray(state.slayerUi.contractLobby.members)) {
+      state.slayerUi.contractLobby.members = state.slayerUi.contractLobby.members.filter(n => !_fakeMembers.has(String(n || '').trim().toLowerCase()));
+    }
     if (Array.isArray(data.beltSlots)) state.beltSlots = Array.from({ length: 5 }, (_, i) => data.beltSlots[i] || null);
     if (Number.isFinite(data.houseTier) && state.stage) state.stage.houseTier = Math.max(1, Math.min(4, Math.floor(data.houseTier)));
     if (Number.isFinite(data.selectedBossFloor)) state.selectedBossFloor = Math.max(1, Math.min(99, Math.floor(data.selectedBossFloor)));
@@ -7225,19 +7241,41 @@ function initAccountAndLoginSystem(action, mode) {
   window.state = state;
   const ACCOUNTS_KEY = 'runestone_accounts_v2', SAVE_KEY = 'runestone_save_v2', SESS_KEY = 'rs_active_session_user_v1';
   let accounts = {};
+  const _isFakeSeedAcc = (u) => {
+    const low = String(u || '').trim().toLowerCase();
+    return low === 'sovereign_tyler' || low === 'sovereign tyler';
+  };
   try {
     const rawAccs = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}');
     accounts = (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs)) ? rawAccs : {};
+    let purgedAccs = false;
+    Object.keys(accounts).forEach(k => {
+      if (_isFakeSeedAcc(k) || _isFakeSeedAcc(accounts[k]?.username)) { delete accounts[k]; purgedAccs = true; }
+    });
+    if (purgedAccs) localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
   } catch (e) { accounts = {}; }
+  try {
+    if (_isFakeSeedAcc(sessionStorage.getItem(SESS_KEY))) sessionStorage.removeItem(SESS_KEY);
+    const hsRaw = JSON.parse(localStorage.getItem('runestone_hiscores_v1') || '{}');
+    if (hsRaw && typeof hsRaw === 'object' && !Array.isArray(hsRaw)) {
+      let hsDirty = false;
+      Object.keys(hsRaw).forEach(k => { if (_isFakeSeedAcc(k) || _isFakeSeedAcc(hsRaw[k]?.name)) { delete hsRaw[k]; hsDirty = true; } });
+      if (hsDirty) localStorage.setItem('runestone_hiscores_v1', JSON.stringify(hsRaw));
+    }
+  } catch (e) {}
   if (Object.keys(accounts).length === 0) {
     const existingRaw = localStorage.getItem(SAVE_KEY);
     if (existingRaw) {
       try {
         const parsed = JSON.parse(existingRaw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          const defUser = String(parsed?.identity?.name || 'Sovereign_Tyler').trim() || 'Sovereign_Tyler';
-          accounts[defUser.toLowerCase()] = { username: defUser, password: '', saveData: parsed };
-          localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+          const defUser = String(parsed?.activeAccountUser || parsed?.identity?.name || '').trim();
+          if (_isFakeSeedAcc(defUser)) {
+            localStorage.removeItem(SAVE_KEY);
+          } else if (defUser) {
+            accounts[defUser.toLowerCase()] = { username: defUser, password: '', saveData: parsed };
+            localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+          }
         }
       } catch (e) {}
     }
@@ -8996,13 +9034,13 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
     }
     if (s('spirit_wisp') > 0 || hasEquippedRelic('rel_spirit_wisp')) {
       extraConstructDmg += Math.max(1, Math.round(tel.maxHit * 0.012 * Math.max(1, s('spirit_wisp'))));
-      if (swingNum % 2 === 0) cmb.prayer = Math.min(cmb.maxPrayer, +(cmb.prayer + 1.5).toFixed(1));
+      if (swingNum % 2 === 0) cmb.prayer = Math.min(safeMaxPray, +((Number(cmb.prayer) || 0) + 1.5).toFixed(1));
     }
     if ((cmb.greekFireOilSec || 0) > 0) { st.burn = (st.burn || 0) + 4; extraConstructDmg += Math.max(1, Math.round(tel.maxHit * 0.16)); }
     if ((cmb.broodDroneSec || 0) > 0) extraConstructDmg += Math.max(1, Math.round(tel.maxHit * 0.28 * (tel.totalPetSynergyMult || 1)));
     if (hasEquippedRelic('boss_brood') && Math.random() < 0.25) { st.venom = (st.venom || 0) + 2; st.infest = (st.infest || 0) + 2; }
     if (s('polarity_mag') > 0 || hasEquippedRelic('rel_polarity_mag')) cmb.specEnergy = Math.min(maxSpecCap, (cmb.specEnergy || 0) + 2);
-    if (s('temp_rewind') > 0) cmb.hp = Math.min(cmb.maxHp, cmb.hp + Math.max(1, Math.round(cmb.maxHp * Math.min(0.06, s('temp_rewind') * 0.0015))));
+    if (s('temp_rewind') > 0) cmb.hp = Math.min(safeMaxHp, (Number(cmb.hp) || 0) + Math.max(1, Math.round(safeMaxHp * Math.min(0.06, s('temp_rewind') * 0.0015))));
 
     const crPre = typeof executeCreativeStyleMechanicsPhase === 'function'
       ? executeCreativeStyleMechanicsPhase('PRE_HIT', { tel, pPos, targetPos })
@@ -9120,10 +9158,10 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
       if (bc === 'alpha_mark') extraBurstFlat += Math.round(tel.maxHit * 1.10 * (tel.totalPetSynergyMult || 1));
       else if (bc === 'stampede') { extraBurstFlat += Math.round(tel.maxHit * 0.90); st.stagger = (st.stagger || 0) + 8; }
       else if (bc === 'pack_howl') { extraBurstFlat += Math.round(tel.maxHit * 0.95); cmb.packHowlHasteSec = 4.0; }
-      else if (bc === 'carrion_feast') { extraBurstFlat += Math.round(tel.maxHit * 0.70) + (cmb.carrionPool || 0); cmb.carrionPool = 0; cmb.hp = Math.min(cmb.maxHp, cmb.hp + Math.round(cmb.maxHp * 0.12)); }
+      else if (bc === 'carrion_feast') { extraBurstFlat += Math.round(tel.maxHit * 0.70) + (cmb.carrionPool || 0); cmb.carrionPool = 0; cmb.hp = Math.min(safeMaxHp, (Number(cmb.hp) || 0) + Math.round(safeMaxHp * 0.12)); }
       else if (bc === 'primal_surge') { extraBurstFlat += Math.round(tel.maxHit * 0.85); cmb.primalSurgeSec = 4.5; }
       else if (bc === 'jaw_latch') { extraBurstFlat += Math.round(tel.maxHit * 0.80); cmb.jawLatchWeakSec = 3.5; }
-      else if (bc === 'soul_leash') { extraBurstFlat += Math.round(tel.maxHit * 0.70); addWard(cmb.maxHp * 0.20); }
+      else if (bc === 'soul_leash') { extraBurstFlat += Math.round(tel.maxHit * 0.70); addWard(safeMaxHp * 0.20); }
       else if (bc === 'mutagen_bite') { extraBurstFlat += Math.round(tel.maxHit * 0.80); Object.keys(st).forEach(k => { if (st[k] > 0) st[k] = Math.min(200, st[k] + 4); }); }
       else if (bc === 'caltrops') { extraBurstFlat += Math.round(tel.maxHit * 0.75); cmb.caltropsVulnSec = 3.5; }
       else if (bc === 'sabot_breach') extraBurstFlat += Math.round(tel.maxHit * 1.00);
@@ -9144,7 +9182,7 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
       else if (bc === 'tectonic_fault') extraBurstFlat += Math.round(tel.maxHit * (0.85 + Math.min(0.96, (tel.dmgReductionPct || 0) * 0.012)));
       else if (bc === 'orbital_shards') extraBurstFlat += Math.round(tel.maxHit * 0.70);
       else if (bc === 'ley_spark') { extraBurstFlat += Math.round(tel.maxHit * 0.90); addSpec(20); }
-      else if (bc === 'consecrate_ring') { extraBurstFlat += Math.round(tel.maxHit * 0.80); cmb.hp = Math.min(cmb.maxHp, cmb.hp + Math.round(cmb.maxHp * 0.10)); addPray(12); }
+      else if (bc === 'consecrate_ring') { extraBurstFlat += Math.round(tel.maxHit * 0.80); cmb.hp = Math.min(safeMaxHp, (Number(cmb.hp) || 0) + Math.round(safeMaxHp * 0.10)); addPray(12); }
       else if (bc === 'fog_bank') { extraBurstFlat += Math.round(tel.maxHit * 0.80); cmb.volatilityCeilingSwings = (cmb.volatilityCeilingSwings || 0) + 1; }
       else if (bc === 'earth_totem') extraBurstFlat += Math.round(tel.maxHit * (0.75 + Math.min(1.60, defThornsRating * 0.009)));
       else if (bc === 'worldroot') {
@@ -9153,7 +9191,7 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
       } else if (bc === 'time_dilate') extraBurstFlat += Math.round(tel.maxHit * 0.75 + ongoingTickDmg * 2.5);
       else if (bc === 'philo_vein') {
         const gMint = Math.round(150 * roomNum * (1 + parseFloat(tel.doublePlunderPct || 0) / 100));
-        state.gold += gMint; extraBurstFlat += Math.round(tel.maxHit * 0.85);
+        state.gold = (Number(state.gold) || 0) + gMint; extraBurstFlat += Math.round(tel.maxHit * 0.85);
         spawnSplat(targetPos.x, targetPos.y - 60, `⚗️ +${gMint} GP`, '#ffff00', false, 'crit');
       } else if (bc === 'phantom_echo') extraBurstFlat += Math.round(tel.maxHit * 0.60 + (cmb.highestHitInFight || 0) * 0.65);
       else if (bc === 'doom_pendulum') extraBurstFlat += Math.round(tel.maxHit * (isBossOrSup ? 1.45 : 1.10));
@@ -9168,9 +9206,9 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
         cmb.umbralDodgeCharges = (cmb.umbralDodgeCharges || 0) + 1;
         cmb.specCooldownSec = Math.max(0, +((cmb.specCooldownSec || 0) - 1.5).toFixed(1));
       } else if (bc === 'temp_rewind') {
-        const rw = Math.round((cmb.recentSoakedDmg || 0) * 0.35);
+        const rw = Math.round((cmb.recentSoakedDmg || 0) * 0.35), curHp = Number(cmb.hp) || 0;
         extraBurstFlat += Math.round(tel.maxHit * 0.75) + rw;
-        if (cmb.hp + rw > cmb.maxHp) { addWard(cmb.hp + rw - cmb.maxHp); cmb.hp = cmb.maxHp; } else cmb.hp += rw;
+        if (curHp + rw > safeMaxHp) { addWard(curHp + rw - safeMaxHp); cmb.hp = safeMaxHp; } else cmb.hp = curHp + rw;
         cmb.recentSoakedDmg = 0;
       } else if (bc === 'causal_loop') { extraBurstFlat += Math.round(tel.maxHit * 0.85); if (Math.random() < 0.35) echoParadoxMult = 0.50; }
       else if (bc === 'bell_dirge') { extraBurstFlat += Math.round(tel.maxHit * 0.80); addPray(18); }
@@ -9233,7 +9271,7 @@ function processExpandedConditionsTickAndReactions(phase, stepCtx) {
 
   if (phase === 'LIFESTEAL_HOOK') {
     if ((s('phylactery') > 0 || hasEquippedRelic('rel_phylactery')) && (stepCtx.healAmt || 0) > 0) {
-      cmb.phylacteryPool = Math.min(Math.round(cmb.maxHp * 0.50), (cmb.phylacteryPool || 0) + Math.round(stepCtx.healAmt * 0.20));
+      cmb.phylacteryPool = Math.min(Math.round(safeMaxHp * 0.50), (Number(cmb.phylacteryPool) || 0) + Math.round((Number(stepCtx.healAmt) || 0) * 0.20));
     }
     return {};
   }
@@ -10217,7 +10255,9 @@ function managePersonalCabinDecor(op, decorId) {
   if (op === 'CLEAR') { if (cs.visitingOwner) return; cs.placed = []; window.savePersonalCabinState(); if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true); showToast('🏡 Cleared placed Cabin decorations.', 'border-amber-400'); renderActiveTab(); return; }
   if (op === 'VISIT_INPUT') {
     const inp = document.getElementById('visitCabinOwnerInp');
-    executeOverworldPortalOrCourseAction('visit_player_cabin', (inp && inp.value.trim()) ? inp.value.trim() : (decorId || 'Vanguard_Kael'), {});
+    const targetName = (inp && inp.value.trim()) ? inp.value.trim() : String(decorId || '').trim();
+    if (!targetName) { showToast('🏡 Enter a player name to visit their cabin.', 'border-amber-400'); return; }
+    executeOverworldPortalOrCourseAction('visit_player_cabin', targetName, {});
   }
 }
 
@@ -11104,6 +11144,8 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
     const sx = (Number.isFinite(opts.spawnX) && opts.spawnX >= 0.5 && opts.spawnX <= geoC.cols - 0.5) ? opts.spawnX : geoC.defaultSpawn.x, sy = (Number.isFinite(opts.spawnY) && opts.spawnY >= 2.2 && opts.spawnY <= geoC.rows - 0.5) ? opts.spawnY : geoC.defaultSpawn.y;
     state.stage.movePath = []; state.stage.playerTile._walkPath = null; state.stage.playerTile._pathTx = -999; state.stage.playerTile._pathTy = -999;
     state.stage.playerTile.x = sx; state.stage.playerTile.y = sy; state.stage.playerTile.tx = sx; state.stage.playerTile.ty = sy;
+    if (window.RS_THREE_LAYER_MAP_ENGINE && typeof window.RS_THREE_LAYER_MAP_ENGINE.getOrInitMap === 'function') window.RS_THREE_LAYER_MAP_ENGINE.getOrInitMap(geoC.mapId || 'calderon');
+    isStageTileBlocked(sx, sy, 0);
     if (typeof window.bankFrontierPlunderInKingdom === 'function') window.bankFrontierPlunderInKingdom(false); showToast('🏛️ Entered Calderon — The Seal-Capital!', 'border-amber-400'); updateHud(); renderActiveTab(); return;
   }
   if (actionKind === 'enter_reach') {
@@ -11114,6 +11156,8 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
     const sx = (Number.isFinite(opts.spawnX) && opts.spawnX >= 0.5 && opts.spawnX <= geoR.cols - 0.5) ? opts.spawnX : geoR.defaultSpawn.x, sy = (Number.isFinite(opts.spawnY) && opts.spawnY >= 2.2 && opts.spawnY <= geoR.rows - 0.5) ? opts.spawnY : geoR.defaultSpawn.y;
     state.stage.movePath = []; state.stage.playerTile._walkPath = null; state.stage.playerTile._pathTx = -999; state.stage.playerTile._pathTy = -999;
     state.stage.playerTile.x = sx; state.stage.playerTile.y = sy; state.stage.playerTile.tx = sx; state.stage.playerTile.ty = sy;
+    if (window.RS_THREE_LAYER_MAP_ENGINE && typeof window.RS_THREE_LAYER_MAP_ENGINE.getOrInitMap === 'function') window.RS_THREE_LAYER_MAP_ENGINE.getOrInitMap(geoR.mapId || rId);
+    isStageTileBlocked(sx, sy, 0);
     if (typeof window.bankFrontierPlunderInKingdom === 'function') window.bankFrontierPlunderInKingdom(false); showToast(`🏘️ Entered ${BIOMES.find(b => b.id === rId)?.name || 'Reach'}!`, 'border-emerald-400'); updateHud(); renderActiveTab(); return;
   }
   if (actionKind === 'enter_sewers') { state.stage.rooftopAutoLap = false; state.stage.focusedNodeId = ''; state.stage._dbEnteredFrom = 'sewers'; enterMapRoom({ kind: 'monster', tier: 0 }); if (state.stage.playerTile) { state.stage.playerTile.x = 6.2; state.stage.playerTile.y = 10.0; state.stage.playerTile.tx = 8.5; state.stage.playerTile.ty = 10.0; } showToast('🕳️ Climbed down into Calderon Under-Sewers (Floor 0)!', 'border-lime-400'); updateHud(); renderActiveTab(); return; }
@@ -11129,7 +11173,7 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
     state.stage.rooftopAutoLap = false; state.stage.onRooftop = false; state.stage.rooftopElevY = 0; state.stage._agiAnim = null; state.stage.pendingInteraction = null; state.stage.activeAbyssalGateId = null;
     state.stage.focusedNodeId = ''; if (state.combat && state.combat.maxHp > 0) { state.combat.hp = state.combat.maxHp; state.combat.respawnTimerSec = 0; }
     const cs = window.ensurePersonalCabinState(); cs.returnReach = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag';
-    if (actionKind === 'visit_player_cabin') { const guestTarget = targetId || getRoomOtherPlayers()[0]?.name || 'Vanguard_Kael'; cs.visitingOwner = guestTarget; cs.editMode = false; showToast(`🏡 Entered ${guestTarget}'s Personal Cabin!`, 'border-amber-400'); }
+    if (actionKind === 'visit_player_cabin') { const guestTarget = targetId || getRoomOtherPlayers()[0]?.name || ''; if (!guestTarget) { showToast('🏡 Enter a player name to visit their cabin.', 'border-amber-400'); return; } cs.visitingOwner = guestTarget; cs.editMode = false; showToast(`🏡 Entered ${guestTarget}'s Personal Cabin!`, 'border-amber-400'); }
     else { cs.visitingOwner = null; if (opts.editMode !== undefined) cs.editMode = !!opts.editMode; showToast(`🏡 Entered your Personal Cabin (Tier ${state.stage.houseTier || 1}/4)!`, 'border-emerald-400'); }
     state.stage.mode = 'cabin'; const halfH = 3 + (state.stage.houseTier || 1);
     state.stage.movePath = []; state.stage.playerTile._walkPath = null; state.stage.playerTile._pathTx = -999; state.stage.playerTile._pathTy = -999;
@@ -15259,15 +15303,17 @@ function upgradeThreeLayerFlexibleAssetEngine() {
           applySrc(entry.dataUrl);
         } else if (entry.relPath) {
           applySrc(entry.relPath);
-          fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent(entry.relPath))
-            .then(r => r.ok ? r.json() : null)
-            .then(d => {
-              if (d && d.ok && d.dataUrl) {
-                entry.dataUrl = d.dataUrl;
-                applySrc(entry.dataUrl);
-              }
-            })
-            .catch(() => {});
+          if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
+            fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent(entry.relPath))
+              .then(r => r.ok ? r.json() : null)
+              .then(d => {
+                if (d && d.ok && d.dataUrl) {
+                  entry.dataUrl = d.dataUrl;
+                  applySrc(entry.dataUrl);
+                }
+              })
+              .catch(() => {});
+          }
         }
       }
       this.sheets[entry.id] = entry;
@@ -15425,16 +15471,18 @@ function upgradeThreeLayerFlexibleAssetEngine() {
       return 0;
     };
 
-    fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent('assets/maps/world_tilemaps.json'))
-      .then(r => r.ok ? r.json() : null)
-      .then(res => {
-        const b = res && res.ok ? res.json : null;
-        if (!b || typeof b !== 'object') return;
-        if (typeof tm.applyWorldBundleSafe === 'function') {
-          tm.applyWorldBundleSafe(b, false);
-        }
-      })
-      .catch(() => {});
+    if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
+      fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent('assets/maps/world_tilemaps.json'))
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+          const b = res && res.ok ? res.json : null;
+          if (!b || typeof b !== 'object') return;
+          if (typeof tm.applyWorldBundleSafe === 'function') {
+            tm.applyWorldBundleSafe(b, false);
+          }
+        })
+        .catch(() => {});
+    }
   }
   return tm;
 }
@@ -16034,7 +16082,7 @@ function syncPowerRatingAndSkullHud() {
 
   const idBadge = document.getElementById('hudIdentityBadge');
   if (idBadge && pr) {
-    const pName = state.identity?.name || 'Sovereign_Tyler';
+    const pName = state.identity?.name || state.activeAccountUser || 'Adventurer';
     const cmbInfo = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3, exactCombatLevel: 3.4 };
     const totalLevel = SKILLS_LIST.reduce((acc, s) => acc + (state.skills[s.id]?.level || 1), 0);
     idBadge.textContent = `👤 ${pName} • Cmb ${cmbInfo.combatLevel} • ⚡ ${pr.total.toLocaleString()} CP${skullTag}`;
@@ -16336,8 +16384,8 @@ function handleAbyssalGateRelayEnvelope(raw) {
       window._rsGateSeenEnvelopes.delete(window._rsGateSeenEnvelopes.values().next().value);
     }
   }
-  const myName = state.identity?.name || 'Sovereign_Tyler';
-  if (msg.sender === myName) return;
+  const myName = state.identity?.name || state.activeAccountUser || '';
+  if (myName && msg.sender === myName) return;
   const gs = ensureAbyssalGateWorldState();
   const p = msg.payload || {};
   if (msg.evtType === 'ABYSSAL_GATE_SPAWN' && p.gate) {
@@ -16630,11 +16678,11 @@ function isStageTileBlocked(gx, gy, pad = 0.22) {
           if (cF) { fillC = cF & 255; grid.fill(fillC); }
         }
         const stampImgFootprint = (stp) => {
-          if (!Array.isArray(stp) || stp[0] !== '@img') return;
+          if (!Array.isArray(stp) || stp[0] !== '@img' || stp[8] === 0) return;
           const sid = String(stp[1] || '');
-          const isNat = /wall|rock|boulder|tree|pillar|column|tower|brazier|statue|crate|barrel|fence|anvil|well|stall|house|building/i.test(sid);
-          const solidFlag = stp[8] !== undefined ? Number(stp[8]) : (isNat ? 1 : 0);
-          if (!solidFlag || /^kit_ground_|^kit_road_/i.test(sid)) return;
+          if (/^kit_ground_|^kit_road_/i.test(sid)) return;
+          const solidFlag = stp[8] !== undefined ? Number(stp[8]) : (/wall|rock|boulder|tree|pillar|column|tower|brazier|statue|crate|barrel|fence|anvil|well|stall|house|building/i.test(sid) ? 1 : 0);
+          if (!solidFlag) return;
           const cx = Number(stp[2]) || 0, cy = Number(stp[3]) || 0, wT = Math.max(0.6, Number(stp[4]) || 1.5), hT = Math.max(0.6, Number(stp[5]) || 1.5);
           const isTall = /tree|pine|oak|canopy|pillar|column|statue|lamp/i.test(sid);
           const hw = isTall ? Math.min(0.55, wT * 0.20) : Math.max(0.35, wT * 0.42), hh = isTall ? Math.min(0.42, hT * 0.16) : Math.max(0.32, Math.min(1.2, hT * 0.26));
@@ -16732,7 +16780,7 @@ function isStageTileBlocked(gx, gy, pad = 0.22) {
 
 function isStageLineClear(x1, y1, x2, y2, pad = 0.22) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
-  const steps = Math.max(2, Math.ceil(dist / 0.15));
+  const steps = Math.max(2, Math.ceil(dist / 0.24));
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     if (isStageTileBlocked(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, pad)) return false;
@@ -16741,11 +16789,12 @@ function isStageLineClear(x1, y1, x2, y2, pad = 0.22) {
 }
 
 function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
-  const _t0 = performance.now();
   if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(rawTx) || !Number.isFinite(rawTy)) return [];
+  const _t0 = performance.now();
   const geo = typeof getStageMapGeometry === 'function' ? getStageMapGeometry() : { cols: 36, rows: 20 };
   const planPad = 0.24 + (extraPad || 0);
   const smoothPad = 0.22 + (extraPad || 0);
+  const startBlocked = isStageTileBlocked(sx, sy, planPad);
   const minX = 0.65, maxX = Math.max(1.5, geo.cols - 0.65);
   const minY = 2.35, maxY = Math.max(3.2, geo.rows - 0.65);
   let tx = Math.max(minX, Math.min(maxX, rawTx));
@@ -16756,6 +16805,7 @@ function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
     for (let r = 0.40; r <= 6.5 && !snapped; r += 0.40) {
       if ((performance.now() - _t0) > 4.5) break;
       for (let a = 0; a < 16; a++) {
+        if ((a & 3) === 3 && (performance.now() - _t0) > 4.5) break;
         const ang = Math.atan2(sy - ty, sx - tx) + (a % 2 === 0 ? 1 : -1) * Math.ceil(a / 2) * (Math.PI / 8);
         const cx = tx + Math.cos(ang) * r, cy = ty + Math.sin(ang) * r;
         if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
@@ -16780,27 +16830,36 @@ function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
 
   const sc = toC(sx), sr = toR(sy), gc = toC(tx), gr = toR(ty);
   let scratch = window._rsAStarScratch;
-  if (!scratch || !scratch.blocked || scratch.gScore.length !== GRID_N) {
+  if (!scratch || !scratch.seenStamp || scratch.gScore.length !== GRID_N) {
     scratch = window._rsAStarScratch = {
       gScore: new Float32Array(GRID_N),
       parent: new Int32Array(GRID_N),
-      closed: new Uint8Array(GRID_N),
+      seenStamp: new Uint32Array(GRID_N),
+      closedStamp: new Uint32Array(GRID_N),
+      blkStamp: new Uint32Array(GRID_N),
       blocked: new Uint8Array(GRID_N),
       heapK: new Int32Array(GRID_N * 2),
-      heapF: new Float32Array(GRID_N * 2)
+      heapF: new Float32Array(GRID_N * 2),
+      stamp: 0,
+      dirs: [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41421356],[1,-1,1.41421356],[-1,1,1.41421356],[-1,-1,1.41421356]]
     };
   }
-  const { gScore, parent, closed, blocked, heapK, heapF } = scratch;
-  gScore.fill(1e9);
-  parent.fill(-1);
-  closed.fill(0);
-  blocked.fill(0);
+  const { gScore, parent, seenStamp, closedStamp, blkStamp, blocked, heapK, heapF, dirs } = scratch;
+  let stamp = ++scratch.stamp;
+  if (stamp >= 0x7fffffff) {
+    seenStamp.fill(0);
+    closedStamp.fill(0);
+    blkStamp.fill(0);
+    stamp = scratch.stamp = 1;
+  }
   const isCellBlocked = (c, r, pad) => {
     if (pad !== planPad) return isStageTileBlocked(toX(c), toY(r), pad);
     const k = r * WCOLS + c;
-    let b = blocked[k];
-    if (b === 0) { b = isStageTileBlocked(toX(c), toY(r), planPad) ? 2 : 1; blocked[k] = b; }
-    return b === 2;
+    if (blkStamp[k] !== stamp) {
+      blkStamp[k] = stamp;
+      blocked[k] = isStageTileBlocked(toX(c), toY(r), planPad) ? 2 : 1;
+    }
+    return blocked[k] === 2;
   };
 
   let heapLen = 0;
@@ -16839,35 +16898,42 @@ function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
   };
 
   const startKey = sr * WCOLS + sc;
+  seenStamp[startKey] = stamp;
   gScore[startKey] = 0;
+  parent[startKey] = -1;
   let bestKey = startKey, bestH = octile(sc, sr), iter = 0, reachedGoal = false;
   hPush(startKey, bestH);
-
-  const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41421356],[1,-1,1.41421356],[-1,1,1.41421356],[-1,-1,1.41421356]];
 
   while (heapLen > 0 && iter++ < 2200) {
     if ((iter & 3) === 0 && (performance.now() - _t0) > 4.5) break;
     const cur = hPop();
-    if (closed[cur]) continue;
-    closed[cur] = 1;
+    if (closedStamp[cur] === stamp) continue;
+    closedStamp[cur] = stamp;
     const cc = cur % WCOLS, cr = (cur / WCOLS) | 0;
     const hNow = octile(cc, cr);
     if (hNow < bestH) { bestH = hNow; bestKey = cur; }
     if (cc === gc && cr === gr) { bestKey = cur; reachedGoal = true; break; }
 
-    const startStuck = cur === startKey && isStageTileBlocked(sx, sy, planPad);
-    const cellPad = startStuck ? 0.14 : planPad;
+    const cellPad = (cur === startKey && startBlocked) ? 0.14 : planPad;
     const cxW = toX(cc), cyW = toY(cr);
+    const stepClearPad = Math.min(cellPad, 0.18);
     for (let d = 0; d < 8; d++) {
       const nc = cc + dirs[d][0], nr = cr + dirs[d][1];
       if (nc < 1 || nc >= WCOLS - 1 || nr < 1 || nr >= WROWS - 1) continue;
       const nk = nr * WCOLS + nc;
-      if (closed[nk]) continue;
+      if (closedStamp[nk] === stamp) continue;
       if (isCellBlocked(nc, nr, cellPad)) continue;
       if (d >= 4 && (isCellBlocked(cc, nr, cellPad) || isCellBlocked(nc, cr, cellPad))) continue;
-      if (!isStageLineClear(cxW, cyW, toX(nc), toY(nr), Math.min(cellPad, 0.18))) continue;
+      if (cellSz > 0.50) {
+        const nxW = toX(nc), nyW = toY(nr);
+        const edgeBlocked = cellSz > 1.0
+          ? !isStageLineClear(cxW, cyW, nxW, nyW, stepClearPad)
+          : isStageTileBlocked((cxW + nxW) * 0.5, (cyW + nyW) * 0.5, stepClearPad);
+        if (edgeBlocked) continue;
+      }
       const ng = gScore[cur] + dirs[d][2];
-      if (ng < gScore[nk]) { gScore[nk] = ng; parent[nk] = cur; hPush(nk, ng + octile(nc, nr)); }
+      const curG = seenStamp[nk] === stamp ? gScore[nk] : 1e9;
+      if (ng < curG) { seenStamp[nk] = stamp; gScore[nk] = ng; parent[nk] = cur; hPush(nk, ng + octile(nc, nr)); }
     }
   }
 
@@ -16918,6 +16984,18 @@ function resolveTownCollisionStep() {
   if (!Number.isFinite(pt.tx) || !Number.isFinite(pt.ty)) { pt.tx = pt.x; pt.ty = pt.y; }
   if (pt._safeMapKey !== mapKey) {
     pt._safeX = pt.x; pt._safeY = pt.y; pt._safeMapKey = mapKey; pt._walkPath = null; pt._lastPathPlanMs = 0;
+    isStageTileBlocked(pt.x, pt.y, 0.24);
+    if (!window._rsAStarScratch || !window._rsAStarScratch.seenStamp) {
+      const _n = 96 * 96;
+      window._rsAStarScratch = {
+        gScore: new Float32Array(_n), parent: new Int32Array(_n),
+        seenStamp: new Uint32Array(_n), closedStamp: new Uint32Array(_n),
+        blkStamp: new Uint32Array(_n), blocked: new Uint8Array(_n),
+        heapK: new Int32Array(_n * 2), heapF: new Float32Array(_n * 2),
+        stamp: 0,
+        dirs: [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41421356],[1,-1,1.41421356],[-1,1,1.41421356],[-1,-1,1.41421356]]
+      };
+    }
   }
   if (state.stage.onRooftop) { pt._safeX = pt.x; pt._safeY = pt.y; pt._walkPath = null; return; }
   const kx = (keysDown['ArrowRight'] ? 1 : 0) - (keysDown['ArrowLeft'] ? 1 : 0);
@@ -19869,7 +19947,8 @@ function syncGlobalHiscoresLedger(broadcastNow = false) {
     try { state.hiscoresBoard = JSON.parse(localStorage.getItem('runestone_hiscores_v1') || '{}') || {}; } catch (e) { state.hiscoresBoard = {}; }
   }
   const pStats = state.pvpStats || {}, sk = state.skills || {};
-  const myName = String(state.identity?.name || state.activeAccountUser || 'Sovereign_Tyler').trim();
+  const myName = String(state.identity?.name || state.activeAccountUser || '').trim();
+  if (!myName) return state.hiscoresBoard;
   const cmb = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel().combatLevel : 3;
   const pr = typeof computePlayerPowerRating === 'function' ? computePlayerPowerRating().total : 100;
   const colSum = typeof buildUnifiedCollectionsSummary === 'function' ? buildUnifiedCollectionsSummary().discoveredCount : 0;
@@ -20034,7 +20113,7 @@ function postDarkBrethrenPlayerBounty(targetNameRaw, goldAmountRaw) {
   const tName = String(targetNameRaw ?? document.getElementById('dbBountyTargetInp')?.value ?? '').trim().replace(/[\x22\x27<>]/g, '');
   const rawG = Number(goldAmountRaw ?? document.getElementById('dbBountyGoldInp')?.value ?? 10000);
   const gAmt = Number.isFinite(rawG) ? Math.max(5000, Math.min(1e12, Math.floor(rawG))) : 10000;
-  const myName = String(state.identity?.name || 'Sovereign_Tyler').trim();
+  const myName = String(state.identity?.name || state.activeAccountUser || 'Adventurer').trim();
   if (!tName || tName.length < 2) { showToast('Enter a valid target player name for the contract!', 'border-amber-400'); return false; }
   if (tName.toLowerCase() === myName.toLowerCase()) { showToast('You cannot place a Dark Brethren contract on yourself!', 'border-red-500'); return false; }
   const curGold = Number.isFinite(Number(state.gold)) ? Math.max(0, Number(state.gold)) : 0;
@@ -20561,9 +20640,9 @@ function getActiveVelvetVeilBuff() {
   if (typeof state === 'undefined' || !state) return null;
   if (state.velvetVeilBuff === undefined) {
     try {
-      const uKey = String(state.activeAccountUser || state.identity?.name || 'Sovereign_Tyler').toLowerCase();
+      const uKey = String(state.activeAccountUser || state.identity?.name || '').trim().toLowerCase();
       const rawMap = JSON.parse(localStorage.getItem('runestone_velvet_buffs_v1') || '{}') || {};
-      state.velvetVeilBuff = rawMap[uKey] || null;
+      state.velvetVeilBuff = uKey ? (rawMap[uKey] || null) : null;
     } catch (e) { state.velvetVeilBuff = null; }
   }
   const vb = state.velvetVeilBuff;
@@ -20606,10 +20685,12 @@ function purchaseVelvetVeilVitalityBuff(tierId) {
   const expiresAt = Date.now() + (def.durationMs || 86400000);
   state.velvetVeilBuff = { tierId: def.id, purchasedAt: Date.now(), expiresAt };
   try {
-    const uKey = String(state.activeAccountUser || state.identity?.name || 'Sovereign_Tyler').toLowerCase();
-    const rawMap = JSON.parse(localStorage.getItem('runestone_velvet_buffs_v1') || '{}') || {};
-    rawMap[uKey] = state.velvetVeilBuff;
-    localStorage.setItem('runestone_velvet_buffs_v1', JSON.stringify(rawMap));
+    const uKey = String(state.activeAccountUser || state.identity?.name || '').trim().toLowerCase();
+    if (uKey) {
+      const rawMap = JSON.parse(localStorage.getItem('runestone_velvet_buffs_v1') || '{}') || {};
+      rawMap[uKey] = state.velvetVeilBuff;
+      localStorage.setItem('runestone_velvet_buffs_v1', JSON.stringify(rawMap));
+    }
   } catch (e) {}
   if (typeof computeTelemetry === 'function') computeTelemetry();
   if (state.combat && Number.isFinite(state.combat.maxHp) && state.combat.maxHp > 0) state.combat.hp = state.combat.maxHp;

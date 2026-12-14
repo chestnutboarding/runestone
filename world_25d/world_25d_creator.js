@@ -21,6 +21,7 @@ function ensurePedestal() {
   const fg = fC.getContext('2d');
   let fs = 49157;
   const frnd = () => { fs = (fs * 48271 + 17) % 2147483647; return fs / 2147483647; };
+  if (fg) {
   const fBg = fg.createLinearGradient(0, 0, 0, 1024);
   fBg.addColorStop(0.0, '#d6d4d0'); fBg.addColorStop(0.5, '#c8c6c2'); fBg.addColorStop(1.0, '#b2b0ac');
   fg.fillStyle = fBg; fg.fillRect(0, 0, 2048, 1024);
@@ -62,38 +63,44 @@ function ensurePedestal() {
     fg.fillStyle = 'rgba(6,5,8,0.88)';
     fg.beginPath(); fg.ellipse(dx, dy, dr, dr * (0.62 + frnd() * 0.65), frnd() * Math.PI, 0, Math.PI * 2); fg.fill();
   }
-  const floorTex = new THREE.CanvasTexture(fC); floorTex.encoding = THREE.sRGBEncoding; floorTex.anisotropy = 4;
+  }
+  const floorTex = fg ? new THREE.CanvasTexture(fC) : null; if (floorTex) { floorTex.encoding = THREE.sRGBEncoding; floorTex.anisotropy = 4; }
 
   // Hand-inked neutral foliage canvas so pine trees render rich green instead of brown stone
   const lC = document.createElement('canvas'); lC.width = lC.height = 256; const lg = lC.getContext('2d');
-  lg.fillStyle = '#d4dcd2'; lg.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 160; i++) {
-    const lx = frnd() * 256, ly = frnd() * 256, len = 12 + frnd() * 24;
-    lg.strokeStyle = i % 5 === 0 ? 'rgba(245,255,245,0.28)' : 'rgba(8,14,10,0.78)';
-    lg.lineWidth = i % 4 === 0 ? 2.4 : 1.4;
-    lg.beginPath(); lg.moveTo(lx, ly); lg.lineTo(lx + (frnd() - 0.5) * 14, ly + len); lg.stroke();
+  if (lg) {
+    lg.fillStyle = '#d4dcd2'; lg.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 160; i++) {
+      const lx = frnd() * 256, ly = frnd() * 256, len = 12 + frnd() * 24;
+      lg.strokeStyle = i % 5 === 0 ? 'rgba(245,255,245,0.28)' : 'rgba(8,14,10,0.78)';
+      lg.lineWidth = i % 4 === 0 ? 2.4 : 1.4;
+      lg.beginPath(); lg.moveTo(lx, ly); lg.lineTo(lx + (frnd() - 0.5) * 14, ly + len); lg.stroke();
+    }
   }
-  const leafTex = new THREE.CanvasTexture(lC); leafTex.encoding = THREE.sRGBEncoding;
+  const leafTex = lg ? new THREE.CanvasTexture(lC) : null; if (leafTex) leafTex.encoding = THREE.sRGBEncoding;
 
   const floorGeo = new THREE.PlaneGeometry(26, 18); floorGeo.rotateX(-Math.PI * 0.5);
-  const slabMat = mk(0xc88860, { map: floorTex, crease: 0.10, cel: 0.0 });
+  const slabMat = mk(0xc88860, Object.assign({ crease: 0.10, cel: 0.0 }, floorTex ? { map: floorTex } : {}));
   const floorMesh = new THREE.Mesh(floorGeo, slabMat); floorMesh.receiveShadow = true; g.add(floorMesh);
 
   const shC = document.createElement('canvas'); shC.width = shC.height = 128; const shG = shC.getContext('2d');
-  const shGr = shG.createRadialGradient(64, 64, 10, 64, 64, 62);
-  shGr.addColorStop(0, 'rgba(6,4,8,0.72)'); shGr.addColorStop(0.58, 'rgba(6,4,8,0.34)'); shGr.addColorStop(1, 'rgba(6,4,8,0)');
-  shG.fillStyle = shGr; shG.fillRect(0, 0, 128, 128);
-  const shMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false });
+  if (shG) {
+    const shGr = shG.createRadialGradient(64, 64, 10, 64, 64, 62);
+    shGr.addColorStop(0, 'rgba(6,4,8,0.72)'); shGr.addColorStop(0.58, 'rgba(6,4,8,0.34)'); shGr.addColorStop(1, 'rgba(6,4,8,0)');
+    shG.fillStyle = shGr; shG.fillRect(0, 0, 128, 128);
+  }
+  const shMat = new THREE.MeshBasicMaterial(shG ? { map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false } : { color: 0x060408, transparent: true, opacity: 0.42, depthWrite: false });
   const addShadow = (par, x, z, r) => { const s = new THREE.Mesh(new THREE.CircleGeometry(r, 18), shMat); s.rotation.x = -Math.PI * 0.5; s.position.set(x, 0.015, z); par.add(s); };
   addShadow(g, 0, 0.08, 0.98);
 
-  const mStone = mk(0xb8aea0, { map: api.stoneTexList[1], bumpMap: api.stoneTexList[1], bumpScale: 0.032, crease: 0.52 });
-  const mScrap = mk(0x9a8f82, { map: api.stoneTexList[2], bumpMap: api.stoneTexList[2], bumpScale: 0.032, crease: 0.55 });
-  const mRust  = mk(0xb8865c, { map: api.stoneTexList[3], bumpMap: api.stoneTexList[3], bumpScale: 0.032, crease: 0.52 });
+  const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
+  const mStone = mk(0xb8aea0, { map: stTex[1] || null, bumpMap: stTex[1] || null, bumpScale: 0.032, crease: 0.52 });
+  const mScrap = mk(0x9a8f82, { map: stTex[2] || null, bumpMap: stTex[2] || null, bumpScale: 0.032, crease: 0.55 });
+  const mRust  = mk(0xb8865c, { map: stTex[3] || null, bumpMap: stTex[3] || null, bumpScale: 0.032, crease: 0.52 });
   const mFlame = new THREE.MeshBasicMaterial({ color: 0xfff028 });
   const mRune  = new THREE.MeshBasicMaterial({ color: 0xfff028 });
-  const mLeaf  = mk(0x3e8042, { map: leafTex, crease: 0.48 });
-  const mWood  = mk(0x7c5434, { map: api.stoneTexList[3] });
+  const mLeaf  = mk(0x3e8042, Object.assign({ crease: 0.48 }, leafTex ? { map: leafTex } : {}));
+  const mWood  = mk(0x7c5434, stTex[3] ? { map: stTex[3] } : {});
 
   const gRuins = new THREE.Group(), gForest = new THREE.Group(), gCrystals = new THREE.Group();
   [[-4.2, -2.0, 2.2], [4.2, -2.0, 2.0], [-6.8, -0.4, 1.45], [6.8, -0.4, 1.50]].forEach(([px, pz, h]) => {
@@ -134,7 +141,7 @@ function ensurePedestal() {
   const obelisk = new THREE.Group(); obelisk.position.set(-2.65, 0, -1.15);
   addShadow(obelisk, 0, 0.06, 0.82);
   add(obelisk, new THREE.CylinderGeometry(0.48, 0.60, 0.24, 6), mScrap, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.020);
-  const obCrys = add(obelisk, new THREE.CylinderGeometry(0.18, 0.36, 1.24, 6), mk(0xebd08c, { map: api.stoneTexList[0], crease: 0.52 }), 0, 0.84, 0, 0, 0, 0, 1, 1, 1, 0.022);
+  const obCrys = add(obelisk, new THREE.CylinderGeometry(0.18, 0.36, 1.24, 6), mk(0xebd08c, { map: stTex[0] || null, crease: 0.52 }), 0, 0.84, 0, 0, 0, 0, 1, 1, 1, 0.022);
   const rLight = new THREE.PointLight(0xfff028, 1.8, 10, 2.0); rLight.position.set(-2.65, 1.25, -1.15);
 
   if (typeof window.batchRS25DStaticGroup === 'function') { window.batchRS25DStaticGroup(gRuins); window.batchRS25DStaticGroup(gForest); window.batchRS25DStaticGroup(gCrystals); }
@@ -250,9 +257,20 @@ function renderCreatorPedestal(st) {
   const tier = typeof cr.previewTier === 'number' ? cr.previewTier : 0;
   const activeBp = window.RS25D_HAIR_STUDIO?.getActiveBlueprint?.() || null;
   const bpKey = activeBp ? (String(activeBp.name || 'custom') + '_' + JSON.stringify(activeBp).length) : '';
-  const hKey = [id.hairStyle ?? '', id.hornStyle ?? '', id.eyeStyle || 'B3', id.eyeColor || 'race', id.hairColor || 'race', api.curLook, id.showAura ? '1' : '0', tier, bpKey].join(':');
+  const hKey = [id.hairStyle ?? '', id.hornStyle ?? '', id.eyeStyle || 'B3', id.eyeColor || 'race', id.hairColor || 'race', api.curLook, tier, bpKey].join(':');
   const sig = 'CREATOR|' + race + '|' + gender + '|' + style + '|' + hKey;
-  if (sig !== rig._lastSig || !rig.hero) { rig._lastSig = sig; rig.buildHeroRig(race, gender, style, tier); }
+  if (sig !== rig._lastSig || !rig.hero) {
+    rig._lastSig = sig;
+    rig.buildHeroRig(race, gender, style, tier, tier === 0 ? 'none:none' : undefined);
+    const h0 = rig.hero, hc = window.RS25D_HERO;
+    if (h0 && h0.pelvis && hc && !h0.auraRing) {
+      if (!rig._auraRingGeo) { rig._auraRingGeo = new THREE.RingGeometry(0.38, 0.50, 24); rig._auraRingGeo.userData._rsShared = true; }
+      const tCol = hc.getTierColors(Math.max(1, tier));
+      h0.auraRing = new THREE.Mesh(rig._auraRingGeo, new THREE.MeshBasicMaterial({ color: tCol.aura, side: THREE.DoubleSide, transparent: true, opacity: 0.78 }));
+      h0.auraRing.rotation.x = -Math.PI * 0.5; h0.auraRing.position.y = 0.03; h0.auraRing.visible = !!id.showAura;
+      h0.pelvis.add(h0.auraRing);
+    }
+  }
 
   if (!Number.isFinite(cr.manualYaw)) cr.manualYaw = 0;
   if (typeof keysDown !== 'undefined') {
@@ -327,7 +345,9 @@ function injectCreatorStyleControls() {
   const parseAnyColorToHex = (raw) => {
     let s = String(raw || '').trim(); if (!s) return null;
     if (/^[0-9a-fA-F]{3,8}$/.test(s)) s = '#' + s; else if (/^\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}$/.test(s)) s = 'rgb(' + s + ')';
-    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d');
+    let cv = injectCreatorStyleControls._c;
+    if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 1; injectCreatorStyleControls._c = cv; }
+    const cx = cv.getContext('2d'); if (!cx) return null;
     cx.fillStyle = '#010203'; cx.fillStyle = s; const p1 = cx.fillStyle; cx.fillStyle = '#fefdfc'; cx.fillStyle = s; if (p1 !== cx.fillStyle) return null;
     cx.clearRect(0, 0, 1, 1); cx.fillStyle = s; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data;
     return '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');

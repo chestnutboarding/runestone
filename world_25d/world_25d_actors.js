@@ -15,6 +15,7 @@
       if (act._inkTexCache[k]) return act._inkTexCache[k];
       const c = document.createElement('canvas'); c.width = 128; c.height = 128;
       const g = c.getContext('2d');
+      if (!g) return null;
       if (k === 'cloth') {
         g.fillStyle = '#efeae0'; g.fillRect(0, 0, 128, 128);
         g.strokeStyle = 'rgba(20,16,28,0.10)'; g.lineWidth = 1;
@@ -65,6 +66,7 @@
       const tx = new THREE.CanvasTexture(c);
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 2);
       if (THREE.sRGBEncoding) tx.encoding = THREE.sRGBEncoding;
+      tx._rsShared = true; tx.userData._rsShared = true;
       return (act._inkTexCache[k] = tx);
     }
   };
@@ -123,18 +125,12 @@ function buildNpcMesh(colorHex, raceId, actorMeta) {
 
   const headG = new THREE.Group(); headG.position.set(0, 0.490, 0.014); headG.scale.setScalar(0.98); headG.rotation.x = -0.18; g.add(headG);
   const wH = (r.bulk > 1.06 ? 1.03 : 1.00) * (isFem ? 0.98 : 1.0);
-  if (!act._npcFaceTexCache) act._npcFaceTexCache = {};
   const eyeStyles = ['B1', 'B3', 'C2', 'C3', 'B4'];
   const eStyle = eyeStyles[hSeed % eyeStyles.length];
   const hasBeard = !isFem && (r.beard || /dwarven|nord|firbolg/.test(rKey)) && (hSeed % 2 === 0 || /dwarven/.test(rKey));
-  const fKey = rKey + '|' + (isFem ? 'F' : 'M') + '|' + (hasBeard ? 'B' : '0') + '|' + eStyle + '|' + eyeCol;
-  let fTexPair = act._npcFaceTexCache[fKey];
-  if (!fTexPair && window.RS25D_FACE && window.RS25D_FACE.makeChibiFaceTextures) {
-    fTexPair = window.RS25D_FACE.makeChibiFaceTextures(r, isFem, hasBeard, eStyle, eyeCol);
-    if (fTexPair.mapTex) fTexPair.mapTex.userData._rsShared = true;
-    if (fTexPair.emitTex) fTexPair.emitTex.userData._rsShared = true;
-    act._npcFaceTexCache[fKey] = fTexPair;
-  }
+  const fTexPair = (window.RS25D_FACE && typeof window.RS25D_FACE.makeChibiFaceTextures === 'function')
+    ? window.RS25D_FACE.makeChibiFaceTextures(r, isFem, hasBeard, eStyle, eyeCol)
+    : null;
   const headMesh = hc.sculptSdfMesh(rig.makeLoftCage([
     { y: 0.00, rx: 0.172 * wH, rz: 0.162, zOff: 0.010, sq: 3.1 },
     { y: 0.075, rx: 0.304 * wH, rz: 0.282, zOff: 0.018, sq: 3.55, flatFront: 0.20 },
@@ -142,7 +138,7 @@ function buildNpcMesh(colorHex, raceId, actorMeta) {
     { y: 0.425, rx: 0.290 * wH, rz: 0.274, zOff: -0.004, sq: 3.30 },
     { y: 0.515, rx: 0.222 * wH, rz: 0.212, zOff: -0.008, sq: 2.85 },
     { y: 0.550, rx: 0.114 * wH, rz: 0.110, zOff: -0.008, sq: 2.40 }
-  ], 8), 2, {
+  ], 8), 1, {
     map: fTexPair?.mapTex || null, emissiveMap: fTexPair?.emitTex || null, emissiveIntensity: 0.65,
     colTop: skinCol, colBot: r.skinDk || skinCol, rough: 0.98, metal: 0.0, uvMode: 'head', forceInk: true, noHatch: true, crease: 0.24, outline: 0.013, wrap: 0.16
   });
@@ -192,6 +188,43 @@ function buildNpcMesh(colorHex, raceId, actorMeta) {
 function buildMonsterMesh(colorHex, scale, isBoss, label) {
   const rig = window.RS25D_RIG, g = new THREE.Group();
   if (!rig) return g;
+  const sc0 = Math.max(0.82, Math.min(2.15, (scale || 1) * (isBoss ? 1.32 : 1.02)));
+  const fgLayers = window._rsForgeManifest && window._rsForgeManifest.layers;
+  const slug = String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const fgMob = fgLayers && ((slug && fgLayers['stage_monster_' + slug]) || (isBoss ? fgLayers.stage_boss : null) || fgLayers.stage_monster);
+  if (fgMob && fgMob.path) {
+    const loader = act._texLoader || (act._texLoader = new THREE.TextureLoader());
+    const cache = act._texCache || (act._texCache = {});
+    const url = fgMob.path + '?v=' + (fgMob.updatedAt || 1);
+    let tex = cache[url];
+    if (!tex) {
+      tex = loader.load(url, undefined, undefined, () => { delete cache[url]; });
+      tex.encoding = THREE.sRGBEncoding;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex._rsShared = true;
+      cache[url] = tex;
+    }
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.48, 1.66),
+      new THREE.MeshToonMaterial({ map: tex, transparent: true, alphaTest: 0.20, side: THREE.DoubleSide, emissive: new THREE.Color(0x241e2c), emissiveIntensity: 0.28 })
+    );
+    plane.position.set(0, 0.84, 0);
+    plane.castShadow = false;
+    plane.receiveShadow = false;
+    if (!act._shadGeo) { act._shadGeo = new THREE.CircleGeometry(0.56, 16); act._shadGeo.userData._rsShared = true; }
+    if (!act._shadMat) { act._shadMat = new THREE.MeshBasicMaterial({ color: 0x07050a, transparent: true, opacity: 0.38, depthWrite: false }); act._shadMat._rsShared = true; }
+    const shad = new THREE.Mesh(act._shadGeo, act._shadMat);
+    shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.02; shad.renderOrder = 1;
+    g.add(shad, plane);
+    if (isBoss) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.04, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }));
+      ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.04; g.add(ring); g.userData._bossRing = ring;
+    }
+    g.userData._forgeBillboard = plane;
+    g.scale.setScalar(sc0);
+    return g;
+  }
   const cObj = new THREE.Color(colorHex || '#7f1d1d');
   const hsl = { h: 0, s: 0, l: 0 }; cObj.getHSL(hsl);
   cObj.setHSL(hsl.h, Math.min(0.48, hsl.s * 0.82), Math.max(0.17, Math.min(0.31, hsl.l * 0.58)));
@@ -613,7 +646,7 @@ function animateActorsFrame(st, now) {
           for (let mi = 0; mi < mats.length; mi++) {
             const mt = mats[mi];
             if (mt && !mt._rsShared && mt !== api?.outlineMat && typeof mt.dispose === 'function') {
-              try { if (mt.map && mt.map.isCanvasTexture && typeof mt.map.dispose === 'function') mt.map.dispose(); mt.dispose(); } catch (e) {}
+              try { if (mt.map && mt.map.isCanvasTexture && !mt.map._rsShared && !mt.map.userData?._rsShared && typeof mt.map.dispose === 'function') mt.map.dispose(); mt.dispose(); } catch (e) {}
             }
           }
         });
@@ -628,6 +661,15 @@ function animateActorsFrame(st, now) {
     if (entry.recoil > 0.02) { const rc = entry.recoil; entry.mesh.rotation.x = -rc * 0.28; entry.mesh.scale.set(baseS * (1 + rc * 0.11), baseS * (1 - rc * 0.08), baseS * (1 + rc * 0.11)); entry.recoil *= 0.80; } else { entry.mesh.rotation.x = 0; entry.mesh.scale.set(baseS, baseS, baseS); entry.recoil = 0; }
     if (entry.mesh.userData._bossRing) entry.mesh.userData._bossRing.rotation.z += 0.025;
     if (entry.mesh.userData._armR) entry.mesh.userData._armR.rotation.x = entry.swinging ? (-0.95 * Math.max(0, Math.sin(now * 0.007 + entry.phase))) : (Math.sin(t) * 0.08);
+    if (entry.mesh.userData._forgeBillboard) {
+      const bb = entry.mesh.userData._forgeBillboard;
+      const yaw = entry.mesh.rotation.y || 0;
+      const br = Math.sin(t) * 0.028;
+      const sw = entry.swinging ? Math.max(0, Math.sin(now * 0.007 + entry.phase)) : 0;
+      bb.rotation.y = -yaw;
+      bb.rotation.z = sw * 0.14;
+      bb.scale.set((Math.sin(yaw) < -0.15 ? -1 : 1) * (1 - br * 0.5 + sw * 0.06), 1 + br + sw * 0.05, 1);
+    }
   }
   act.seen.clear();
   const rig = window.RS25D_RIG, h = rig?.hero; if (!h || !h.armR) return;
@@ -648,6 +690,7 @@ function animateActorsFrame(st, now) {
       if (h.pelvis) h.pelvis.position.y = arc * 0.55; if (h.root) h.root.rotation.y = rig._yaw + u * Math.PI * 2;
       h.armR.rotation.x = -2.35 + u * 2.6; if (h.armL) h.armL.rotation.x = -1.85 + u * 2.0;
     }
+    if (h.paperDoll && h.root) h.paperDoll.rotation.y = -h.root.rotation.y;
     return;
   }
   if (act._selfSwinging) {

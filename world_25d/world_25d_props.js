@@ -39,14 +39,48 @@ function makePropMesh(arch, hTier, obj = {}) {
   const api = window.RS25D, rig = window.RS25D_RIG, mp = window.RS25D_MAP;
   const g = new THREE.Group();
   if (!api || !rig) return g;
+  const fgLayers = window._rsForgeManifest && window._rsForgeManifest.layers;
+  const isScenic = ['obelisk', 'mining', 'woodcutting', 'fishing', 'forge', 'chest', 'pedestal'].includes(arch);
+  const fgProp = fgLayers && (fgLayers['stage_prop_' + arch] || (isScenic ? fgLayers.stage_prop : null));
+  if (fgProp && fgProp.path) {
+    const loader = props._texLoader || (props._texLoader = new THREE.TextureLoader());
+    const cache = props._texCache || (props._texCache = {});
+    const url = fgProp.path + '?v=' + (fgProp.updatedAt || 1);
+    let tex = cache[url];
+    if (!tex) {
+      tex = loader.load(url, undefined, undefined, () => { delete cache[url]; });
+      tex.encoding = THREE.sRGBEncoding;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex._rsShared = true;
+      cache[url] = tex;
+    }
+    const w = arch === 'obelisk' ? 1.85 : 1.55, h = arch === 'obelisk' ? 2.25 : 1.70;
+    const pGeo = new THREE.PlaneGeometry(w, h); pGeo.userData._rsOwned = true;
+    const pMat = new THREE.MeshToonMaterial({ map: tex, transparent: true, alphaTest: 0.20, side: THREE.DoubleSide, emissive: new THREE.Color(0x221d2a), emissiveIntensity: 0.24 }); pMat._rsOwnedMat = true;
+    const plane = new THREE.Mesh(pGeo, pMat);
+    plane.position.set(0, h * 0.5, 0);
+    plane.castShadow = false;
+    plane.receiveShadow = false;
+    if (!props._shadGeo) { props._shadGeo = new THREE.CircleGeometry(1, 16); props._shadGeo.userData._rsShared = true; }
+    if (!props._shadMat) { props._shadMat = new THREE.MeshBasicMaterial({ color: 0x07050a, transparent: true, opacity: 0.36, depthWrite: false }); props._shadMat._rsShared = true; }
+    const sGeo = props._shadGeo, sMat = props._shadMat;
+    const shad = new THREE.Mesh(sGeo, sMat);
+    shad.scale.setScalar(w * 0.42);
+    shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.02; shad.renderOrder = 1;
+    g.add(shad, plane);
+    g.userData._forgeBillboard = plane;
+    return g;
+  }
   const mk = (col, o = {}) => rig.makeInkMat(Object.assign({ color: col, rough: 1.0, metal: 0.0 }, o));
   const addTo = (p, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, ow = 0.022) => rig.addG(p, geo, mat, x, y, z, rx, ry, rz, sx, sy, sz, ow);
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, ow = 0.022) => addTo(g, geo, mat, x, y, z, rx, ry, rz, sx, sy, sz, ow);
-  const mStone = mk(0x6c656c, { map: api.stoneTexList[1], crease: 0.66 }), mAshlar = mk(0x56525c, { map: api.stoneTexList[2], crease: 0.68 }), mDark = mk(0x1c1822, { crease: 0.66 });
-  const mWood = mk(0x7c5434, { map: mp?.dockTex || api.stoneTexList[3], crease: 0.56 }), mBeam = mk(0x4a311e, { map: mp?.dockTex || api.stoneTexList[3], crease: 0.62 }), mPlast = mk(0xbfb09a, { map: api.stoneTexList[0], crease: 0.44 });
-  const mRoof = mk(0x6e342c, { map: api.stoneTexList[2], crease: 0.58 }), mSlate = mk(0x38445a, { map: api.stoneTexList[1], crease: 0.58 }), mCrimson = mk(0x7c1f32, { map: api.stoneTexList[0], crease: 0.50 });
-  const _rugTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('woven_rug', { repX: 2, repY: 4 }) : api.stoneTexList[0];
-  const _feltTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('felt_cloth', { repX: 3, repY: 3 }) : api.stoneTexList[0];
+  const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
+  const mStone = mk(0x6c656c, { map: stTex[1] || null, crease: 0.66 }), mAshlar = mk(0x56525c, { map: stTex[2] || null, crease: 0.68 }), mDark = mk(0x1c1822, { crease: 0.66 });
+  const mWood = mk(0x7c5434, { map: mp?.dockTex || stTex[3] || null, crease: 0.56 }), mBeam = mk(0x4a311e, { map: mp?.dockTex || stTex[3] || null, crease: 0.62 }), mPlast = mk(0xbfb09a, { map: stTex[0] || null, crease: 0.44 });
+  const mRoof = mk(0x6e342c, { map: stTex[2] || null, crease: 0.58 }), mSlate = mk(0x38445a, { map: stTex[1] || null, crease: 0.58 }), mCrimson = mk(0x7c1f32, { map: stTex[0] || null, crease: 0.50 });
+  const _rugTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('woven_rug', { repX: 2, repY: 4 }) : (stTex[0] || null);
+  const _feltTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('felt_cloth', { repX: 3, repY: 3 }) : (stTex[0] || null);
   const mFelt = mk(0x1d5e37, { map: _feltTex, crease: 0.52 }), mTrim = mk(0xd4a446, { crease: 0.52 }), mCyan = new THREE.MeshBasicMaterial({ color: 0x58d8ff }), mAmber = new THREE.MeshBasicMaterial({ color: 0xffd248 });
   const mRose = new THREE.MeshBasicMaterial({ color: 0xff5c98 }), mViolet = new THREE.MeshBasicMaterial({ color: 0xc084fc }), mEmerald = new THREE.MeshBasicMaterial({ color: 0x34d399 });
   const WALKIN_SPECS = {
@@ -265,17 +299,22 @@ function makePropMesh(arch, hTier, obj = {}) {
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'abyssal_shrine') {
     const glowCol = obj?.shrineCol || '#c084fc';
-    const mGlow = new THREE.MeshBasicMaterial({ color: glowCol }); mGlow._rsOwnedMat = true;
     add(new THREE.CylinderGeometry(0.92, 1.18, 0.34, 8), mDark, 0, 0.17, 0, 0, Math.PI * 0.125, 0, 1, 1, 1, 0.022);
     add(new THREE.BoxGeometry(1.12, 1.32, 0.72), mAshlar, 0, 0.96, 0, 0, 0, 0, 1, 1, 1, 0.020);
     [-0.56, 0.56].forEach((hx) => add(new THREE.ConeGeometry(0.16, 0.92, 5), mDark, hx, 1.98, 0, 0, 0, hx < 0 ? 0.32 : -0.32, 1, 1, 1, 0.014));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
-    const sig = add(new THREE.OctahedronGeometry(0.36, 0), mGlow, 0, 2.18, 0, 0, 0.35, 0, 0.85, 1.45, 0.85, 0.014);
+    let halo = null;
     if (obj?.isBound) {
-      const hGeo = new THREE.RingGeometry(0.95, 1.24, 20); hGeo.userData._rsOwned = true; const hMat = new THREE.MeshBasicMaterial({ color: glowCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }); hMat._rsOwnedMat = true; const halo = new THREE.Mesh(hGeo, hMat);
+      const hGeo = new THREE.RingGeometry(0.95, 1.24, 20); hGeo.userData._rsOwned = true; const hMat = new THREE.MeshBasicMaterial({ color: glowCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }); hMat._rsOwnedMat = true; halo = new THREE.Mesh(hGeo, hMat);
       halo.rotation.x = -Math.PI * 0.5; halo.position.y = 0.06; g.add(halo);
     }
-    g.userData._anim = { kind: 'float', node: sig, baseY: 2.18 };
+    if (!obj?.useInstancedSigil) {
+      const mGlow = new THREE.MeshBasicMaterial({ color: glowCol }); mGlow._rsOwnedMat = true;
+      const sig = add(new THREE.OctahedronGeometry(0.36, 0), mGlow, 0, 2.18, 0, 0, 0.35, 0, 0.85, 1.45, 0.85, 0.014);
+      g.userData._anim = { kind: 'float', node: sig, baseY: 2.18 };
+    } else if (halo) {
+      g.userData._anim = { kind: 'bound_halo', ring: halo };
+    }
   } else if (arch === 'fishing') {
     const fGeo = new THREE.RingGeometry(0.45, 0.85, 20); fGeo.userData._rsOwned = true; const fMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.78 }); fMat._rsOwnedMat = true; const ring = new THREE.Mesh(fGeo, fMat);
     ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.04; g.add(ring);
@@ -300,7 +339,9 @@ function wrapInteractiveObjects() {
     const modeNow = typeof state !== 'undefined' ? state?.stage?.mode : '', rId = state?.stage?.estateBiome || state?.stage?.kingdomId || state?.identity?.biome || 'whitecrag';
     if (modeNow === 'calderon' && Array.isArray(mp._calderonSectorRoofs) && state?.stage?.playerTile) {
       const pt = state.stage.playerTile, onRf = Boolean(state.stage.onRooftop), rP = Math.hypot(pt.x - 66, pt.y - 66);
-      mp._calderonSectorRoofs.forEach((sr) => { sr.roofG.visible = !(!onRf && sr.sx * (pt.x - 66) >= 6.8 && sr.sy * (pt.y - 66) >= 6.8 && rP >= 24.8 && rP <= 54.6); });
+      let anyHid = false;
+      mp._calderonSectorRoofs.forEach((sr) => { const v = !(!onRf && sr.sx * (pt.x - 66) >= 6.8 && sr.sy * (pt.y - 66) >= 6.8 && rP >= 24.8 && rP <= 54.6); sr.roofG.visible = v; if (!v) anyHid = true; });
+      if (mp._calderonAllRoofsBatch && mp._calderonIndRoofsGrp) { mp._calderonAllRoofsBatch.visible = !anyHid; mp._calderonIndRoofsGrp.visible = anyHid; }
     }
     if ((modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip' || modeNow === 'calderon' || modeNow === 'guild' || modeNow === 'crypt') && typeof ctx !== 'undefined' && ctx && typeof tileToScreen === 'function') {
       const fSeq = props._frameSeq || 0;
@@ -321,7 +362,7 @@ function wrapInteractiveObjects() {
               sEnt = { mesh: sMesh, arch: 'signpost', gx: sg.gx, gy: sg.gy, wx: wpS.x, wz: wpS.z, rotY: 0, walkIn: null };
               props.pool.set(sKey, sEnt);
             }
-            sEnt.mesh.visible = true;
+            if (!props._staticBatchGrp || !sEnt.mesh.userData?._perfCleaned) sEnt.mesh.visible = true;
           }
         }
         const rObs = modeNow === 'calderon' ? window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles : ((modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip') ? window.FIVE_REACHES_LAYOUTS?.[rId]?.rooftops?.obstacles : null);
@@ -330,13 +371,13 @@ function wrapInteractiveObjects() {
           const ob = rObs[showIdx];
           if (ob) {
             const op = tileToScreen(ob.gx, ob.gy), tagTxt = state.stage.onRooftop ? ('👟 ' + ob.lbl) : '👟 Agility Start';
-            const opX = Math.round(op.x), opY = Math.round(op.y), cnvW = ctx.canvas ? ctx.canvas.width : 1600, cnvH = ctx.canvas ? ctx.canvas.height : 900;
+            const opX = op ? Math.round(op.x) : NaN, opY = op ? Math.round(op.y) : NaN, cnvW = ctx.canvas ? ctx.canvas.width : 1600, cnvH = ctx.canvas ? ctx.canvas.height : 900;
             if (Number.isFinite(opX) && Number.isFinite(opY) && opX > -96 && opX < cnvW + 96 && (opY - 27) > 54 && (opY - 27) < (cnvH - 58)) {
               if (!props._lblWidthCache) props._lblWidthCache = new Map();
               ctx.save(); if ((opY - 27) < 74) ctx.globalAlpha = ((opY - 27) - 54) / 20; ctx.font = 'bold 8.5px "JetBrains Mono", monospace';
               const aKey = 'agi:' + tagTxt;
               let tw = props._lblWidthCache.get(aKey);
-              if (tw === undefined) { tw = (Math.ceil(ctx.measureText(tagTxt).width) + 13) & ~1; props._lblWidthCache.set(aKey, tw); }
+              if (tw === undefined) { if (props._lblWidthCache.size > 256) props._lblWidthCache.clear(); tw = (Math.ceil(ctx.measureText(tagTxt).width) + 13) & ~1; props._lblWidthCache.set(aKey, tw); }
               const lx = opX - (tw >> 1);
               ctx.fillStyle = '#07050a'; ctx.fillRect(lx + 2, opY - 25, tw, 15);
               ctx.fillStyle = 'rgba(18, 14, 22, 0.94)'; ctx.fillRect(lx, opY - 27, tw, 15);
@@ -364,7 +405,7 @@ function wrapInteractiveObjects() {
         mesh.position.set(wpos.x, surfY, wpos.z); if (rotY) mesh.rotation.y = rotY; else if (arch === 'gate' && (obj.cardinal === 'W' || obj.cardinal === 'E')) mesh.rotation.y = Math.PI * 0.5;
         props.group.add(mesh); entry = { mesh, arch, gx: obj.gx, gy: obj.gy, wx: wpos.x, wz: wpos.z, rotY: mesh.rotation.y, walkIn: mesh.userData._walkIn || null }; props.pool.set(key, entry);
       }
-      entry.mesh.visible = true;
+      if (!props._staticBatchGrp || !entry.mesh.userData?._perfCleaned) entry.mesh.visible = true;
     }
     const isWalkInHall = Boolean(isCaldSector || obj.walkIn || arch === 'basilica' || arch === 'guild_hall' || arch === 'pub' || arch === 'brothel' || arch === 'bank_hall' || arch === 'rooftop_obs' || arch === 'signpost');
     const lbl = isWalkInHall ? '' : (obj.shortLbl || obj.lbl || obj.label || (arch === 'house' ? 'Personal Cabin' : ''));
@@ -411,11 +452,12 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
   }
   if (mapId === 'calderon' && mp && Array.isArray(mp._calderonSectorRoofs)) {
     const px = (pwx || 0) / (mp.TILE_W || 2.0), py = (pwz || 0) / (mp.TILE_Z || 3.5901), rP = Math.hypot(px - 66, py - 66);
-    const sRoofs = mp._calderonSectorRoofs;
+    const sRoofs = mp._calderonSectorRoofs; let anyHid = false;
     for (let sri = 0; sri < sRoofs.length; sri++) {
       const sr = sRoofs[sri];
-      if (sr && sr.roofG) sr.roofG.visible = !(!onRoof && sr.sx * (px - 66) >= 6.8 && sr.sy * (py - 66) >= 6.8 && rP >= 24.8 && rP <= 54.6);
+      if (sr && sr.roofG) { const v = !(!onRoof && sr.sx * (px - 66) >= 6.8 && sr.sy * (py - 66) >= 6.8 && rP >= 24.8 && rP <= 54.6); sr.roofG.visible = v; if (!v) anyHid = true; }
     }
+    if (mp._calderonAllRoofsBatch && mp._calderonIndRoofsGrp) { mp._calderonAllRoofsBatch.visible = !anyHid; mp._calderonIndRoofsGrp.visible = anyHid; }
   }
   const batchFn = window.batchRS25DStaticGroup;
   const prepPropMesh = props._prepPropMesh || (props._prepPropMesh = (m) => {
@@ -440,6 +482,23 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
     const princeShrines = props._cachedPrinceShrines || (typeof window.getDarkBrethrenPrinceShrines === 'function' ? (props._cachedPrinceShrines = window.getDarkBrethrenPrinceShrines()) : null);
     const boundCovId = st?.abyssalState?.boundId || null;
     const totalDb = baseDb.length + (princeShrines ? princeShrines.length : 0);
+    const shCnt = princeShrines ? princeShrines.length : 0;
+    if (shCnt > 0 && typeof THREE !== 'undefined') {
+      if (!props._dbSigilInst) {
+        const sGeo = new THREE.OctahedronGeometry(0.36, 0); sGeo.userData._rsShared = true;
+        const sMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); sMat._rsShared = true;
+        const sInk = new THREE.MeshBasicMaterial({ color: 0x0e0c14, side: THREE.BackSide }); sInk._rsShared = true;
+        props._dbSigilInst = new THREE.InstancedMesh(sGeo, sMat, shCnt);
+        props._dbSigilInkInst = new THREE.InstancedMesh(sGeo, sInk, shCnt);
+        props._dbSigilInst.frustumCulled = props._dbSigilInkInst.frustumCulled = false;
+        props._dbSigilDummy = new THREE.Object3D();
+        props._dbSigilCol = new THREE.Color();
+      }
+      if (props._dbSigilInst.parent !== props.group) props.group.add(props._dbSigilInst);
+      if (props._dbSigilInkInst.parent !== props.group) props.group.add(props._dbSigilInkInst);
+      props._dbSigilInst.visible = props._dbSigilInkInst.visible = true;
+    }
+    const sigFloatY = 2.18 + Math.sin(now * 0.0028) * 0.08, sigRotY = 0.35 + (now * 0.00072);
     for (let di = 0; di < totalDb; di++) {
       let archK, pId, gx, gy, sc, sCol = null, isBnd = false;
       if (di < baseDb.length) {
@@ -451,13 +510,28 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
       }
       const key = 'dbcrypt|' + pId + '|' + rigTag + (isBnd ? '|B' : ''); props.seenThisFrame.add(key);
       let entry = props.pool.get(key); if (!entry) {
-        const mesh = makePropMesh(archK, 1, { id: pId, shrineCol: sCol, isBound: isBnd }), wpos = api.tileToWorld ? api.tileToWorld(gx, gy) : { x: gx * 2, z: gy * 3.59 };
+        const mesh = makePropMesh(archK, 1, { id: pId, shrineCol: sCol, isBound: isBnd, useInstancedSigil: archK === 'abyssal_shrine' }), wpos = api.tileToWorld ? api.tileToWorld(gx, gy) : { x: gx * 2, z: gy * 3.59 };
         mesh.position.set(wpos.x, 0, wpos.z); if (sc && sc !== 1) mesh.scale.setScalar(sc);
         prepPropMesh(mesh); props.group.add(mesh);
         entry = { mesh, arch: archK, gx, gy, wx: wpos.x, wz: wpos.z, rotY: 0, walkIn: null }; props.pool.set(key, entry);
       }
       if (sc && entry.mesh) entry.mesh.scale.setScalar(sc);
       entry.mesh.visible = true;
+      if (di >= baseDb.length && props._dbSigilInst) {
+        const si = di - baseDb.length, dm = props._dbSigilDummy;
+        dm.position.set(entry.wx, sigFloatY * sc, entry.wz);
+        dm.rotation.set(0, sigRotY, 0);
+        dm.scale.set(0.85 * sc, 1.45 * sc, 0.85 * sc); dm.updateMatrix();
+        props._dbSigilInst.setMatrixAt(si, dm.matrix);
+        dm.scale.set(0.91 * sc, 1.52 * sc, 0.91 * sc); dm.updateMatrix();
+        props._dbSigilInkInst.setMatrixAt(si, dm.matrix);
+        if (props._dbSigilColored !== shCnt) { props._dbSigilCol.set(sCol || '#c084fc'); props._dbSigilInst.setColorAt(si, props._dbSigilCol); }
+      }
+    }
+    if (shCnt > 0 && props._dbSigilInst) {
+      props._dbSigilInst.instanceMatrix.needsUpdate = true;
+      props._dbSigilInkInst.instanceMatrix.needsUpdate = true;
+      if (props._dbSigilColored !== shCnt && props._dbSigilInst.instanceColor) { props._dbSigilInst.instanceColor.needsUpdate = true; props._dbSigilColored = shCnt; }
     }
     if (typeof window.getStageBuildingSignposts === 'function') {
       const cryptSigns = window.getStageBuildingSignposts();
@@ -475,11 +549,14 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
         sEnt.mesh.visible = true;
       }
     }
+  } else if (props._dbSigilInst) {
+    props._dbSigilInst.visible = false;
+    if (props._dbSigilInkInst) props._dbSigilInkInst.visible = false;
   }
   const courseObs = mapId === 'calderon' ? window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles : window.FIVE_REACHES_LAYOUTS?.[mapId]?.rooftops?.obstacles;
   if (api && Array.isArray(courseObs)) {
     if (!props.group) { props.group = new THREE.Group(); api.entityRoot.add(props.group); }
-    const caldRoofs = mapId === 'calderon' && !state.stage?.onRooftop ? (window.RS25D_MAP?._calderonSectorRoofs || null) : null;
+    const caldRoofs = mapId === 'calderon' && !onRoof ? (window.RS25D_MAP?._calderonSectorRoofs || null) : null;
     for (let idx = 0; idx < courseObs.length; idx++) {
       const ob = courseObs[idx];
       if (caldRoofs && (ob.elevY || 0) > 1.5) {
@@ -540,15 +617,28 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
       props._staticBatchGrp.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned && !ch.geometry.userData._rsShared) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat && !ch.material._rsShared) { try { ch.material.dispose(); } catch (e) {} } } });
       props._staticBatchGrp = null;
     }
+    if (props._allRoofsBatchGrp) {
+      if (props.group && props._allRoofsBatchGrp.parent === props.group) props.group.remove(props._allRoofsBatchGrp);
+      props._allRoofsBatchGrp.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned && !ch.geometry.userData._rsShared) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat && !ch.material._rsShared) { try { ch.material.dispose(); } catch (e) {} } } });
+      props._allRoofsBatchGrp = null;
+    }
+    for (const en0 of props.pool.values()) en0._inAllRoofsBatch = false;
     if (stKeys.length > 1 && typeof batchFn === 'function' && props.group) {
-      const bg = new THREE.Group();
+      const bg = new THREE.Group(), rbg = new THREE.Group(); let roofBatchCnt = 0;
       for (let si = 0; si < stKeys.length; si++) {
         const en = props.pool.get(stKeys[si]);
         if (!en || !en.mesh) continue;
-        const dynList = [], an = en.mesh.userData?._anim;
+        const dynList = [], an = en.mesh.userData?._anim, wiRf = en.walkIn?.roofG || null;
+        if (wiRf) {
+          wiRf.traverse((ch) => { if (ch.isMesh && ch.geometry) ch.geometry.userData._rsShared = true; });
+          const rw = new THREE.Group(); rw.position.copy(en.mesh.position); rw.rotation.copy(en.mesh.rotation); rw.scale.copy(en.mesh.scale);
+          const rcl = wiRf.clone(true); rcl.traverse((c) => { c.visible = true; });
+          rw.add(rcl); rbg.add(rw); en._inAllRoofsBatch = true; roofBatchCnt++;
+        }
         const detachDyn = (node) => { if (node && node.parent) { dynList.push([node.parent, node]); node.parent.remove(node); } };
-        detachDyn(en.walkIn?.roofG);
+        detachDyn(wiRf);
         if (an) { detachDyn(an.node); detachDyn(an.ring); }
+        if (en.mesh.userData?._forgeBillboard) detachDyn(en.mesh.userData._forgeBillboard);
         if (en.mesh.children.length) {
           en.mesh.traverse((ch) => { if (ch.isMesh && ch.geometry) ch.geometry.userData._rsShared = true; });
           const cl = en.mesh.clone(true);
@@ -558,6 +648,8 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
         for (let di = dynList.length - 1; di >= 0; di--) dynList[di][0].add(dynList[di][1]);
       }
       batchFn(bg); props.group.add(bg); props._staticBatchGrp = bg;
+      if (roofBatchCnt >= 2) { batchFn(rbg); props.group.add(rbg); props._allRoofsBatchGrp = rbg; }
+      else { for (let si = 0; si < stKeys.length; si++) { const e2 = props.pool.get(stKeys[si]); if (e2) e2._inAllRoofsBatch = false; } }
     }
   }
   const useBatch = Boolean(props._staticBatchGrp && stKeys.length > 1);
@@ -565,8 +657,8 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
   for (let si = 0; si < stKeys.length; si++) {
     const en = props.pool.get(stKeys[si]);
     if (!en || !en.mesh) continue;
-    const rf = en.walkIn?.roofG, an = en.mesh.userData?._anim, aNode = an?.node || null, aRing = an?.ring || null;
-    if (rf || aNode || aRing) {
+    const rf = en.walkIn?.roofG, an = en.mesh.userData?._anim, aNode = an?.node || null, aRing = an?.ring || null, aBb = en.mesh.userData?._forgeBillboard || null;
+    if (rf || aNode || aRing || aBb) {
       en.mesh.visible = true;
       if (en._batchChildVis !== useBatch) {
         en._batchChildVis = useBatch;
@@ -574,7 +666,7 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
           const ch = en.mesh.children[ci];
           let keep = ch.userData._rsKeepDyn;
           if (keep === undefined) {
-            keep = ch === rf || Boolean(aNode && (ch === aNode || ch.getObjectById?.(aNode.id))) || Boolean(aRing && (ch === aRing || ch.getObjectById?.(aRing.id)));
+            keep = ch === rf || ch === aBb || Boolean(aNode && (ch === aNode || ch.getObjectById?.(aNode.id))) || Boolean(aRing && (ch === aRing || ch.getObjectById?.(aRing.id)));
             ch.userData._rsKeepDyn = keep;
           }
           if (!keep) ch.visible = !useBatch;
@@ -610,6 +702,13 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
     else if (a.kind === 'flame' && a.node) { const flk = 1 + Math.sin(now * 0.017) * 0.15 + Math.cos(now * 0.029) * 0.10; a.node.scale.set(1, flk, 1); }
     else if (a.kind === 'spin' && a.ring) a.ring.rotation.z -= 0.028;
     else if (a.kind === 'pulse' && a.ring) { const sc = 0.85 + Math.sin(now * 0.005) * 0.22; a.ring.scale.set(sc, sc, 1); }
+  }
+  if (props._allRoofsBatchGrp) {
+    let anyWalkInHid = false;
+    for (let si = 0; si < stKeys.length; si++) { const e3 = props.pool.get(stKeys[si]); if (e3 && e3._inAllRoofsBatch && e3.walkIn?.roofG && e3.walkIn.roofG.visible === false) { anyWalkInHid = true; break; } }
+    const useRoofBatch = useBatch && !anyWalkInHid;
+    props._allRoofsBatchGrp.visible = useRoofBatch;
+    for (let si = 0; si < stKeys.length; si++) { const e3 = props.pool.get(stKeys[si]); if (!e3 || !e3._inAllRoofsBatch || !e3.mesh) continue; if (e3.mesh.userData?._anim || e3.mesh.userData?._forgeBillboard) { if (useRoofBatch && e3.walkIn?.roofG) e3.walkIn.roofG.visible = false; } else { e3.mesh.visible = !useRoofBatch; } }
   }
   if (mapId && mapId !== 'wilds' && typeof window.register25DObstacleList === 'function') {
     const sig = stSig + ':' + sigCnt; if (props._lastObsSig !== sig) {
@@ -675,19 +774,20 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   const isClanCitadel = bType === 'clan_citadel' || arch === 'clan_citadel';
   const isMegaBrothel = (bType === 'brothel' || arch === 'brothel') && Number(obj?.wTiles) >= 24, isGuild = !isBas && !isClanCitadel && (bType === 'guild_hall' || arch === 'guild_hall' || kind === 'guild_door');
   if (!isCrypt && !isBas && !isBank && !isGuild && !isMegaBrothel && !isClanCitadel) return null; const TILE_W = (mp && mp.TILE_W) || 2.0, TILE_Z = (mp && mp.TILE_Z) || 3.5901; if (!api._hallMatsP1 || !api._hallMatsP1.rugFelt) {
-  const mkM = (c, o) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o || {})), mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : api.stoneTexList[0]), dk = (mp && mp.dockTex) || api.stoneTexList[3];
-  api._hallMatsP1 = { ashlar: mkM(0x83776a, { map: api.stoneTexList[1], crease: 0.70 }), paleStone: mkM(0x91867a, { map: api.stoneTexList[1], crease: 0.68 }), frostStone: mkM(0x7a899c, { map: api.stoneTexList[1], crease: 0.68 }),
-  darkStone: mkM(0x4e4e5c, { map: api.stoneTexList[2], crease: 0.66 }), obsidian: mkM(0x1e1a28, { map: api.stoneTexList[2], crease: 0.70 }), floorFlag: mkM(0x8f8578, { map: api.stoneTexList[0], crease: 0.56 }),
-  floorFrost: mkM(0x7c8ca2, { map: api.stoneTexList[0], crease: 0.56 }), floorWood: mkM(0x6e4c30, { map: dk, crease: 0.58 }), floorParlor: mkM(0x522a2a, { map: dk, crease: 0.56 }),
+  const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
+  const mkM = (c, o) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o || {})), mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : (stTex[0] || null)), dk = (mp && mp.dockTex) || stTex[3] || null;
+  api._hallMatsP1 = { ashlar: mkM(0x83776a, { map: stTex[1] || null, crease: 0.70 }), paleStone: mkM(0x91867a, { map: stTex[1] || null, crease: 0.68 }), frostStone: mkM(0x7a899c, { map: stTex[1] || null, crease: 0.68 }),
+  darkStone: mkM(0x4e4e5c, { map: stTex[2] || null, crease: 0.66 }), obsidian: mkM(0x1e1a28, { map: stTex[2] || null, crease: 0.70 }), floorFlag: mkM(0x8f8578, { map: stTex[0] || null, crease: 0.56 }),
+  floorFrost: mkM(0x7c8ca2, { map: stTex[0] || null, crease: 0.56 }), floorWood: mkM(0x6e4c30, { map: dk, crease: 0.58 }), floorParlor: mkM(0x522a2a, { map: dk, crease: 0.56 }),
   timber: mkM(0xbeb2a2, { map: mkA('plaster_timber', { plaster: '#b2a08a', beam: '#322014' }), crease: 0.60 }), timberRose: mkM(0xbcaeb2, { map: mkA('plaster_timber', { plaster: '#b49aa2', beam: '#361722' }), crease: 0.60 }),
   beam: mkM(0x362418, { map: dk, crease: 0.66 }), oak: mkM(0x5c3d24, { map: dk, crease: 0.62 }), mahogany: mkM(0x46221a, { map: dk, crease: 0.62 }),
   iron: mkM(0x1c1a24, { crease: 0.68 }), steel: mkM(0x667080, { crease: 0.60 }), brass: mkM(0xb0822e, { crease: 0.56 }), gold: mkM(0xc49834, { crease: 0.54 }), ivory: mkM(0xb2a696, { crease: 0.52 }),
   rugRoyal: mkM(0x2b4d88, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }), rugCrimson: mkM(0x882433, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }), rugRose: mkM(0xa6395c, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }), rugCrypt: mkM(0x4c206e, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }),
   rugMoss: mkM(0x2d623f, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }), rugTeal: mkM(0x22606c, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.54 }), rugFelt: mkM(0x1b5432, { map: mkA('felt_cloth', { repX: 3, repY: 3 }), crease: 0.54 }),
-  rfSlate: mkM(0x96a0b0, { map: mkA('shingles', { colA: '#323c4c', colB: '#242c3a' }), crease: 0.64 }), rfMage: mkM(0x969cb8, { map: mkA('shingles', { colA: '#2d2a58', colB: '#201d42' }), crease: 0.64 }),
-  rfBank: mkM(0x96a6a0, { map: mkA('shingles', { colA: '#29443e', colB: '#1e332f' }), crease: 0.64 }), rfCrimson: mkM(0xb4929a, { map: mkA('shingles', { colA: '#641e2a', colB: '#4a151f' }), crease: 0.64 }),
-  rfTerra: mkM(0xb49286, { map: mkA('shingles', { colA: '#6c3224', colB: '#52241a' }), crease: 0.64 }), rfMoss: mkM(0x9aa694, { map: mkA('shingles', { colA: '#354c30', colB: '#263822' }), crease: 0.64 }),
-  rfPlum: mkM(0xa698b4, { map: mkA('shingles', { colA: '#402550', colB: '#2e1a3a' }), crease: 0.64 }),
+  rfSlate: mkM(0x465268, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }), rfMage: mkM(0x3f3c76, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
+  rfBank: mkM(0x3a5e56, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }), rfCrimson: mkM(0x882c3c, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
+  rfTerra: mkM(0x924634, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }), rfMoss: mkM(0x4c6a44, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
+  rfPlum: mkM(0x5c3872, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
   glGold: new THREE.MeshBasicMaterial({ color: 0xffe074 }), glCyan: new THREE.MeshBasicMaterial({ color: 0x67e8f9 }), glViolet: new THREE.MeshBasicMaterial({ color: 0xc084fc }),
   glFire: new THREE.MeshBasicMaterial({ color: 0xff7b29 }), glRuby: new THREE.MeshBasicMaterial({ color: 0xfb7185 }), glEmerald: new THREE.MeshBasicMaterial({ color: 0x34d399 })
   }; } const M = api._hallMatsP1, g = new THREE.Group(); const boxW = (p, w, h, d, mat, x, y, z, rx, ry, rz, ink, uS) => { const geo = new THREE.BoxGeometry(w, h, d), nrm = geo.attributes.normal, uv = geo.attributes.uv, s = uS || 0.22;
@@ -825,16 +925,17 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
 
 function buildWalkInHallPart2Mesh(arch, kind, obj, api, mp, rig) { if (!api || !rig) return null; const bType = (obj && obj.buildingType) || arch || kind; const isPub = bType === 'pub' || arch === 'pub';
   const isBrothel = bType === 'brothel' || arch === 'brothel'; if (!isPub && !isBrothel) return null; const TILE_W = (mp && mp.TILE_W) || 2.0, TILE_Z = (mp && mp.TILE_Z) || 3.5901; if (!api._hallMatsP2) {
-  const mkM = (c, o) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o || {})); const mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : api.stoneTexList[0]);
-  const dk = (mp && mp.dockTex) || api.stoneTexList[3]; api._hallMatsP2 = { stone: mkM(0x70685f, { map: api.stoneTexList[1], crease: 0.68 }), creamStone: mkM(0x90857a, { map: api.stoneTexList[1], crease: 0.66 }),
-  darkStone: mkM(0x4b4e5a, { map: api.stoneTexList[2], crease: 0.64 }), obsidian: mkM(0x221d2b, { map: api.stoneTexList[2], crease: 0.68 }), floorOak: mkM(0x6b492c, { map: dk, crease: 0.56 }), floorParlor: mkM(0x522a2a, { map: dk, crease: 0.54 }),
+  const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
+  const mkM = (c, o) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o || {})); const mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : (stTex[0] || null));
+  const dk = (mp && mp.dockTex) || stTex[3] || null; api._hallMatsP2 = { stone: mkM(0x70685f, { map: stTex[1] || null, crease: 0.68 }), creamStone: mkM(0x90857a, { map: stTex[1] || null, crease: 0.66 }),
+  darkStone: mkM(0x4b4e5a, { map: stTex[2] || null, crease: 0.64 }), obsidian: mkM(0x221d2b, { map: stTex[2] || null, crease: 0.68 }), floorOak: mkM(0x6b492c, { map: dk, crease: 0.56 }), floorParlor: mkM(0x522a2a, { map: dk, crease: 0.54 }),
   timberWarm: mkM(0xbcb09e, { map: mkA('plaster_timber', { plaster: '#b09c84', beam: '#322014' }), crease: 0.58 }), timberRose: mkM(0xbcaeb2, { map: mkA('plaster_timber', { plaster: '#b49aa2', beam: '#361722' }), crease: 0.58 }),
   beam: mkM(0x342216, { map: dk, crease: 0.64 }), oak: mkM(0x5c3c24, { map: dk, crease: 0.58 }), cask: mkM(0x6b4426, { map: dk, crease: 0.60 }), mahogany: mkM(0x421e19, { map: dk, crease: 0.60 }), iron: mkM(0x1d1b26, { crease: 0.66 }),
   brass: mkM(0xb0802c, { crease: 0.54 }), gold: mkM(0xc49a34, { crease: 0.50 }), ivory: mkM(0xb2a696, { crease: 0.50 }), pelt: mkM(0x695440, { crease: 0.56 }), velvetCrim: mkM(0x78182b, { crease: 0.50 }), velvetRose: mkM(0x962e50, { crease: 0.48 }),
-  velvetPlum: mkM(0x552468, { map: mkA('woven_rug', { repX: 2, repY: 2 }), crease: 0.52 }), rugAmber: mkM(0x8c4c24, { map: mkA('woven_rug', { repX: 2, repY: 3 }), crease: 0.52 }), rugMoss: mkM(0x2e623d, { map: mkA('woven_rug', { repX: 2, repY: 3 }), crease: 0.52 }), rugSapph: mkM(0x285185, { map: mkA('woven_rug', { repX: 2, repY: 3 }), crease: 0.52 }), rugTeal: mkM(0x21626c, { map: mkA('woven_rug', { repX: 2, repY: 3 }), crease: 0.52 }),
-  rfTerra: mkM(0xb49286, { map: mkA('shingles', { colA: '#6c3224', colB: '#52241a' }), crease: 0.62 }), rfSlate: mkM(0x96a0b0, { map: mkA('shingles', { colA: '#323c4c', colB: '#242c3a' }), crease: 0.62 }),
-  rfMoss: mkM(0x9aa694, { map: mkA('shingles', { colA: '#354c30', colB: '#263822' }), crease: 0.62 }), rfCrim: mkM(0xb4929c, { map: mkA('shingles', { colA: '#641a2c', colB: '#4a1220' }), crease: 0.62 }),
-  rfPlum: mkM(0xa698b6, { map: mkA('shingles', { colA: '#401e50', colB: '#2e143a' }), crease: 0.62 }), awnAmber: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#94581a', colB: '#b4a690' }), crease: 0.52 }),
+  velvetPlum: mkM(0x552468, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.52 }), rugAmber: mkM(0x8c4c24, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.52 }), rugMoss: mkM(0x2e623d, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.52 }), rugSapph: mkM(0x285185, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.52 }), rugTeal: mkM(0x21626c, { map: mkA('woven_rug', { repX: 2, repY: 4 }), crease: 0.52 }),
+  rfTerra: mkM(0x924634, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }), rfSlate: mkM(0x465268, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }),
+  rfMoss: mkM(0x4c6a44, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }), rfCrim: mkM(0x882a3c, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }),
+  rfPlum: mkM(0x5c3472, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }), awnAmber: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#94581a', colB: '#b4a690' }), crease: 0.52 }),
   awnMoss: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#245836', colB: '#b4a690' }), crease: 0.52 }), awnSapph: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#224270', colB: '#b4a690' }), crease: 0.52 }),
   awnTeal: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#18565a', colB: '#b4a690' }), crease: 0.52 }), awnCrim: mkM(0xb8aeb2, { map: mkA('awning', { colA: '#781a30', colB: '#b6a2a8' }), crease: 0.52 }), glWarm: new THREE.MeshBasicMaterial({ color: 0xffc864 }),
   glFire: new THREE.MeshBasicMaterial({ color: 0xff7726 }), glRose: new THREE.MeshBasicMaterial({ color: 0xff85b8 }), glEmerald: new THREE.MeshBasicMaterial({ color: 0x4ade80 }), glCyan: new THREE.MeshBasicMaterial({ color: 0x67e8f9 }),
@@ -904,14 +1005,15 @@ function buildWalkInHallPart2Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
 function buildCustomPropOverride25D(arch, kind, hTier, obj, api, mp, rig) {
   if (!api || !rig) return null;
   if (!api._custPropMatsV1) {
+    const stTex = Array.isArray(api.stoneTexList) ? api.stoneTexList : [];
     const mkM = (c, o) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o || {}));
-    const mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : api.stoneTexList[0]);
-    const dk = (mp && mp.dockTex) || api.stoneTexList[3], lf = (mp && mp.leafTex) || api.stoneTexList[0];
+    const mkA = (k, o) => (typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex(k, o) : (stTex[0] || null));
+    const dk = (mp && mp.dockTex) || stTex[3] || null, lf = (mp && mp.leafTex) || stTex[0] || null;
     api._custPropMatsV1 = {
-      stone: mkM(0x847c72, { map: api.stoneTexList[1], crease: 0.62 }),
-      paleStone: mkM(0xa4998a, { map: api.stoneTexList[0], crease: 0.56 }),
-      darkStone: mkM(0x3a3746, { map: api.stoneTexList[2], crease: 0.66 }),
-      obsidian: mkM(0x1e1a28, { map: api.stoneTexList[2], crease: 0.68 }),
+      stone: mkM(0x847c72, { map: stTex[1] || null, crease: 0.62 }),
+      paleStone: mkM(0xa4998a, { map: stTex[0] || null, crease: 0.56 }),
+      darkStone: mkM(0x3a3746, { map: stTex[2] || null, crease: 0.66 }),
+      obsidian: mkM(0x1e1a28, { map: stTex[2] || null, crease: 0.68 }),
       timber: mkM(0xbab0a0, { map: mkA('plaster_timber', { plaster: '#b09e88', beam: '#342216' }), crease: 0.58 }),
       beam: mkM(0x362418, { map: dk, crease: 0.64 }),
       oak: mkM(0x624228, { map: dk, crease: 0.58 }),
@@ -921,8 +1023,8 @@ function buildCustomPropOverride25D(arch, kind, hTier, obj, api, mp, rig) {
       gold: mkM(0xf5c846, { crease: 0.38 }),
       crim: mkM(0x9c2034, { crease: 0.40 }),
       leaf: mkM(0x428c48, { map: lf, crease: 0.48 }),
-      rfTerra: mkM(0xf2dfd6, { map: mkA('shingles', { colA: '#8c4232', colB: '#6e3124' }), crease: 0.50 }),
-      rfSlate: mkM(0xd8e2ee, { map: mkA('shingles', { colA: '#425268', colB: '#324052' }), crease: 0.50 }),
+      rfTerra: mkM(0x924634, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.50 }),
+      rfSlate: mkM(0x465268, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.50 }),
       awn: mkM(0xffffff, { map: mkA('awning', { colA: '#b86c22', colB: '#f5ecdc' }), crease: 0.36 }),
       glWarm: new THREE.MeshBasicMaterial({ color: 0xffe07d }),
       glGold: new THREE.MeshBasicMaterial({ color: 0xfde047 }),

@@ -85,6 +85,15 @@ window.RS25D_HAIR_STUDIO = {
 };
 
 function makeBorderlandsHairAtlas(topHex, midHex, rootHex, isBeard) {
+  topHex = topHex || '#d4ae62'; midHex = midHex || '#8c6830'; rootHex = rootHex || '#3d2810';
+  const aCache = makeBorderlandsHairAtlas._cache || (makeBorderlandsHairAtlas._cache = new Map());
+  const aKey = [topHex, midHex, rootHex, isBeard ? 1 : 0].join('|');
+  if (aCache.has(aKey)) {
+    const hit = aCache.get(aKey);
+    aCache.delete(aKey);
+    aCache.set(aKey, hit);
+    return hit;
+  }
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d');
   if (!g) return null;
@@ -116,6 +125,17 @@ function makeBorderlandsHairAtlas(topHex, midHex, rootHex, isBeard) {
   g.globalAlpha = 1;
   const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4;
   tx.wrapS = THREE.RepeatWrapping; tx.wrapT = THREE.ClampToEdgeWrapping;
+  tx._rsShared = true; tx.userData._rsShared = true;
+  if (aCache.size >= 48) {
+    const oldK = aCache.keys().next().value;
+    const oldTx = aCache.get(oldK);
+    aCache.delete(oldK);
+    if (oldTx) {
+      try { if (oldTx.image && typeof oldTx.image.width === 'number') { oldTx.image.width = 0; oldTx.image.height = 0; } } catch (e) {}
+      try { oldTx.dispose(); } catch (e) {}
+    }
+  }
+  aCache.set(aKey, tx);
   return tx;
 }
 
@@ -131,10 +151,13 @@ function sweepRibbon(pts, widths, thicks, mat, refC, opts = {}) {
   const sA = (arr, u) => { const f = u * (arr.length - 1), i0 = Math.floor(f), i1 = Math.min(arr.length - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
   const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Vector3();
   for (let i = 0; i <= segs; i++) {
-    const v = i / segs; curve.getPointAt(v, P); curve.getTangentAt(v, T).normalize();
+    const v = i / segs; curve.getPointAt(v, P); curve.getTangentAt(v, T);
+    if (T.lengthSq() < 1e-8) T.set(0, 1, 0); else T.normalize();
     N.copy(P).sub(refC); N.addScaledVector(T, -N.dot(T));
     if (N.lengthSq() < 1e-6) N.set(0, 1, 0).addScaledVector(T, -T.y);
-    N.normalize(); R.crossVectors(N, T).normalize();
+    if (N.lengthSq() < 1e-6) N.set(1, 0, 0).addScaledVector(T, -T.x);
+    N.normalize(); R.crossVectors(N, T);
+    if (R.lengthSq() < 1e-8) R.set(1, 0, 0); else R.normalize();
     if (roll) {
       const ang = roll * v, ca = Math.cos(ang), sa = Math.sin(ang);
       const rx0 = R.x, ry0 = R.y, rz0 = R.z;
@@ -163,13 +186,14 @@ function sweepRibbon(pts, widths, thicks, mat, refC, opts = {}) {
   geo.setIndex(idx); geo.computeVertexNormals();
   const nAttr = geo.attributes.normal, pAttr = geo.attributes.position, tmp = new THREE.Vector3();
   for (let k = 0; k < pAttr.count; k++) {
-    tmp.set(pAttr.getX(k) - refC.x, pAttr.getY(k) - refC.y, pAttr.getZ(k) - refC.z).normalize();
+    tmp.set(pAttr.getX(k) - refC.x, pAttr.getY(k) - refC.y, pAttr.getZ(k) - refC.z);
+    if (tmp.lengthSq() > 1e-8) tmp.normalize(); else tmp.set(0, 1, 0);
     const nx = nAttr.getX(k) * (1 - nBlend) + tmp.x * nBlend, ny = nAttr.getY(k) * (1 - nBlend) + tmp.y * nBlend, nz = nAttr.getZ(k) * (1 - nBlend) + tmp.z * nBlend;
     const len = Math.hypot(nx, ny, nz) || 1; nAttr.setXYZ(k, nx / len, ny / len, nz / len);
   }
   nAttr.needsUpdate = true;
   const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
-  if (api && api.curLook === 'ink' && outW > 0) m.add(api.makeSmoothOutlineMesh(geo, outW));
+  if (api && api.curLook === 'ink' && outW > 0 && typeof api.makeSmoothOutlineMesh === 'function') m.add(api.makeSmoothOutlineMesh(geo, outW));
   return m;
 }
 
@@ -183,12 +207,15 @@ function buildBorderlandsHairHook(h, r, t, rawWH, isFem, hasBeard) {
   let hTop = r.hairTop, hMid = r.hairMid, hRoot = r.hairRoot;
   const customHCol = (typeof state !== 'undefined' && state?.identity?.hairColor) || 'race';
   if (customHCol && customHCol !== 'race') {
-    const bc = new THREE.Color(customHCol);
-    hMid = '#' + bc.getHexString();
-    hTop = '#' + bc.clone().lerp(new THREE.Color(0xffffff), 0.24).getHexString();
-    hRoot = '#' + bc.clone().multiplyScalar(0.45).getHexString();
+    try {
+      const bc = new THREE.Color(customHCol);
+      hMid = '#' + bc.getHexString();
+      hTop = '#' + bc.clone().lerp(new THREE.Color(0xffffff), 0.24).getHexString();
+      hRoot = '#' + bc.clone().multiplyScalar(0.45).getHexString();
+    } catch (e) {}
   }
-  const hairMat = rig.makeInkMat({ map: makeBorderlandsHairAtlas(hTop, hMid, hRoot, false), rough: 0.99, metal: 0.0, crease: 0.62, wrap: 0.04 });
+  const hairTex = makeBorderlandsHairAtlas(hTop, hMid, hRoot, false);
+  const hairMat = rig.makeInkMat(Object.assign(hairTex ? { map: hairTex } : { color: hMid || '#5a4632' }, { rough: 0.99, metal: 0.0, crease: 0.62, wrap: 0.04 }));
   const mTrim = rig.mTrim || rig.makeInkMat({ color: t.trim, rough: 0.99, metal: 0.0, crease: 0.60 });
   const mBand = rig.makeInkMat({ color: '#1b2430', rough: 0.99, metal: 0.0, crease: 0.62 });
 
@@ -263,8 +290,8 @@ function buildBorderlandsHairHook(h, r, t, rawWH, isFem, hasBeard) {
     }
     nA.needsUpdate = true;
     const capMesh = new THREE.Mesh(capGeo, hairMat);
-    capMesh.castShadow = capMesh.receiveShadow = true;
-    if (api.curLook === 'ink') capMesh.add(api.makeSmoothOutlineMesh(capGeo, isAfro ? 0.011 : 0.0082));
+    capMesh.castShadow = capMesh.receiveShadow = api.curLook !== 'ink';
+    if (api.curLook === 'ink' && typeof api.makeSmoothOutlineMesh === 'function') capMesh.add(api.makeSmoothOutlineMesh(capGeo, isAfro ? 0.011 : 0.0082));
     headGroup.add(capMesh);
   };
 
@@ -282,7 +309,7 @@ function buildBorderlandsHairHook(h, r, t, rawWH, isFem, hasBeard) {
     if (!isMohawk) buildHairCap(isAfro, bDrop, topY);
 
     if (hairStyle === 2) {
-      rig.addG(headGroup, new THREE.TorusGeometry(0.322, 0.022, 7, 24), mBand, 0, 0.382, 0.004, Math.PI * 0.5, 0, 0, wH * 1.00, 0.91, 0.82, 0.008);
+      rig.addG(headGroup, new THREE.TorusGeometry(0.338, 0.022, 7, 24), mBand, 0, 0.382, -0.006, Math.PI * 0.5, 0, 0, wH * 1.00, 0.94, 0.82, 0.008);
       addRib([[0.05 * wH, 0.375, -0.28], [0.16 * wH, 0.32, -0.40], [0.24 * wH, 0.18, -0.47]], [0.048, 0.056, 0.016], [0.018, 0.020, 0.010], mBand, { outline: 0.008, segs: 8 });
       addRib([[-0.04 * wH, 0.370, -0.28], [-0.14 * wH, 0.28, -0.39], [-0.19 * wH, 0.13, -0.46]], [0.042, 0.048, 0.014], [0.016, 0.018, 0.010], mBand, { outline: 0.008, segs: 8 });
       // Sculpted spiky bangs peeking below headband + bold multi-tier crown spikes
@@ -399,26 +426,27 @@ function buildBorderlandsHairHook(h, r, t, rawWH, isFem, hasBeard) {
   }
 
   if (hasBeard) {
-    const beardMat = rig.makeInkMat({ map: makeBorderlandsHairAtlas(hTop, hMid, hRoot, true), rough: 0.99, metal: 0.0, crease: 0.62, wrap: 0.02 });
+    const beardTex = makeBorderlandsHairAtlas(hTop, hMid, hRoot, true);
+    const beardMat = rig.makeInkMat(Object.assign(beardTex ? { map: beardTex } : { color: hMid || '#5a4632' }, { rough: 0.99, metal: 0.0, crease: 0.62, wrap: 0.02 }));
     const jawCenter = new THREE.Vector3(0, 0.14, 0.02);
     const segU = 18, segV = 8, su = segU + 1, sv = segV + 1, fN = su * sv, pos = [], uvs = [], idx = [];
     for (let side = 0; side < 2; side++) for (let iv = 0; iv <= segV; iv++) {
       const v = iv / segV;
       for (let iu = 0; iu <= segU; iu++) {
         const u = iu / segU, f = (u - 0.5) * 2, af = Math.abs(f), phi = f * 1.16;
-        const yTop = 0.088 + 0.105 * Math.pow(af, 1.55), yBot = -0.056 + 0.155 * Math.pow(af, 1.45) + Math.cos(f * Math.PI * 3.5) * 0.010 * v * v * (1 - af * 0.7);
+        const yTop = 0.106 + 0.090 * Math.pow(af, 1.55), yBot = -0.056 + 0.155 * Math.pow(af, 1.45) + Math.cos(f * Math.PI * 3.5) * 0.010 * v * v * (1 - af * 0.7);
         const y = yTop + (yBot - yTop) * v, swell = Math.sin(v * Math.PI) * (1 - af * 0.55);
-        const p = subJawPt(phi, y, side === 0 ? (0.91 + 0.125 * swell + 0.035 * (1 - af) * v) : (0.84 - 0.06 * v), side === 0 ? (0.016 * Math.sin(v * Math.PI * 0.85) * (1 - af * 0.6)) : -0.018);
+        const p = subJawPt(phi, y, side === 0 ? (0.97 + 0.070 * swell + 0.030 * (1 - af) * v) : (0.84 - 0.06 * v), side === 0 ? ((0.006 + 0.012 * Math.sin(v * Math.PI * 0.85)) * (1 - af * 0.55)) : -0.018);
         pos.push(p[0], p[1], p[2]); uvs.push(side === 0 ? ((u * 2.0) % 0.86) : 0.94, v);
       }
     }
     for (let iv = 0; iv < segV; iv++) for (let iu = 0; iu < segU; iu++) { const a = iv * su + iu, b = a + 1, c = a + su + 1, d = a + su; idx.push(a, d, c, a, c, b, fN + a, fN + b, fN + c, fN + a, fN + c, fN + d); }
-    for (let iu = 0; iu < segU; iu++) { const i0 = segV * su + iu, i1 = i0 + 1; idx.push(i0, i1, fN + i1, i0, fN + i1, fN + i0); }
+    for (let iu = 0; iu < segU; iu++) { const i0 = segV * su + iu, i1 = i0 + 1; idx.push(i0, i1, fN + i1, i0, fN + i1, fN + i0); idx.push(iu, iu + 1, fN + iu + 1, iu, fN + iu + 1, fN + iu); }
     const bGeo = new THREE.BufferGeometry(); bGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); bGeo.setIndex(idx); bGeo.computeVertexNormals();
-    const bMesh = new THREE.Mesh(bGeo, beardMat); bMesh.castShadow = bMesh.receiveShadow = true;
-    if (api.curLook === 'ink') bMesh.add(api.makeSmoothOutlineMesh(bGeo, 0.009));
+    const bMesh = new THREE.Mesh(bGeo, beardMat); bMesh.castShadow = bMesh.receiveShadow = api.curLook !== 'ink';
+    if (api.curLook === 'ink' && typeof api.makeSmoothOutlineMesh === 'function') bMesh.add(api.makeSmoothOutlineMesh(bGeo, 0.009));
     headGroup.add(bMesh);
-    [-1, 1].forEach(s => addRib([subJawPt(s * 0.02, 0.118, 0.96, 0.006), subJawPt(s * 0.18, 0.116, 1.02, 0.010), subJawPt(s * 0.36, 0.098, 1.01, 0.008), subJawPt(s * 0.50, 0.072, 0.94, 0)], [0.022, 0.026, 0.022, 0.012], [0.016, 0.022, 0.018, 0.010], beardMat, { center: jawCenter, outline: 0.005, segs: 8 }));
+    [-1, 1].forEach(s => addRib([subJawPt(s * -0.025, 0.118, 0.97, 0.008), subJawPt(s * 0.18, 0.116, 1.02, 0.010), subJawPt(s * 0.36, 0.098, 1.01, 0.008), subJawPt(s * 0.50, 0.072, 0.94, 0)], [0.024, 0.026, 0.022, 0.012], [0.018, 0.022, 0.018, 0.010], beardMat, { center: jawCenter, outline: 0.005, segs: 8 }));
   }
 }
 
@@ -561,61 +589,6 @@ function applyRaceTraitsHook(hero, r, t, rawWH, isFem) {
     const mMag = mkM('#f97316', { emit: '#ea580c', emitI: 0.95 });
     [-1, 1].forEach(s => addP(hero.torso, new THREE.OctahedronGeometry(0.070, 0), mMag, s * 0.26 * bk, 0.33, -0.02, 0, 0, -s * 0.4, 0.8, 1.30, 0.8, 0.007));
     addP(hero.head, new THREE.OctahedronGeometry(0.046, 0), mMag, 0, 0.45, 0.295, 0, 0, 0, 1.1, 0.7, 0.6, 0.005);
-  }
-  const GARB = {
-    nord: ['furMantle', '#6b6058', '#d8bc80'], corsair: ['coatSash', '#283f58', '#dec078'], highelf: ['highCollar', '#e8dfd0', '#e2c170'],
-    woodelf: ['leafShawl', '#365c3a', '#9c7448'], darkelf: ['highCollar', '#3b3152', '#c05e78'], snowelf: ['furMantle', '#d7e6f2', '#9bc8e4'],
-    orc: ['warHarness', '#4d4138', '#c98a52'], saurian: ['beadCollar', '#2c6858', '#d4b266'], malkin: ['silkWrap', '#8a4c36', '#dec078'],
-    beastren: ['gladiator', '#8c4428', '#ddb064'], drakekin: ['emberGorget', '#481d1d', '#d98e54'], kynari: ['featherSash', '#4f5e70', '#d8be74'],
-    omenborn: ['ropeBelt', '#6b2424', '#e8dac0'], redcap: ['brigand', '#5c2828', '#b6bec9'], satyr: ['vineBaldric', '#6b4a2e', '#86b87a'],
-    pix: ['petalRuff', '#453878', '#9cc8e8'], puck: ['jesterRuff', '#582e74', '#d6b2e4'], boggart: ['mossCowl', '#394c3a', '#967c5c'],
-    dryad: ['vineBaldric', '#36683e', '#a8cfa0'], naiad: ['beadCollar', '#2b6c7e', '#98d2e2'], oread: ['stoneSlabs', '#666059', '#d8c278'],
-    dwarven: ['runeApron', '#633e2a', '#dec072'], gnome: ['tinkerPack', '#3c5a78', '#8ec4e2'], gremlin: ['brigand', '#485938', '#c9944a'],
-    leprechaun: ['coatSash', '#2b6e44', '#dec06c'], tarnished: ['furMantle', '#526882', '#9ec6e0'], firbolg: ['leafShawl', '#465c4e', '#cbb084'],
-    cherufe: ['emberGorget', '#3d2424', '#d8925c']
-  };
-  const gd = GARB[rk];
-  if (gd && hero.armorTier !== 0) {
-    const [gk, c1, c2] = gd, m1 = mkM(c1, { rough: 0.96, metal: 0.0, hatch: 0.30 }), m2 = mkM(c2, { rough: 0.96, metal: 0.0, hatch: 0.24 });
-    if (gk === 'furMantle') {
-      addP(hero.torso, new THREE.TorusGeometry(0.180 * bk, 0.048, 7, 16), m1, 0, 0.252, -0.01, Math.PI * 0.5, 0, 0, 1.06, 0.88, 1.0, 0.007);
-      addP(hero.torso, new THREE.CylinderGeometry(0.040, 0.040, 0.020, 8), m2, 0, 0.246, 0.162 * bk, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.005);
-    } else if (gk === 'coatSash') {
-      [-1, 1].forEach(s => addP(hero.torso, new THREE.BoxGeometry(0.070, 0.16, 0.042), m1, s * 0.098 * bk, 0.188, 0.134 * bk, -0.14, s * 0.24, s * 0.26, 1, 1, 1, 0.005));
-      addP(hero.torso, new THREE.BoxGeometry(0.30 * bk, 0.042, 0.036), m2, 0, 0.152, 0.144 * bk, 0, 0, -0.62, 1, 1, 1, 0.005);
-      addP(hero.pelvis, new THREE.BoxGeometry(0.26 * bk, 0.18, 0.036), m1, 0, -0.04, -0.14 * bk, 0.18, 0, 0, 1, 1, 1, 0.007);
-    } else if (gk === 'highCollar') {
-      addP(hero.torso, new THREE.CylinderGeometry(0.178 * bk, 0.142 * bk, 0.115, 10, 1, true, Math.PI * 0.22, Math.PI * 1.56), m1, 0, 0.278, -0.02, 0, Math.PI, 0, 1.05, 1, 0.94, 0.007);
-      addP(hero.torso, new THREE.OctahedronGeometry(0.034, 0), m2, 0, 0.212, 0.162 * bk, 0, 0, 0, 0.8, 1.25, 0.55, 0.005);
-    } else if (gk === 'leafShawl') {
-      [-1, 0, 1].forEach(s => addP(hero.torso, new THREE.ConeGeometry(0.080 * bk, 0.135, 5), m1, s * 0.115 * bk, 0.232, -0.11 * bk, 0.42, 0, s * 0.35, 1.12, 1, 0.45, 0.006));
-      addP(hero.torso, new THREE.BoxGeometry(0.29 * bk, 0.038, 0.034), m2, 0, 0.146, 0.144 * bk, 0, 0, 0.58, 1, 1, 1, 0.005);
-    } else if (gk === 'warHarness' || gk === 'emberGorget') {
-      const mE = gk === 'emberGorget' ? mkM(c2, { rough: 0.94, metal: 0.0, emit: c2, emitI: 0.85 }) : m2;
-      addP(hero.torso, new THREE.BoxGeometry(0.31 * bk, 0.040, 0.038), m1, 0, 0.162, 0.144 * bk, 0, 0, 0.56, 1, 1, 1, 0.005);
-      addP(hero.torso, new THREE.BoxGeometry(0.31 * bk, 0.040, 0.038), m1, 0, 0.162, 0.144 * bk, 0, 0, -0.56, 1, 1, 1, 0.005);
-      addP(hero.torso, new THREE.OctahedronGeometry(0.042, 0), mE, 0, 0.162, 0.168 * bk, 0, 0, 0, 1.0, 1.1, 0.55, 0.005);
-    } else if (gk === 'beadCollar' || gk === 'silkWrap' || gk === 'featherSash') {
-      addP(hero.torso, new THREE.TorusGeometry(0.162 * bk, 0.034, 7, 16), m1, 0, 0.240, 0.01, Math.PI * 0.52, 0, 0, 1.04, 0.92, 1, 0.006);
-      addP(hero.pelvis, new THREE.TorusGeometry(0.162 * bk, 0.030, 6, 14), m2, 0, 0.035, 0, Math.PI * 0.5, 0, 0, 1.06, 0.92, 1, 0.005);
-    } else if (gk === 'gladiator' || gk === 'stoneSlabs') {
-      [-1, 1].forEach(s => addP(hero.torso, new THREE.BoxGeometry(0.096 * bk, 0.064, 0.132 * bk), m1, s * 0.188 * bk, 0.242, 0, 0, 0, -s * 0.26, 1, 1, 1, 0.007));
-      addP(hero.pelvis, new THREE.BoxGeometry(0.12 * bk, 0.18, 0.036), m2, 0, -0.03, 0.144 * bk, -0.10, 0, 0, 1, 1, 1, 0.005);
-    } else if (gk === 'ropeBelt') {
-      addP(hero.pelvis, new THREE.TorusGeometry(0.172 * bk, 0.038, 7, 16), m2, 0, 0.04, 0, Math.PI * 0.5, 0, 0, 1.05, 0.92, 1, 0.006);
-      [-1, 1].forEach(s => addP(hero.pelvis, new THREE.BoxGeometry(0.088 * bk, 0.13, 0.034), m1, s * 0.12 * bk, -0.02, 0.092 * bk, 0, s * 0.6, -s * 0.18, 1, 1, 1, 0.005));
-    } else if (gk === 'brigand' || gk === 'runeApron') {
-      addP(hero.pelvis, new THREE.BoxGeometry(0.175 * bk, 0.18, 0.034), m1, 0, -0.03, 0.144 * bk, -0.08, 0, 0, 1, 1, 1, 0.006);
-      addP(hero.pelvis, new THREE.BoxGeometry(0.082 * bk, 0.066, 0.042), m2, 0, 0.04, 0.162 * bk, 0, 0, 0, 1, 1, 1, 0.005);
-    } else if (gk === 'vineBaldric' || gk === 'mossCowl') {
-      addP(hero.torso, new THREE.TorusGeometry(0.166 * bk, 0.034, 6, 14), m1, 0, 0.240, 0, Math.PI * 0.48, 0, 0, 1.04, 0.92, 1, 0.006);
-      addP(hero.torso, new THREE.BoxGeometry(0.28 * bk, 0.036, 0.034), m2, 0, 0.146, 0.144 * bk, 0, 0, -0.58, 1, 1, 1, 0.005);
-    } else if (gk === 'petalRuff' || gk === 'jesterRuff') {
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addP(hero.torso, new THREE.ConeGeometry(0.048, 0.105, 4), i % 2 ? m2 : m1, Math.sin(a) * 0.144 * bk, 0.232, Math.cos(a) * 0.13 * bk, Math.cos(a) * 1.1, 0, -Math.sin(a) * 1.1, 1, 1, 0.45, 0.005); }
-    } else if (gk === 'tinkerPack') {
-      addP(hero.torso, new THREE.BoxGeometry(0.195 * bk, 0.20, 0.105), m1, 0, 0.155, -0.162 * bk, 0, 0, 0, 1, 1, 1, 0.007);
-      addP(hero.torso, new THREE.CylinderGeometry(0.038, 0.038, 0.115, 8), mkM(c2, { rough: 0.94, metal: 0.0, emit: c2, emitI: 0.75 }), 0, 0.172, -0.215 * bk, 0, 0, 0, 1, 1, 1, 0.005);
-    }
   }
 }
 

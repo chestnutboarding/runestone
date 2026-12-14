@@ -1,0 +1,8 @@
+.ide_backups/
+.hans_ipc/
+.hans_local_config.json
+.hans_vision_latest.jpg
+HANS_ANTIGRAVITY_TASK.md
+__pycache__/
+*.bak
+.env
