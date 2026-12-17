@@ -96,19 +96,31 @@ function openCharCreationModal() {
     st.textContent =
       '#charCreationModal{padding:6px 10px 44px 10px!important}' +
       '#charCreationModal button{line-height:1.15}' +
-      '#charCreationModal>div:not(#charCreationAccordionBody){margin-top:4px!important;padding:4px 6px!important;font-size:10px!important;max-width:calc(100% - 350px)!important}' +
+      '#charCreationModal>div:not(#charCreationAccordionBody){margin-top:4px!important;padding:4px 6px!important;font-size:10px!important;max-width:100%!important}' +
       '#charCreationModal>div:not(#charCreationAccordionBody) button{padding:2px 5px!important;font-size:9.5px!important}' +
       '@media(max-width:920px){#charCreationModal>div:not(#charCreationAccordionBody){max-width:100%!important;padding-bottom:44px!important}}';
   }
   state.charCreated = false; state.charCreationStep = 1; state.creationRaceFilter = 'all';
   window._ccSavedRaceScroll = 0; window._ccSavedGodScroll = 0; window._ccSavedModalScroll = 0; window._ccCustomStagePx = 0;
+  if (typeof closeMapOverlays === 'function') closeMapOverlays();
+  ['stdFullWorldAtlasModal', 'rsBuildingSignpostModal'].forEach((id) => {
+    const ov = document.getElementById(id);
+    if (ov) ov.classList.add('hidden');
+  });
   if (typeof syncClassicUiLayout === 'function') syncClassicUiLayout();
+  const tabContent = document.getElementById('tabContentArea');
+  if (tabContent) { tabContent.innerHTML = ''; window._lastRenderedMainTab = null; window._lastRenderedClassicRightTab = null; }
+  const stdPopup = document.getElementById('stdPopupPanel');
+  if (stdPopup) stdPopup.classList.add('std-menu-collapsed');
+  const vpModal = document.getElementById('classicViewportModal');
+  if (vpModal) { vpModal.classList.add('hidden'); vpModal.style.display = 'none'; vpModal.innerHTML = ''; window._lastRenderedVpTab = null; }
+  if (typeof hideContextMenu === 'function') hideContextMenu();
   const topW = document.getElementById('topStageWrapper'), vit = document.getElementById('stdVitalsRow'), nav = document.getElementById('stdNavBar');
   if (topW) { topW.style.height = '46vh'; topW.style.minHeight = '220px'; topW.style.maxHeight = '58vh'; }
   if (vit) vit.style.display = 'none';
   if (nav) nav.style.display = 'none';
   const modal = document.getElementById('charCreationModal');
-  if (modal) { modal.classList.remove('hidden'); modal.scrollTop = 0; }
+  if (modal) { modal.classList.remove('hidden'); modal.style.zIndex = '75'; modal.scrollTop = 0; }
   renderCharCreationModal(); updateHud();
   const syncStage = () => { if (!state.charCreated && typeof resizeStageCanvas === 'function') resizeStageCanvas(); };
   requestAnimationFrame(syncStage);
@@ -161,6 +173,9 @@ function closeCharCreationModal() {
   if (Number.isFinite(state.combat?.maxHp)) state.combat.hp = state.combat.maxHp;
   if (Number.isFinite(state.combat?.maxPrayer)) state.combat.prayer = state.combat.maxPrayer;
   saveGameStateToStorage(true);
+  if (typeof window !== 'undefined' && typeof window.syncCloudProfileToWorker === 'function') {
+    try { window.syncCloudProfileToWorker({ isLogout: false }); } catch (_ccSyncErr) {}
+  }
   if (typeof syncClassicUiLayout === 'function') syncClassicUiLayout();
   const topW = document.getElementById('topStageWrapper');
   if (topW) { topW.style.minHeight = ''; topW.style.maxHeight = ''; }
@@ -171,7 +186,8 @@ function closeCharCreationModal() {
   }
   if (typeof resizeStageCanvas === 'function') requestAnimationFrame(resizeStageCanvas);
   const vocName = window.VOCATIONS_CATALOG?.[vocChoice]?.name || 'Vanguard';
-  showToast(`🔥 Character Created (${raceObj.name} ${vocName})! Entered Calderon — The Seal-Capital (${att.name})`, 'border-emerald-500');
+  const attLabel = att && att.name ? ` (${att.name})` : '';
+  showToast(`🔥 Character Created (${raceObj.name} ${vocName})! Entered Calderon — The Seal-Capital${attLabel}`, 'border-emerald-500');
   updateHud();
   renderActiveTab();
 }
@@ -295,7 +311,7 @@ function renderCharCreationModal() {
   const basicVocList = ['fighter', 'strider', 'mage'].map(k => window.VOCATIONS_CATALOG[k]).filter(Boolean);
   const body = document.getElementById('charCreationAccordionBody');
   if (!body) return;
-  const btnCls = (act) => act ? 'bg-[#2e2414] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#e5b94c,2px_2px_0_#060408] text-[#f7e7c4] font-bold' : 'bg-[#17130e] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#3d352a,2px_2px_0_#060408] text-[#d6cbba] hover:shadow-[inset_0_0_0_1px_#786a56,2px_2px_0_#060408]';
+  const btnCls = (act) => act ? 'ink-btn tab-active font-bold' : 'ink-btn';
   const canNext = (step === 1 && raceObj) || (step === 2 && vocObj) || (step === 3 && godObj) || (step === 4 && petObj);
   const navCta = step < 4
     ? `<button type="button" onclick="setCharCreationStep(${step + 1})" class="px-2.5 py-0.5 rounded border text-[10px] font-bold uppercase ${canNext ? 'bg-[#2e2414] border-[#e5b94c] text-[#f7e7c4]' : 'border-[#3d352a] text-[#7a7060] opacity-60'}">Next (${step + 1}/4) →</button>`
@@ -370,10 +386,14 @@ function switchMainTab(tabId) {
     state.mapViewMode = 'atlas';
     if (state.atlasUi) state.atlasUi.listMode = false;
     if (state.classicUiMode) state.classicViewportTab = 'map';
-    else state.activeTab = 'map';
+    else {
+      if (state.stdMenuCollapsed && typeof setStandardMenuCollapsed === 'function') setStandardMenuCollapsed(false, true);
+      state.activeTab = 'map';
+    }
     renderActiveTab();
     return;
   }
+  state.classicViewportTab = null;
   if (state.classicUiMode) {
     if (tabId === 'slayer_activities_vp') {
       state.mapSubTab = 'activities'; state.mapViewMode = 'buttons'; state.classicViewportTab = 'map'; renderActiveTab(); return;
@@ -383,23 +403,30 @@ function switchMainTab(tabId) {
       state.mapSubTab = 'map'; state.mapViewMode = 'buttons';
       if (state.atlasUi) state.atlasUi.listMode = true;
       state.classicViewportTab = wasButtonsOpen ? null : 'map';
+      if (!state.classicViewportTab) state.activeTab = state.classicRightTab || 'bag';
       renderActiveTab(); return;
     }
     const wideTabs = ['bank', 'market', 'wiki', 'hiscores'];
     if (wideTabs.includes(tabId)) {
-      state.classicViewportTab = state.classicViewportTab === tabId ? null : tabId;
+      const nextVp = state.classicViewportTab === tabId ? null : tabId;
+      state.classicViewportTab = nextVp;
+      if (!nextVp) state.activeTab = state.classicRightTab || 'bag';
       renderActiveTab(); return;
     }
     if (tabId === 'playercard') { openPlayerCardModal('overview'); return; }
-    if (tabId === 'loadout' || tabId === 'prayer') {
-      state.classicBagSubView = tabId === 'prayer' ? 'prayers' : 'gear';
+    if (tabId === 'prayer') {
+      state.classicBagSubView = 'prayers';
       tabId = 'bag';
+    } else if (tabId === 'bag') {
+      if (state.classicBagSubView === 'prayers') state.classicBagSubView = 'bag';
+    } else if (tabId === 'loadout') {
+      state.gearViewPane = 'loadout';
     }
     state.classicViewportTab = null; state.classicRightTab = tabId; state.activeTab = tabId;
     renderActiveTab(); return;
   }
-  const curEffTab = state.activeTab === 'loadout' ? 'bag' : state.activeTab;
-  const nextEffTab = tabId === 'slayer' ? 'map' : (tabId === 'loadout' || tabId === 'prayer') ? 'bag' : tabId;
+  const curEffTab = state.activeTab;
+  const nextEffTab = tabId === 'slayer' ? 'map' : tabId === 'prayer' ? 'bag' : tabId;
   const isNavBarClick = typeof window !== 'undefined' && window.event && window.event.target && typeof window.event.target.closest === 'function' && Boolean(window.event.target.closest('#stdNavBar'));
   if (isNavBarClick && state.charCreated && nextEffTab === curEffTab && tabId !== 'slayer') {
     if (typeof setStandardMenuCollapsed === 'function') setStandardMenuCollapsed(!state.stdMenuCollapsed);
@@ -411,14 +438,27 @@ function switchMainTab(tabId) {
   }
   if (tabId === 'slayer') {
     state.activeTab = 'map'; state.mapSubTab = 'activities'; state.mapViewMode = 'buttons';
-  } else if (tabId === 'loadout' || tabId === 'prayer') {
+  } else if (tabId === 'prayer') {
     state.activeTab = 'bag';
-    state.bagEquipPane = tabId === 'prayer' ? 'prayers' : 'gear';
+    state.bagEquipPane = 'prayers';
+  } else if (tabId === 'bag') {
+    if (state.bagEquipPane === 'prayers') state.bagEquipPane = 'bag';
+    if (state.mapViewMode === 'atlas') state.mapViewMode = 'buttons';
+    if (state.atlasUi) state.atlasUi.listMode = true;
+    state.activeTab = 'bag';
+  } else if (tabId === 'loadout') {
+    state.activeTab = 'loadout';
+    state.gearViewPane = 'loadout';
   } else if (tabId === 'map') {
     state.activeTab = 'map'; state.mapSubTab = 'map'; state.mapViewMode = 'buttons';
     if (state.atlasUi) state.atlasUi.listMode = true;
   } else {
+    if (state.mapViewMode === 'atlas') state.mapViewMode = 'buttons';
+    if (state.atlasUi) state.atlasUi.listMode = true;
     state.activeTab = tabId;
+  }
+  if (!state.classicUiMode && state.charCreated && typeof applyStandardPopupGeometry === 'function') {
+    applyStandardPopupGeometry(state.activeTab);
   }
   renderActiveTab();
 }
@@ -558,10 +598,12 @@ function renderActiveTab() {
         if (idx === 4 && divEl) stdNav.appendChild(divEl);
       });
     }
-    const effStdTab = state.activeTab === 'loadout' ? 'bag' : state.activeTab;
+    const effStdTab = state.activeTab;
+    if (typeof window.syncStandardNavBarSizing === 'function') window.syncStandardNavBarSizing(stdNav);
     stdNav.querySelectorAll('.main-tab-btn').forEach((btn) => {
       const bTab = btn.getAttribute('data-tab');
-      if (bTab === 'slayer' || bTab === 'loadout') { btn.style.display = 'none'; return; }
+      if (bTab === 'slayer') { btn.style.display = 'none'; return; }
+      if (bTab === 'loadout') { btn.textContent = '⚔️ Gear'; }
       btn.style.display = '';
       btn.classList.toggle('tab-active', !state.classicUiMode && bTab === effStdTab);
       const oldDot = btn.querySelector('.rs-nav-dot');
@@ -605,10 +647,10 @@ function renderActiveTab() {
   if (state.classicUiMode) {
     const stdHdrCls = document.getElementById('stdDrawerHeader');
     if (stdHdrCls) { stdHdrCls.classList.add('hidden'); stdHdrCls.style.display = 'none'; }
-    if (!state.classicRightTab || ['map', 'bank', 'market', 'wiki', 'hiscores', 'chat', 'loadout', 'prayer', 'logout'].includes(state.classicRightTab)) {
+    if (!state.classicRightTab || ['map', 'bank', 'market', 'wiki', 'hiscores', 'chat', 'prayer', 'logout'].includes(state.classicRightTab)) {
       state.classicRightTab = state.classicRightTab === 'logout' ? 'settings' : 'bag';
     }
-    if ((state.activeTab === 'map' || state.activeTab === 'loadout') && !state.classicViewportTab) state.activeTab = 'bag';
+    if (state.activeTab === 'map' && !state.classicViewportTab) state.activeTab = 'bag';
     const rTab = state.classicRightTab || 'bag', vTab = state.classicViewportTab || null;
     const clsDot = (id) => tabDotMap[id] ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 ml-0.5"></span>' : '';
     const topBar = document.getElementById('classicTopStoneTabs');
@@ -618,7 +660,7 @@ function renderActiveTab() {
       const topList = [
         { id: 'map', icon: '🗺️', label: 'Map', desc: 'Travel across Calderon, 5 Reaches, 6 Guild Halls, 5 Estates, 9 Wayshrines & Dungeon Floors.' },
         { id: 'bank', icon: '🏦', label: 'Bank', desc: 'Deposit and withdraw items (1 / 5 / 10 / All) in your Unified Bank Vault & claim Estate Crates.' },
-        { id: 'bag', icon: '🎒', label: 'Bag', desc: '28-Slot Bag (Artisan & Bank Modes), 3 Style-Locked Equipment Slots, Relics, Druid Belt & Prayers.' },
+        { id: 'bag', icon: '🎒', label: 'Inventory', desc: '28-Slot Bag (Artisan & Bank Modes), 3 Style-Locked Equipment Slots, Relics, Druid Belt & Prayers.' },
         { id: 'skills', icon: '📊', label: 'Skills', desc: 'Inspect all 21 uncapped Skills, 24 Gold Buffs & 10 Vocations.' },
         { id: 'quests', icon: '📜', label: 'Quests', desc: 'Track 20 Milestone Quests, 16 Crucible Rites, 6 Guild Halls, Dawn Wayshrines, 16 Covenants & Collections.' }
       ];
@@ -639,7 +681,7 @@ function renderActiveTab() {
     }
     const vpModal = document.getElementById('classicViewportModal');
     if (vpModal) {
-      if (!vTab) { vpModal.classList.add('hidden'); vpModal.style.display = 'none'; window._lastRenderedVpTab = null; }
+      if (!vTab) { vpModal.classList.add('hidden'); vpModal.style.display = 'none'; vpModal.innerHTML = ''; window._lastRenderedVpTab = null; }
       else {
         const sameVpTab = window._lastRenderedVpTab === vTab, vpSnap = sameVpTab ? captureScrollSnap(vpModal) : null;
         window._lastRenderedVpTab = vTab;
@@ -647,22 +689,41 @@ function renderActiveTab() {
         vpModal.style.display = 'flex';
         const titles = { map: '🗺️ Map', bank: '🏦 Bank', market: '⚖️ Market', wiki: '📖 Wiki Codex', hiscores: '🏆 Hiscores', skills_full: '📊 Skills', loadout_full: '🎒 Bag', slayer_full: '💀 Slayer & Dungeon Rooms', quests_full: '📜 Quests', clan: '🏰 Clan', clan_full: '🏰 Clan' };
         const vBody = vTab === 'map' ? injectLiveAbyssalGateHpBars(renderMapTab(tel)) : vTab === 'bank' ? renderBankTab(tel) : vTab === 'market' ? renderMarketTab(tel) : vTab === 'wiki' ? renderWikiTab(tel) : vTab === 'hiscores' ? renderHiscoresTab() : vTab === 'skills_full' ? renderSkillsTab(tel) : vTab === 'loadout_full' ? renderBagTab(tel) : vTab === 'slayer_full' ? fixDungeonRoomBtn(renderSlayerTab(tel)) : vTab === 'quests_full' ? renderQuestsTab(tel) : renderClanTab(tel);
-        vpModal.innerHTML = `<div class="ink-card w-full h-full max-w-5xl max-h-full border-2 border-[#ffff00] bg-[#16130e]/95 flex flex-col overflow-hidden shadow-[4px_4px_0_#060408]"><div class="bg-[#2c2419] border-b-2 border-[#5b5243] px-3 py-1.5 flex items-center justify-between flex-shrink-0"><span class="font-extrabold uppercase osrs-text-yellow text-xs">${titles[vTab] || 'Window'}</span><button onclick="syncClassicUiLayout('CLOSE_VIEWPORT')" class="ink-btn px-2.5 py-0.5 text-[11px] font-extrabold text-red-300">✕ Close</button></div><div class="flex-1 overflow-y-auto p-3">${vBody}</div></div>`;
+        vpModal.innerHTML = `<div class="ink-card w-full h-full max-w-5xl max-h-full border border-[#d4af37]/70 bg-[#16130e]/95 flex flex-col overflow-hidden"><div class="bg-[#2c2419] border-b border-[#5b5243] px-3 py-1.5 flex items-center justify-between flex-shrink-0"><span class="font-extrabold uppercase osrs-text-yellow text-xs">${titles[vTab] || 'Window'}</span><button onclick="syncClassicUiLayout('CLOSE_VIEWPORT')" class="ink-btn px-2.5 py-0.5 text-[11px] font-extrabold text-red-300">✕ Close</button></div><div class="flex-1 overflow-y-auto p-3">${vBody}</div></div>`;
         if (sameVpTab && vpSnap) restoreScrollSnap(vpModal, vpSnap);
       }
     }
-    const sameRightTab = window._lastRenderedClassicRightTab === rTab, rightSnap = sameRightTab ? captureScrollSnap(container) : null;
-    window._lastRenderedClassicRightTab = rTab;
-    let rightHtml = rTab === 'slayer' ? fixDungeonRoomBtn(renderClassicalRightStoneBox(rTab, tel)) : renderClassicalRightStoneBox(rTab, tel);
-    if (rTab === 'quests') rightHtml = rightHtml.replace('7 Milestone Quests', '20 Milestone Quests').replace('The 5 Guild Halls', '6 Guild Halls (Map)').replace('12 Abyssal Covenants', '16 Covenants (Brethren)').replace("openClassicalQuestsSubView('arena')", "openClassicalQuestsSubView('hiscores')").replace('⚔️ 1v1 Ranked Arena', '🏆 Global &amp; PvP Hiscores');
-    container.innerHTML = rightHtml;
-    if (sameRightTab && rightSnap) restoreScrollSnap(container, rightSnap);
+    if (vTab) {
+      container.innerHTML = '';
+      window._lastRenderedClassicRightTab = null;
+    } else {
+      const sameRightTab = window._lastRenderedClassicRightTab === rTab, rightSnap = sameRightTab ? captureScrollSnap(container) : null;
+      window._lastRenderedClassicRightTab = rTab;
+      let rightHtml = rTab === 'slayer' ? fixDungeonRoomBtn(renderClassicalRightStoneBox(rTab, tel)) : renderClassicalRightStoneBox(rTab, tel);
+      if (rTab === 'quests') rightHtml = rightHtml.replace('7 Milestone Quests', '20 Milestone Quests').replace('The 5 Guild Halls', '6 Guild Halls (Map)').replace('12 Abyssal Covenants', '16 Covenants (Brethren)').replace("openClassicalQuestsSubView('arena')", "openClassicalQuestsSubView('hiscores')").replace('⚔️ 1v1 Ranked Arena', '🏆 Global &amp; PvP Hiscores');
+      container.innerHTML = rightHtml;
+      if (sameRightTab && rightSnap) restoreScrollSnap(container, rightSnap);
+    }
     renderClassicMinimapAndOrbs();
     if (window._hansUiCustomRules && window._hansUiCustomRules.length > 0 && typeof applySavedHansUiRules === 'function') applySavedHansUiRules();
     upgradeDomEmojisToCustomEmblems(document.body);
     return;
   }
-  const effTab = state.activeTab === 'loadout' ? 'bag' : state.activeTab;
+  const staleVpModal = document.getElementById('classicViewportModal');
+  if (staleVpModal) {
+    staleVpModal.classList.add('hidden');
+    staleVpModal.style.display = 'none';
+    staleVpModal.innerHTML = '';
+    window._lastRenderedVpTab = null;
+  }
+  const effTab = state.activeTab;
+  if (state.stdMenuCollapsed) {
+    container.innerHTML = '';
+    window._lastRenderedMainTab = null;
+    if (window._hansUiCustomRules && window._hansUiCustomRules.length > 0 && typeof applySavedHansUiRules === 'function') applySavedHansUiRules();
+    upgradeDomEmojisToCustomEmblems(document.body);
+    return;
+  }
   if (typeof renderStandardSuperTabs === 'function') renderStandardSuperTabs(effTab);
   const sameMainTab = window._lastRenderedMainTab === effTab, mainSnap = sameMainTab ? captureScrollSnap(container) : null;
   window._lastRenderedMainTab = effTab;
@@ -670,6 +731,7 @@ function renderActiveTab() {
     case 'map': container.innerHTML = injectLiveAbyssalGateHpBars(renderMapTab(tel)); break;
     case 'slayer': container.innerHTML = fixDungeonRoomBtn(renderPowerMatchedBountyPanelHtml(renderSlayerTab(tel))); break;
     case 'bag': container.innerHTML = renderBagTab(tel); break;
+    case 'loadout': container.innerHTML = renderLoadoutTab(tel, 'gear'); break;
     case 'bank': container.innerHTML = renderBankTab(tel); break;
     case 'skills': container.innerHTML = renderSkillsTab(tel); break;
     case 'quests': container.innerHTML = renderQuestsTab(tel); break;
@@ -697,6 +759,7 @@ function renderActiveTab() {
 function setMapSubTab(subKey, optId) {
   const valid = ['map', 'estates', 'wayshrines', 'activities'];
   state.mapSubTab = valid.includes(subKey) ? subKey : 'map';
+  if (state.mapSubTab === 'map' && !optId) state.mapViewMode = 'buttons';
   if (optId) {
     if (subKey === 'estates') state.selectedEstateId = optId;
     else state.questGuildId = optId;
@@ -705,6 +768,7 @@ function setMapSubTab(subKey, optId) {
     state.mapViewMode = 'buttons';
     if (state.uiTutorialFlags) state.uiTutorialFlags.openedMapSub = true;
   }
+  if (state.atlasUi) state.atlasUi.listMode = state.mapViewMode === 'buttons';
   renderActiveTab();
 }
 
@@ -826,7 +890,7 @@ function injectLiveAbyssalGateHpBars(mapHtml) {
     const defCnt = Math.max(1, g.roomPlayers || g.defenders || 1);
     const safeId = String(g.id).replace(/[^a-zA-Z0-9_-]/g, '');
     const autoBtn = `<button onclick="autoWalkToAbyssalGate('${safeId}')" data-tip-title="Auto-Walk to Abyssal Gate" data-tip-desc="Steps into The Outer Marches and A*-walks directly to ${String(g.princeName || 'Abyssal').replace(/['"<>]/g, '')}&apos;s Gate." class="ink-btn px-2.5 py-1 text-[10.5px] font-extrabold osrs-text-green">🏃 Auto-Walk to Gate</button>`;
-    const hpBar = `<div class="w-full pt-1"><div class="flex justify-between text-[9.5px] mono text-purple-200/90 mb-0.5"><span>Wave ${g.wave || 1}/${g.totalWaves || 5} • World Boss Scale (${defCnt} in Room • Non-PvP / Bounties Active)</span><span>${curHp.toLocaleString()} / ${maxHp.toLocaleString()} HP (${hpPct}%)</span></div><div class="w-full h-2.5 bg-[#09050d] border-2 border-[#060408] shadow-[2px_2px_0_#060408] rounded-sm overflow-hidden"><div class="h-full bg-[#a855f7] transition-all" style="width:${hpPct}%"></div></div></div>`;
+    const hpBar = `<div class="w-full pt-1"><div class="flex justify-between text-[9.5px] mono text-purple-200/90 mb-0.5"><span>Wave ${g.wave || 1}/${g.totalWaves || 5} • World Boss Scale (${defCnt} in Room • Non-PvP / Bounties Active)</span><span>${curHp.toLocaleString()} / ${maxHp.toLocaleString()} HP (${hpPct}%)</span></div><div class="w-full h-2.5 bg-[#09050d] border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-[#a855f7] transition-all" style="width:${hpPct}%"></div></div></div>`;
     const n1 = `<button onclick="requestEnterOuterMarches('${g.id}')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">⚔️ Enter Gate</button>`;
     const n2 = `onclick="travelMapQuickTarget('abyssal_gate', '${g.id}')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">⚔️ Rally &amp; Enter Gate</button>`;
     if (out.includes(n1)) out = out.split(n1).join(`<div class="flex flex-wrap gap-1.5">${autoBtn}${n1}</div>${hpBar}`);
@@ -870,34 +934,36 @@ function renderMapTab(tel) {
   const estDot = waitingCrateAny || (ownedEstatesCount === 0 && (state.gold || 0) >= 2500);
   const dotSpan = (on) => on ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 align-middle animate-pulse"></span>' : '';
 
+  const paneSz = document.getElementById('stdPopupPanel')?.dataset?.paneSize || (window.innerWidth < 460 ? 'compact' : (window.innerWidth < 768 ? 'narrow' : 'wide'));
+  const compactMap = paneSz === 'compact' || paneSz === 'narrow';
   const mapUtilRightHtml = mapSub === 'map'
-    ? `<div class="flex flex-wrap items-center gap-1.5">${state.mapViewMode !== 'atlas' ? `<input id="mapRoomSearchInp" type="text" onkeydown="event.stopPropagation()" value="${(state.mapRoomSearch || '').split('"').join('&quot;')}" oninput="state.mapRoomSearch=this.value; renderActiveTab(); const _mi=document.getElementById('mapRoomSearchInp'); if(_mi){_mi.focus(); _mi.setSelectionRange(_mi.value.length,_mi.value.length);}" placeholder="🔍 Filter locations..." class="bg-[#110e0a] border-2 border-[#060408] px-2 py-0.5 text-[11px] text-[#f3ead8] placeholder-[#7f7464] w-40 sm:w-44 rounded-sm" />` : ''}<button onclick="setStandardMapView('${state.mapViewMode === 'atlas' ? 'buttons' : 'atlas'}')" class="ink-btn px-2.5 py-0.5 text-[11px] font-bold text-[#e6dcc8]">${state.mapViewMode === 'atlas' ? '✕ Close Atlas' : '🗺️ World Atlas'}</button></div>`
-    : `<div class="text-[10.5px] mono text-[#c9bfa9]">Estates: <strong class="text-[#f3ead8]">${ownedEstatesCount}/5</strong> • Unsealed: <strong class="text-[#f3ead8]">${state.unlockedBossFloors.length}/99</strong></div>`;
-  const fl99QuickHtml = mapSub === 'map' && fl99Unlocked ? `<button onclick="travelMapQuickTarget('elder_blade', 0)" class="ink-btn px-2 py-0.5 font-bold text-[#d8cfc0]">${state.elderBladeClaimed ? '✓ Elder Blade' : '🗡️ Claim Elder Blade'}</button><button onclick="travelMapQuickTarget('akaros', 0)" class="ink-btn px-2 py-0.5 font-bold text-red-300">🐉 Vault of Akaros</button>` : '';
+    ? `<div class="flex flex-wrap items-center gap-1.5">${state.mapViewMode !== 'atlas' ? `<input id="mapRoomSearchInp" type="text" onkeydown="event.stopPropagation()" value="${(state.mapRoomSearch || '').split('"').join('&quot;')}" oninput="state.mapRoomSearch=this.value; renderActiveTab(); const _mi=document.getElementById('mapRoomSearchInp'); if(_mi){_mi.focus(); _mi.setSelectionRange(_mi.value.length,_mi.value.length);}" placeholder="🔍 Filter..." class="px-2 py-0.5 text-[11px] text-[#f3ead8] placeholder-[#7f7464] ${compactMap ? 'w-28' : 'w-40 sm:w-44'} rounded-sm" />` : ''}<button onclick="setStandardMapView('${state.mapViewMode === 'atlas' ? 'buttons' : 'atlas'}')" class="ink-btn px-2 py-0.5 text-[11px] font-bold">${state.mapViewMode === 'atlas' ? '✕ Close' : (compactMap ? '🗺️ Atlas' : '🗺️ World Atlas')}</button></div>`
+    : `<div class="text-[10.5px] mono text-[#c9bfa9]">${compactMap ? `Estates • ${state.unlockedBossFloors.length}/99 Fl` : `Estates (<strong class="text-[#f3ead8]">${ownedEstatesCount}/5</strong>) • Unsealed: <strong class="text-[#f3ead8]">${state.unlockedBossFloors.length}/99</strong>`}</div>`;
+  const fl99QuickHtml = mapSub === 'map' && fl99Unlocked ? `<button onclick="travelMapQuickTarget('elder_blade', 0)" class="ink-btn px-2 py-0.5 font-bold">${state.elderBladeClaimed ? '✓ Elder' : (compactMap ? '🗡️ Elder' : '🗡️ Claim Elder Blade')}</button><button onclick="travelMapQuickTarget('akaros', 0)" class="ink-btn px-2 py-0.5 font-bold text-red-300">${compactMap ? '🐉 Akaros' : '🐉 Vault of Akaros'}</button>` : '';
   const topSubBarHtml = state.classicUiMode
-    ? `<div class="ink-card p-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-[#060408] bg-[#16130e] shadow-[3px_3px_0_#060408]"><div class="flex flex-wrap items-center gap-1.5"><button onclick="setMapSubTab('map')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${mapSub === 'map' ? 'tab-active' : 'text-[#d8cfc0]'}">🗺️ Map</button><button onclick="setMapSubTab('estates')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${mapSub === 'estates' ? 'tab-active' : 'text-[#d8cfc0]'}">🏡 Estates (${ownedEstatesCount}/5)${dotSpan(estDot)}</button><button onclick="setMapSubTab('wayshrines')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${mapSub === 'wayshrines' ? 'tab-active' : 'text-[#d8cfc0]'}">🗿 Wayshrines${dotSpan(dots.mapWayshrines)}</button><button onclick="setMapSubTab('activities')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${mapSub === 'activities' ? 'tab-active' : 'text-[#d8cfc0]'}">⚔️ Activities${dotSpan(dots.mapActivities)}</button>${fl99QuickHtml}</div>${mapUtilRightHtml}</div>`
-    : (mapSub === 'map' ? `<div class="ink-card px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-2 border-[#060408] bg-[#16130e] shadow-[2px_2px_0_#060408]">${mapUtilRightHtml}${fl99QuickHtml ? `<div class="flex flex-wrap items-center gap-1">${fl99QuickHtml}</div>` : ''}</div>` : '');
-  const gatesBannerHtml = ((gs.active && gs.active.length > 0) || srvBuff) ? `<div class="ink-card p-2.5 border-2 border-[#060408] bg-[#19141d] space-y-1.5 shadow-[inset_0_0_0_1px_#6e527a,3px_3px_0_#060408]">${srvBuff ? `<div class="text-[10.5px] mono text-[#e6dcc8] font-bold">🌟 Active Server Buff — ${srvBuff.name}: +12% Max Hit, +15% Plunder/Salvage &amp; +10% XP (${Math.floor(srvBuff.remainingSec / 60)}m ${srvBuff.remainingSec % 60}s)</div>` : ''}${(gs.active || []).map(g => `<div class="flex flex-wrap items-center justify-between gap-2 bg-[#120e15] border-2 border-[#060408] px-2.5 py-1.5 rounded-sm shadow-[inset_0_0_0_1px_#4f3b58,2px_2px_0_#060408]"><div><span class="font-extrabold text-[#f3ead8]">🌀 Abyssal Gate: ${g.princeName}'s ${g.realmName}</span><span class="text-[10px] mono text-[#b8ae9c] ml-2">${g.sectorName} • Wave ${g.wave}/${g.totalWaves} • ${Math.floor(g.remainingSec / 60)}m ${String(g.remainingSec % 60).padStart(2, '0')}s</span></div><button onclick="requestEnterOuterMarches('${g.id}')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">⚔️ Enter Gate</button></div>`).join('')}</div>` : '';
+    ? `<div data-pane-size="${paneSz}" class="ink-card p-2 flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1"><button onclick="setMapSubTab('map')" class="ink-btn px-2.5 py-1 font-extrabold uppercase ${mapSub === 'map' ? 'tab-active' : ''}">🗺️ Map</button><button onclick="setMapSubTab('estates')" class="ink-btn px-2.5 py-1 font-extrabold uppercase ${mapSub === 'estates' ? 'tab-active' : ''}">🏡 Estates${dotSpan(estDot)}</button><button onclick="setMapSubTab('wayshrines')" class="ink-btn px-2.5 py-1 font-extrabold uppercase ${mapSub === 'wayshrines' ? 'tab-active' : ''}">🗿 ${compactMap ? 'Shrines' : 'Wayshrines'}${dotSpan(dots.mapWayshrines)}</button><button onclick="setMapSubTab('activities')" class="ink-btn px-2.5 py-1 font-extrabold uppercase ${mapSub === 'activities' ? 'tab-active' : ''}">⚔️ ${compactMap ? 'Acts' : 'Activities'}${dotSpan(dots.mapActivities)}</button>${fl99QuickHtml}</div>${mapUtilRightHtml}</div>`
+    : (mapSub === 'map' ? `<div data-pane-size="${paneSz}" class="ink-card px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5">${mapUtilRightHtml}${fl99QuickHtml ? `<div class="flex flex-wrap items-center gap-1">${fl99QuickHtml}</div>` : ''}</div>` : '');
+  const gatesBannerHtml = ((gs.active && gs.active.length > 0) || srvBuff) ? `<div class="ink-card p-2.5 border-[#6e527a]/70 space-y-1.5">${srvBuff ? `<div class="text-[10.5px] mono text-[#e6dcc8] font-bold">🌟 Active Server Buff — ${srvBuff.name}: +12% Max Hit, +15% Plunder/Salvage &amp; +10% XP (${Math.floor(srvBuff.remainingSec / 60)}m ${srvBuff.remainingSec % 60}s)</div>` : ''}${(gs.active || []).map(g => `<div class="ink-card flex flex-wrap items-center justify-between gap-2 border-[#4f3b58]/70 px-2.5 py-1.5"><div><span class="font-extrabold text-[#f3ead8]">🌀 Abyssal Gate: ${g.princeName}'s ${g.realmName}</span><span class="text-[10px] mono text-[#b8ae9c] ml-2">${g.sectorName} • Wave ${g.wave}/${g.totalWaves} • ${Math.floor(g.remainingSec / 60)}m ${String(g.remainingSec % 60).padStart(2, '0')}s</span></div><button onclick="requestEnterOuterMarches('${g.id}')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">⚔️ Enter Gate</button></div>`).join('')}</div>` : '';
 
   if (mapSub === 'activities') return `<div class="space-y-3 text-xs">${topSubBarHtml}${gatesBannerHtml}${String(renderSlayerTab(tel) || '').replace(/(openActivityParty\('dungeon'\)[^>]*>)👑 Open Party(<\/button>)/g, '$1👑 Open Room$2')}</div>`;
   if (mapSub === 'wayshrines') return `<div class="space-y-3 text-xs">${topSubBarHtml}${gatesBannerHtml}${renderMapWayshrinesSubTab()}</div>`;
   if (mapSub === 'estates') return `<div class="space-y-3 text-xs">${topSubBarHtml}${gatesBannerHtml}${renderMapEstatesSubTab()}</div>`;
 
   const lyr = (ui.layer === 'rift' ? 'surface' : (ui.layer || 'surface')), insp = ui.inspectId ? allNodes.find(x => x.id === ui.inspectId) : null;
-  const buildAtlasViewportInner = (fullScreenStd) => `<div id="osrsAtlasRootWrap" class="relative w-full ${fullScreenStd ? 'flex-1 min-h-0' : 'ink-card'} overflow-hidden select-none text-xs" style="${fullScreenStd ? 'height:100%;min-height:420px;' : 'height:440px;min-height:340px;'}"><canvas id="osrsWorldAtlasCanvas" class="w-full h-full block cursor-grab"></canvas><div id="osrsAtlasPinMenu" class="hidden absolute osrs-context-menu z-40"></div><div class="absolute top-2 left-2 right-2 z-10 flex flex-wrap items-center justify-between gap-1 pointer-events-none"><div class="flex flex-wrap items-center gap-1 bg-[#16130e]/95 border-2 border-[#060408] px-1.5 py-1 rounded-sm pointer-events-auto shadow-[3px_3px_0_#060408]"><button onclick="handleWorldAtlasAction('SET_LAYER', 'surface')" class="ink-btn px-2.5 py-0.5 font-extrabold ${lyr === 'surface' ? 'tab-active' : ''}">Calderon, Marches &amp; 5 Reaches</button><button onclick="handleWorldAtlasAction('SET_LAYER', 'gullet')" class="ink-btn px-2.5 py-0.5 font-extrabold ${lyr === 'gullet' ? 'tab-active' : ''}">Sealed Dungeons (1–99)</button><button onclick="handleWorldAtlasAction('ZOOM_OUT')" class="ink-btn px-2 py-0.5 font-extrabold">−</button><button onclick="handleWorldAtlasAction('RESET_VIEW')" class="ink-btn px-2 py-0.5 font-bold mono text-[10px]">${Math.round((ui.zoom || 0.78) * 100)}%</button><button onclick="handleWorldAtlasAction('ZOOM_IN')" class="ink-btn px-2 py-0.5 font-extrabold">+</button><button onclick="handleWorldAtlasAction('LOCATE_ME')" class="ink-btn px-2.5 py-0.5 font-extrabold text-[#e6dcc8]">Locate</button></div></div>${insp ? `<div class="absolute bottom-2 right-2 w-72 z-20 bg-[#14110c]/95 border-2 border-[#060408] rounded-sm p-2.5 space-y-1.5 shadow-[inset_0_0_0_1px_#d4af37,4px_4px_0_#060408]"><div class="flex items-start justify-between gap-1 border-b border-[#3d352a] pb-1"><div class="font-extrabold text-[#f3ead8] text-[11px]">${insp.name}</div><button onclick="handleWorldAtlasAction('CLOSE_INSPECT')" class="text-[#b8ae9c] hover:text-red-300 font-bold text-[10px]">✕</button></div><div class="text-[10.5px] text-[#b8ae9c] leading-snug">${insp.desc}</div><div class="flex gap-1 pt-1">${insp.kind === 'wayshrine_no_ft' ? `<span class="w-full text-center py-1 bg-[#1b1610] border border-[#4a4236] rounded text-[9.5px] mono text-[#b8ae9c] font-bold">🚶 Walk-Only Landmark</span>` : `<button onclick="handleWorldAtlasAction('TRAVEL', '${insp.id}')" class="ink-btn px-2 py-1 text-[10px] font-extrabold tab-active flex-1">Travel</button>`}</div></div>` : ''}</div>`;
+  const buildAtlasViewportInner = (fullScreenStd) => `<div id="osrsAtlasRootWrap" class="relative w-full ${fullScreenStd ? 'flex-1 min-h-0' : 'ink-card'} overflow-hidden select-none text-xs" style="${fullScreenStd ? 'height:100%;min-height:420px;' : 'height:440px;min-height:340px;'}"><canvas id="osrsWorldAtlasCanvas" class="w-full h-full block cursor-grab"></canvas><div id="osrsAtlasPinMenu" class="hidden absolute osrs-context-menu z-40"></div><div class="absolute top-2 left-2 right-2 z-10 flex flex-wrap items-center justify-between gap-1 pointer-events-none"><div class="flex flex-wrap items-center gap-1 bg-[#16130e]/95 border border-[#3d352a] px-1.5 py-1 rounded-sm pointer-events-auto"><button onclick="handleWorldAtlasAction('SET_LAYER', 'surface')" class="ink-btn px-2.5 py-0.5 font-extrabold ${lyr === 'surface' ? 'tab-active' : ''}">Calderon, Marches &amp; 5 Reaches</button><button onclick="handleWorldAtlasAction('SET_LAYER', 'gullet')" class="ink-btn px-2.5 py-0.5 font-extrabold ${lyr === 'gullet' ? 'tab-active' : ''}">Sealed Dungeons (1–99)</button><button onclick="handleWorldAtlasAction('ZOOM_OUT')" class="ink-btn px-2 py-0.5 font-extrabold">−</button><button onclick="handleWorldAtlasAction('RESET_VIEW')" class="ink-btn px-2 py-0.5 font-bold mono text-[10px]">${Math.round((ui.zoom || 0.78) * 100)}%</button><button onclick="handleWorldAtlasAction('ZOOM_IN')" class="ink-btn px-2 py-0.5 font-extrabold">+</button><button onclick="handleWorldAtlasAction('LOCATE_ME')" class="ink-btn px-2.5 py-0.5 font-extrabold">Locate</button></div></div>${insp ? `<div class="absolute bottom-2 right-2 w-72 z-20 bg-[#14110c]/95 border border-[#d4af37]/70 rounded-sm p-2.5 space-y-1.5"><div class="flex items-start justify-between gap-1 border-b border-[#3d352a] pb-1"><div class="font-extrabold text-[#f3ead8] text-[11px]">${insp.name}</div><button onclick="handleWorldAtlasAction('CLOSE_INSPECT')" class="text-[#b8ae9c] hover:text-red-300 font-bold text-[10px]">✕</button></div><div class="text-[10.5px] text-[#b8ae9c] leading-snug">${insp.desc}</div><div class="flex gap-1 pt-1">${insp.kind === 'wayshrine_no_ft' ? `<span class="w-full text-center py-1 bg-[#1b1610] border border-[#4a4236] rounded text-[9.5px] mono text-[#b8ae9c] font-bold">🚶 Walk-Only Landmark</span>` : `<button onclick="handleWorldAtlasAction('TRAVEL', '${insp.id}')" class="ink-btn px-2 py-1 text-[10px] font-extrabold tab-active flex-1">Travel</button>`}</div></div>` : ''}</div>`;
   if (state.mapViewMode === 'atlas' && state.classicUiMode) { setTimeout(drawOsrsWorldAtlasCanvas, 0); return `<div class="space-y-3 text-xs">${topSubBarHtml}${buildAtlasViewportInner(false)}</div>`; }
-  const stdFullAtlasPopupHtml = (state.mapViewMode === 'atlas' && !state.classicUiMode) ? (setTimeout(drawOsrsWorldAtlasCanvas, 0), `<div id="stdFullWorldAtlasModal" onclick="closeStdAtlasOnBackdrop(event)" class="fixed inset-0 z-[140] bg-black/80 p-2 sm:p-5 flex items-center justify-center"><div class="ink-card w-full h-full max-w-6xl max-h-[94vh] border-2 border-[#060408] bg-[#16130e]/95 flex flex-col overflow-hidden shadow-[inset_0_0_0_1px_#d4af37,5px_5px_0_#060408]"><div class="bg-[#231d15] border-b border-[#4a4236] px-3 py-2 flex items-center justify-between flex-shrink-0"><div class="flex items-center gap-2"><span class="font-extrabold uppercase text-[#f3ead8] text-xs">🗺️ World Atlas</span><span class="px-2 py-0.5 bg-[#16130e] border border-[#4a4236] rounded text-[10px] mono text-[#c9bfa9]">🗿 ${chartedShrines}/9 Shrines</span></div><button onclick="setStandardMapView('buttons')" class="ink-btn px-3 py-1 text-[11px] font-bold text-[#e6dcc8]">✕ Close Atlas</button></div>${buildAtlasViewportInner(true)}</div></div>`) : '';
+  const stdFullAtlasPopupHtml = (state.mapViewMode === 'atlas' && !state.classicUiMode) ? (setTimeout(drawOsrsWorldAtlasCanvas, 0), `<div id="stdFullWorldAtlasModal" onclick="closeStdAtlasOnBackdrop(event)" class="fixed inset-0 z-[140] bg-black/80 p-2 sm:p-5 flex items-center justify-center"><div class="ink-card w-full h-full max-w-6xl max-h-[94vh] border border-[#d4af37]/70 bg-[#16130e]/95 flex flex-col overflow-hidden"><div class="bg-[#231d15] border-b border-[#4a4236] px-3 py-2 flex items-center justify-between flex-shrink-0"><div class="flex items-center gap-2"><span class="font-extrabold uppercase text-[#f3ead8] text-xs">🗺️ World Atlas</span><span class="px-2 py-0.5 bg-[#16130e] border border-[#4a4236] rounded text-[10px] mono text-[#c9bfa9]">🗿 ${chartedShrines}/9 Shrines</span></div><button onclick="setStandardMapView('buttons')" class="ink-btn px-3 py-1 text-[11px] font-bold">✕ Close Atlas</button></div>${buildAtlasViewportInner(true)}</div></div>`) : '';
 
   const cs = window.ensurePersonalCabinState(), hstLvl = state.skills.homesteading?.level || 1;
-  const cabinBannerHtml = state.stage.mode === 'cabin' ? `<div class="ink-card p-3 border-2 border-[#060408] bg-[#19140e] space-y-2 shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d352a] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8]">🏡 ${cs.visitingOwner ? cs.visitingOwner + "'s Cabin" : `Personal Cabin Studio (Tier ${state.stage.houseTier || 1}/4 • ${cs.placed.length}/${6 + (state.stage.houseTier || 1) * 6} Placed)`}</div><div class="text-[10.5px] text-[#b8ae9c]">${cs.visitingOwner ? "Inspecting another player's cabin & roaming Menagerie pets." : 'Select a decoration below, then left-click any cabin floor spot on the stage above to place or remove it.'}</div></div><div class="flex flex-wrap items-center gap-1.5">${!cs.visitingOwner ? `<button onclick="managePersonalCabinDecor('TOGGLE_EDIT')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold ${cs.editMode ? 'tab-active' : ''}">🛠️ Decorator: ${cs.editMode ? 'ON' : 'OFF'}</button>` : ''}${!cs.visitingOwner && (state.stage.houseTier || 1) < 4 ? `<button onclick="upgradePersonalEstateHouse()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">🔨 Expand T${(state.stage.houseTier || 1) + 1} (${(((state.stage.houseTier || 1) + 1) * 15000).toLocaleString()} GP)</button>` : ''}<input id="visitCabinOwnerInp" type="text" onkeydown="event.stopPropagation()" placeholder="Player name..." class="w-28 bg-[#120f0a] border-2 border-[#060408] px-2 py-1 text-[10px] text-[#f3ead8]" /><button onclick="managePersonalCabinDecor('VISIT_INPUT', '')" class="ink-btn px-2 py-1 text-[10px] font-bold">🚪 Visit</button><button onclick="executeOverworldPortalOrCourseAction('exit_cabin', 'door', {})" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Exit Cabin</button></div></div>${!cs.visitingOwner ? `<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">${(window.CABIN_DECOR_CATALOG || []).map(d => { const unl = !!cs.unlockedDecor[d.id], isSel = cs.selectedDecorId === d.id; return `<button onclick="managePersonalCabinDecor('SELECT', '${d.id}')" data-tip-title="${(d.icon || '🪑') + ' ' + String(d.name || '').replace(/"/g, '&quot;')}" data-tip-desc="${unl ? 'Owned Cabin Decor — Click to select, then click any floor spot inside your cabin to place or remove.' : 'Requires Homesteading Lvl ' + d.reqHst + ' &amp; ' + (d.costGp || 0).toLocaleString() + ' GP to unlock.'}" class="ink-btn p-1.5 text-left flex flex-col justify-between ${isSel ? 'tab-active' : (!unl ? 'opacity-75' : '')}"><span class="font-bold truncate text-[10px] text-[#f3ead8]">${d.icon} ${d.name}</span><span class="text-[9px] mono ${unl ? 'text-[#c9bfa9]' : 'text-[#a89d8a]'}">${unl ? '✓ Owned' : `Hst ${d.reqHst} • ${(d.costGp / 1000).toFixed(1)}k GP`}</span></button>`; }).join('')}</div>` : ''}</div>` : '';
+  const cabinBannerHtml = state.stage.mode === 'cabin' ? `<div class="ink-card p-3 border-[#d4af37]/60 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d352a] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8]">🏡 ${cs.visitingOwner ? cs.visitingOwner + "'s Cabin" : `Personal Cabin Studio (Tier ${state.stage.houseTier || 1}/4 • ${cs.placed.length}/${6 + (state.stage.houseTier || 1) * 6} Placed)`}</div><div class="text-[10.5px] text-[#b8ae9c]">${cs.visitingOwner ? "Inspecting another player's cabin & roaming Menagerie pets." : 'Select a decoration below, then left-click any cabin floor spot on the stage above to place or remove it.'}</div></div><div class="flex flex-wrap items-center gap-1.5">${!cs.visitingOwner ? `<button onclick="managePersonalCabinDecor('TOGGLE_EDIT')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold ${cs.editMode ? 'tab-active' : ''}">🛠️ Decorator: ${cs.editMode ? 'ON' : 'OFF'}</button>` : ''}${!cs.visitingOwner && (state.stage.houseTier || 1) < 4 ? `<button onclick="upgradePersonalEstateHouse()" class="ink-btn px-2.5 py-1 text-[10px] font-bold">🔨 Expand T${(state.stage.houseTier || 1) + 1} (${(((state.stage.houseTier || 1) + 1) * 15000).toLocaleString()} GP)</button>` : ''}<input id="visitCabinOwnerInp" type="text" onkeydown="event.stopPropagation()" placeholder="Player name..." class="w-28 px-2 py-1 text-[10px] text-[#f3ead8] rounded-sm" /><button onclick="managePersonalCabinDecor('VISIT_INPUT', '')" class="ink-btn px-2 py-1 text-[10px] font-bold">🚪 Visit</button><button onclick="executeOverworldPortalOrCourseAction('exit_cabin', 'door', {})" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Exit Cabin</button></div></div>${!cs.visitingOwner ? `<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">${(window.CABIN_DECOR_CATALOG || []).map(d => { const unl = !!cs.unlockedDecor[d.id], isSel = cs.selectedDecorId === d.id; return `<button onclick="managePersonalCabinDecor('SELECT', '${d.id}')" data-tip-title="${(d.icon || '🪑') + ' ' + String(d.name || '').replace(/"/g, '&quot;')}" data-tip-desc="${unl ? 'Owned Cabin Decor — Click to select, then click any floor spot inside your cabin to place or remove.' : 'Requires Homesteading Lvl ' + d.reqHst + ' &amp; ' + (d.costGp || 0).toLocaleString() + ' GP to unlock.'}" class="ink-btn p-1.5 text-left flex flex-col justify-between ${isSel ? 'tab-active' : (!unl ? 'opacity-75' : '')}"><span class="font-bold truncate text-[10px] text-[#f3ead8]">${d.icon} ${d.name}</span><span class="text-[9px] mono ${unl ? 'text-[#c9bfa9]' : 'text-[#a89d8a]'}">${unl ? '✓ Owned' : `Hst ${d.reqHst} • ${(d.costGp / 1000).toFixed(1)}k GP`}</span></button>`; }).join('')}</div>` : ''}</div>` : '';
 
   const countOwn = (pred) => ((state.bagSlots || []).filter(s => s && pred(s)).reduce((a, b) => a + (b.count || 1), 0)) + ((state.bank?.vaultItems || []).filter(v => v && pred(v)).reduce((a, b) => a + (b.count || 1), 0));
   const maxWepT = state.unlockedStoneTiers?.weapon || 1, spTier = Math.max(1, Math.min(maxWepT, state.spawnerTierSelect || 1)), fTier = Math.max(1, Math.min(7, state.fishingTierSelect || 1));
   const stalls = (window.FIVE_REACHES_LAYOUTS?.riftway?.activeNodes || []).filter(n => n.act === 'thieving'), thvLvl = state.skills.thieving?.level || 1;
   const selStallId = state.riftwayStallSelect && stalls.some(s => s.id === state.riftwayStallSelect) ? state.riftwayStallSelect : ((stalls.filter(s => (s.reqLvl || 1) <= thvLvl).pop() || stalls[0])?.id || 'stall_1');
-  const wepSelectHtml = `<select onchange="state.spawnerTierSelect=parseInt(this.value,10); renderActiveTab();" class="bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${[1, 2, 3, 4, 5, 6, 7].map(t => `<option value="${t}" ${spTier === t ? 'selected' : ''} ${t > maxWepT ? 'disabled' : ''}>${t > maxWepT ? '🔒 ' : ''}Stone T${t}</option>`).join('')}</select>`;
-  const fishSelectHtml = `<select onchange="state.fishingTierSelect=parseInt(this.value,10); renderActiveTab();" class="bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${FISH_CATALOG.map(ft => `<option value="${ft.tier}" ${fTier === ft.tier ? 'selected' : ''}>T${ft.tier} ${ft.cookedName}</option>`).join('')}</select>`;
-  const stallSelectHtml = `<select onchange="state.riftwayStallSelect=this.value; renderActiveTab();" class="bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${stalls.map(st => `<option value="${st.id}" ${selStallId === st.id ? 'selected' : ''}>${thvLvl >= (st.reqLvl || 1) ? '✓' : '🔒'} ${st.shortLbl || st.label} (L${st.reqLvl})</option>`).join('')}</select>`;
+  const wepSelectHtml = `<select onchange="state.spawnerTierSelect=parseInt(this.value,10); renderActiveTab();" class="bg-[#100d09] border border-[#3d352a] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${[1, 2, 3, 4, 5, 6, 7].map(t => `<option value="${t}" ${spTier === t ? 'selected' : ''} ${t > maxWepT ? 'disabled' : ''}>${t > maxWepT ? '🔒 ' : ''}Stone T${t}</option>`).join('')}</select>`;
+  const fishSelectHtml = `<select onchange="state.fishingTierSelect=parseInt(this.value,10); renderActiveTab();" class="bg-[#100d09] border border-[#3d352a] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${FISH_CATALOG.map(ft => `<option value="${ft.tier}" ${fTier === ft.tier ? 'selected' : ''}>T${ft.tier} ${ft.cookedName}</option>`).join('')}</select>`;
+  const stallSelectHtml = `<select onchange="state.riftwayStallSelect=this.value; renderActiveTab();" class="bg-[#100d09] border border-[#3d352a] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold rounded-sm">${stalls.map(st => `<option value="${st.id}" ${selStallId === st.id ? 'selected' : ''}>${thvLvl >= (st.reqLvl || 1) ? '✓' : '🔒'} ${st.shortLbl || st.label} (L${st.reqLvl})</option>`).join('')}</select>`;
 
   const searchStr = (state.mapRoomSearch || '').trim().toLowerCase(), curTier = typeof state.stage.tier === 'number' ? state.stage.tier : 0, homeBioId = state.identity?.biome || 'whitecrag';
   const hasSack = (bs.plunderGold || 0) > 0 || (bs.plunderMarks || 0) > 0 || (bs.pendingEmblem || 0) > 0;
@@ -926,7 +992,7 @@ function renderMapTab(tel) {
     ]}
   ];
 
-  const renderCardHtml = (c) => `<div class="relative overflow-hidden ink-card p-3 border-2 border-[#060408] ${c.active ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : (c.greyedOut ? 'bg-[#15110d] opacity-75 shadow-[inset_0_1px_0_#2c261e,2px_2px_0_#060408]' : (c.isPvp ? 'bg-[#1a1312] shadow-[inset_0_0_0_1px_#8c3838,3px_3px_0_#060408] hover:shadow-[inset_0_0_0_1px_#c95252,3px_3px_0_#060408]' : 'bg-[#18140f] shadow-[inset_0_1px_0_#383127,3px_3px_0_#060408] hover:shadow-[inset_0_0_0_1px_#6e604b,3px_3px_0_#060408]'))} rounded-sm flex flex-col justify-between min-h-[118px] transition"><img src="${c.art}" onerror="this.style.display='none'" alt="" class="pointer-events-none select-none absolute right-2 bottom-1 w-16 h-16 object-contain opacity-[0.10]" style="image-rendering:pixelated" /><div class="relative z-10 space-y-1"><div class="flex items-center justify-between gap-1 text-[9.5px] mono tracking-wide"><span class="${c.isPvp ? 'text-[#e07a7a]' : 'text-[#9e927f]'} font-bold truncate">${c.badge}</span>${c.active ? '<span class="text-[#facc15] font-extrabold shrink-0">● HERE</span>' : ''}</div><div class="text-[12.5px] font-extrabold text-[#f3ead8]">${c.title}</div><p class="text-[11px] text-[#b8ae9c] leading-relaxed line-clamp-2">${c.sub}</p></div><div class="relative z-10 flex gap-1.5 pt-2 mt-2 border-t border-[#2d261c]">${c.act ? `<button onclick="${c.act}" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1 ${c.active ? 'tab-active' : (c.isPvp ? 'text-[#f5c2c2] border-[#8c3838]' : 'text-[#e6dcc8]')}">${c.btnLbl}</button>` : `<span class="w-full text-center py-1 text-[10px] mono text-[#9e927f]">🚶 Walk up in town to purchase</span>`}</div></div>`;
+  const renderCardHtml = (c) => `<div class="relative overflow-hidden ink-card p-3 ${c.active ? 'border-[#d4af37]/80 bg-[#211b12]' : (c.greyedOut ? 'opacity-75' : (c.isPvp ? 'border-[#8c3838] hover:border-[#c95252]' : 'hover:border-[#6e604b]'))} flex flex-col justify-between min-h-[118px] transition"><img src="${c.art}" onerror="this.style.display='none'" alt="" class="pointer-events-none select-none absolute right-2 bottom-1 w-16 h-16 object-contain opacity-[0.10]" style="image-rendering:pixelated" /><div class="relative z-10 space-y-1"><div class="flex items-center justify-between gap-1 text-[9.5px] mono tracking-wide"><span class="${c.isPvp ? 'text-[#e07a7a]' : 'text-[#9e927f]'} font-bold truncate">${c.badge}</span>${c.active ? '<span class="text-[#facc15] font-extrabold shrink-0">● HERE</span>' : ''}</div><div class="text-[12.5px] font-extrabold text-[#f3ead8]">${c.title}</div><p class="text-[11px] text-[#b8ae9c] leading-relaxed line-clamp-2">${c.sub}</p></div><div class="relative z-10 flex gap-1.5 pt-2 mt-2 border-t border-[#2d261c]">${c.act ? `<button onclick="${c.act}" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1 ${c.active ? 'tab-active' : (c.isPvp ? 'text-[#f5c2c2] border-[#8c3838]' : '')}">${c.btnLbl}</button>` : `<span class="w-full text-center py-1 text-[10px] mono text-[#9e927f]">🚶 Walk up in town to purchase</span>`}</div></div>`;
 
   const sectionsHtml = mapSections.map(sec => {
     const visible = sec.cards.filter(c => !searchStr || `${c.title} ${c.sub} ${c.badge}`.toLowerCase().includes(searchStr));
@@ -934,7 +1000,7 @@ function renderMapTab(tel) {
     return `<div class="space-y-2"><div class="flex items-center justify-between border-b border-[#342c20] pb-1 px-0.5"><span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#b8ae9c]">${sec.heading}</span><span class="text-[10px] mono text-[#7f7464]">${visible.length}</span></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">${visible.map(renderCardHtml).join('')}</div></div>`;
   }).filter(Boolean).join('');
 
-  const pvpModalHtml = (window._outerMarchesPvpModal && window._outerMarchesPvpModal.open) ? `<div onclick="if(event.target===this) confirmEnterOuterMarches(true)" class="fixed inset-0 z-[150] bg-black/80 p-3 flex items-center justify-center"><div class="ink-card w-full max-w-md border-2 border-[#060408] bg-[#181312] p-4 space-y-3 shadow-[inset_0_0_0_1px_#8c3838,4px_4px_0_#060408]"><div class="flex items-center justify-between border-b border-[#3d2929] pb-2"><span class="text-sm font-extrabold uppercase text-[#f5c2c2]">⚠️ PvP Warning — The Outer Marches</span><button onclick="confirmEnterOuterMarches(true)" class="text-[#b8ae9c] hover:text-[#f3ead8] font-bold text-xs">✕</button></div><p class="text-[11.5px] text-[#d8cfc0] leading-relaxed"><strong>The Outer Marches</strong> is an open PvP wilderness wrapping Calderon's exterior walls. Other players can ambush you for carried Plunder &amp; Marks. Safe zones lie inside Calderon's Bastion Gates and the 5 Reaches.</p><label class="flex items-center gap-2 text-[11px] text-[#b8ae9c] cursor-pointer select-none pt-1"><input type="checkbox" ${skipPvpWarn ? 'checked' : ''} onchange="toggleOuterMarchesPvpWarnPref(this.checked)" class="accent-[#d4af37]" /><span>Don't show this PvP warning again</span></label><div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2d2322]"><button onclick="confirmEnterOuterMarches(true)" class="ink-btn px-3 py-1.5 text-[11px] font-bold text-[#c9bfa9]">Cancel</button><button onclick="confirmEnterOuterMarches(false)" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold text-[#f5c2c2] border-[#8c3838]">⚔️ Enter Outer Marches</button></div></div></div>` : '';
+  const pvpModalHtml = (window._outerMarchesPvpModal && window._outerMarchesPvpModal.open) ? `<div onclick="if(event.target===this) confirmEnterOuterMarches(true)" class="fixed inset-0 z-[150] bg-black/80 p-3 flex items-center justify-center"><div class="ink-card w-full max-w-md border-[#8c3838] p-4 space-y-3"><div class="flex items-center justify-between border-b border-[#3d2929] pb-2"><span class="text-sm font-extrabold uppercase text-[#f5c2c2]">⚠️ PvP Warning — The Outer Marches</span><button onclick="confirmEnterOuterMarches(true)" class="text-[#b8ae9c] hover:text-[#f3ead8] font-bold text-xs">✕</button></div><p class="text-[11.5px] text-[#d8cfc0] leading-relaxed"><strong>The Outer Marches</strong> is an open PvP wilderness wrapping Calderon's exterior walls. Other players can ambush you for carried Plunder &amp; Marks. Safe zones lie inside Calderon's Bastion Gates and the 5 Reaches.</p><label class="flex items-center gap-2 text-[11px] text-[#b8ae9c] cursor-pointer select-none pt-1"><input type="checkbox" ${skipPvpWarn ? 'checked' : ''} onchange="toggleOuterMarchesPvpWarnPref(this.checked)" class="accent-[#d4af37]" /><span>Don't show this PvP warning again</span></label><div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2d2322]"><button onclick="confirmEnterOuterMarches(true)" class="ink-btn px-3 py-1.5 text-[11px] font-bold">Cancel</button><button onclick="confirmEnterOuterMarches(false)" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold text-[#f5c2c2] border-[#8c3838]">⚔️ Enter Outer Marches</button></div></div></div>` : '';
 
   return `<div class="space-y-2 text-xs">${topSubBarHtml}${gatesBannerHtml}${cabinBannerHtml}${sectionsHtml || '<div class="ink-card p-4 text-center text-[#9e927f]">No map locations match your filter.</div>'}${stdFullAtlasPopupHtml}${pvpModalHtml}</div>`;
 }
@@ -1936,7 +2002,7 @@ function renderUnsealedDungeonsActivityPanel() {
           const matchedMob = mz.monsters.find(m => wProf.styles.includes(m.weakness)) || mz.monsters[0];
           const bossImgNum = ((fl - 1) % 24) + 1;
           return `
-            <div data-tip-title="${String('Floor ' + fl + ': ' + mz.name).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String('Mobs: ' + matchedMob.shortName + ' (' + mz.hp.toLocaleString() + ' HP) • Boss: ' + boss.shortName + ' • ' + (unl ? 'Unsealed' : 'Sealed — clear Dungeon Contract to unseal')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="relative overflow-hidden ink-card p-2.5 border-2 ${(inMobHere || inBossHere) ? 'border-[#ffff00] bg-amber-950/45' : unl ? 'border-[#5b5243] bg-[#18140e]' : 'border-[#3a3226] bg-[#13100c] opacity-85'} rounded-sm flex flex-col justify-between min-h-[116px]">
+            <div data-tip-title="${String('Floor ' + fl + ': ' + mz.name).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String('Mobs: ' + matchedMob.shortName + ' (' + mz.hp.toLocaleString() + ' HP) • Boss: ' + boss.shortName + ' • ' + (unl ? 'Unsealed' : 'Sealed — clear Dungeon Contract to unseal')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="relative overflow-hidden ink-card p-2.5 border ${(inMobHere || inBossHere) ? 'border-[#ffff00] bg-amber-950/45' : unl ? 'border-[#5b5243] bg-[#18140e]' : 'border-[#3a3226] bg-[#13100c] opacity-85'} rounded-sm flex flex-col justify-between min-h-[116px]">
               <img src="assets/bosses/boss_${bossImgNum}.png" onerror="this.style.display='none'" alt="" class="pointer-events-none select-none absolute right-1.5 bottom-1 w-16 h-16 object-contain opacity-[0.13]" style="image-rendering:pixelated" />
               <div class="relative z-10 space-y-0.5">
                 <div class="flex items-center justify-between text-[9.5px] mono">
@@ -1986,7 +2052,7 @@ function renderSlayerTab(tel) {
   const hp = state.hostedActivityParty || { active: false };
   const partyDestLabel = hp.active ? (hp.kind === 'slayer' ? (hp.floor === 0 ? 'Calderon Under-Sewers (Floor 0)' : `Floor ${hp.floor}: ${MONSTER_ROOMS[hp.floor - 1]?.name || 'Combat Room'}`) : (hp.inCombat ? `Floor ${hp.lobbyFloor || 1} Dungeon Raid` : `Floor ${hp.lobbyFloor || 1} Threshold Lobby`)) : '';
 
-  const activePartyBoxHtml = hp.active ? `<div class="ink-card p-3 border-2 border-[#060408] bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408] space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d352a] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8]">👑 Active Party — [${hp.kind.toUpperCase()}] (${hp.members.length}/4 Members • ${hp.inCombat ? '⚔️ IN COMBAT' : '🟢 LOBBY READY'})</div><div class="text-[10.5px] mono text-emerald-300">Destination: <strong>${partyDestLabel}</strong> • Members: ${hp.members.join(', ')}</div></div><div class="flex items-center gap-1.5"><button onclick="travelToPartyDestination()" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold uppercase tab-active">🧭 Travel</button><button onclick="updateHostedPartyLeaderSetting('disband')" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold text-red-300">✕ ${hp.isLeader !== false ? 'Disband' : 'Leave'}</button></div></div>${hp.isLeader !== false ? `<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center"><div class="md:col-span-6 flex items-center gap-1.5"><input id="partyLeaderInviteInp" type="text" onkeydown="event.stopPropagation()" placeholder="Invite player..." class="flex-1 bg-[#110e0a] border border-[#4a4236] px-2 py-1 text-[11px] text-[#f3ead8]" /><button onclick="updateHostedPartyLeaderSetting('invite')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold text-emerald-300">📨 Invite</button></div><div class="md:col-span-6 flex items-center justify-between gap-2"><div class="flex items-center gap-1.5"><span class="text-[10px] font-bold text-[#c9bfa9] shrink-0">Min Cmb Lvl:</span><input type="number" min="3" max="126" onkeydown="event.stopPropagation()" value="${hp.minLvl || 3}" onchange="updateHostedPartyLeaderSetting('minLvl', this.value)" class="w-16 bg-[#110e0a] border border-[#4a4236] px-2 py-1 text-[11px] text-[#f3ead8] mono" /></div>${hp.kind === 'dungeon' ? `<button onclick="launchHostedActivityParty()" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold uppercase tab-active">🔥 Launch Raid</button>` : ''}</div></div>${hp.kind === 'dungeon' ? `<div class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[#2d261c]"><span class="text-[10px] font-bold text-[#c9bfa9] mr-1">Dungeon Loop:</span><button onclick="updateHostedPartyLeaderSetting('autoMode', 'progress_fallback')" class="ink-btn px-2 py-1 text-[9.5px] font-extrabold ${hp.autoMode === 'progress_fallback' ? 'tab-active' : ''}">🚀 Auto-Progress + Fallback</button><button onclick="updateHostedPartyLeaderSetting('autoMode', 'repeat_floor')" class="ink-btn px-2 py-1 text-[9.5px] font-extrabold ${hp.autoMode === 'repeat_floor' ? 'tab-active' : ''}">🔁 Repeat Fl:</button><select onchange="updateHostedPartyLeaderSetting('repeatFloor', this.value)" class="bg-[#110e0a] border border-[#4a4236] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold">${Array.from({ length: maxAllowedContractFl }, (_, i) => i + 1).map(fn => `<option value="${fn}" ${(hp.repeatFloor || 1) === fn ? 'selected' : ''}>Fl. ${fn}</option>`).join('')}</select><button onclick="updateHostedPartyLeaderSetting('autoMode', 'single')" class="ink-btn px-2 py-1 text-[9.5px] font-bold ${hp.autoMode === 'single' ? 'tab-active' : ''}">1️⃣ Single Clear</button></div>` : ''}` : ''}</div>` : '';
+  const activePartyBoxHtml = hp.active ? `<div class="ink-card p-3 border-[#d4af37]/70 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d352a] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8]">👑 Active Party — [${hp.kind.toUpperCase()}] (${hp.members.length}/4 Members • ${hp.inCombat ? '⚔️ IN COMBAT' : '🟢 LOBBY READY'})</div><div class="text-[10.5px] mono text-emerald-300">Destination: <strong>${partyDestLabel}</strong> • Members: ${hp.members.join(', ')}</div></div><div class="flex items-center gap-1.5"><button onclick="travelToPartyDestination()" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold uppercase tab-active">🧭 Travel</button><button onclick="updateHostedPartyLeaderSetting('disband')" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold text-red-300">✕ ${hp.isLeader !== false ? 'Disband' : 'Leave'}</button></div></div>${hp.isLeader !== false ? `<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center"><div class="md:col-span-6 flex items-center gap-1.5"><input id="partyLeaderInviteInp" type="text" onkeydown="event.stopPropagation()" placeholder="Invite player..." class="flex-1 bg-[#110e0a] border border-[#4a4236] px-2 py-1 text-[11px] text-[#f3ead8]" /><button onclick="updateHostedPartyLeaderSetting('invite')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold text-emerald-300">📨 Invite</button></div><div class="md:col-span-6 flex items-center justify-between gap-2"><div class="flex items-center gap-1.5"><span class="text-[10px] font-bold text-[#c9bfa9] shrink-0">Min Cmb Lvl:</span><input type="number" min="3" max="126" onkeydown="event.stopPropagation()" value="${hp.minLvl || 3}" onchange="updateHostedPartyLeaderSetting('minLvl', this.value)" class="w-16 bg-[#110e0a] border border-[#4a4236] px-2 py-1 text-[11px] text-[#f3ead8] mono" /></div>${hp.kind === 'dungeon' ? `<button onclick="launchHostedActivityParty()" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold uppercase tab-active">🔥 Launch Raid</button>` : ''}</div></div>${hp.kind === 'dungeon' ? `<div class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[#2d261c]"><span class="text-[10px] font-bold text-[#c9bfa9] mr-1">Dungeon Loop:</span><button onclick="updateHostedPartyLeaderSetting('autoMode', 'progress_fallback')" class="ink-btn px-2 py-1 text-[9.5px] font-extrabold ${hp.autoMode === 'progress_fallback' ? 'tab-active' : ''}">🚀 Auto-Progress + Fallback</button><button onclick="updateHostedPartyLeaderSetting('autoMode', 'repeat_floor')" class="ink-btn px-2 py-1 text-[9.5px] font-extrabold ${hp.autoMode === 'repeat_floor' ? 'tab-active' : ''}">🔁 Repeat Fl:</button><select onchange="updateHostedPartyLeaderSetting('repeatFloor', this.value)" class="bg-[#110e0a] border border-[#4a4236] px-1.5 py-0.5 text-[10px] text-[#f3ead8] font-bold">${Array.from({ length: maxAllowedContractFl }, (_, i) => i + 1).map(fn => `<option value="${fn}" ${(hp.repeatFloor || 1) === fn ? 'selected' : ''}>Fl. ${fn}</option>`).join('')}</select><button onclick="updateHostedPartyLeaderSetting('autoMode', 'single')" class="ink-btn px-2 py-1 text-[9.5px] font-bold ${hp.autoMode === 'single' ? 'tab-active' : ''}">1️⃣ Single Clear</button></div>` : ''}` : ''}</div>` : '';
 
   const activityCards = [
     { id: 'combat_hub', title: '💀 Slayer & Dungeon Party Finder', badge: `OPEN PARTIES ${(state.activitiesPartyDirectory || []).length} • ${state.slayerPoints} PTS`, sub: 'Open or join Under-Sewers Slayer & Threshold Dungeon Contract Parties with live XP/hr, GP/hr & One-Shot Risk previews.', art: 'assets/bosses/boss_1.png', btnLbl: '⚔️ Open Party Finder' },
@@ -2008,7 +2074,7 @@ function renderSlayerTab(tel) {
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             ${activityCards.map(c => `
-              <div class="relative overflow-hidden ink-card p-3 border-2 border-[#060408] bg-[#18140f] shadow-[2px_2px_0_#060408] hover:shadow-[inset_0_0_0_1px_#6e604b,3px_3px_0_#060408] rounded-sm flex flex-col justify-between min-h-[124px] transition">
+              <div class="relative overflow-hidden ink-card p-3 hover:border-[#6e604b] flex flex-col justify-between min-h-[124px] transition">
                 <img src="${c.art}" onerror="this.style.display='none'" alt="" class="pointer-events-none select-none absolute right-2 bottom-1 w-16 h-16 object-contain opacity-[0.10]" style="image-rendering:pixelated" />
                 <div class="relative z-10 space-y-1">
                   <div class="text-[9.5px] mono tracking-wide text-[#9e927f] font-bold">${c.badge}</div>
@@ -2016,7 +2082,7 @@ function renderSlayerTab(tel) {
                   <p class="text-[11px] text-[#b8ae9c] leading-relaxed">${c.sub}</p>
                 </div>
                 <div class="relative z-10 flex gap-1.5 pt-2 mt-2 border-t border-[#2d261c]">
-                  <button onclick="selectActivitiesCard('${c.id}')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1 text-[#e6dcc8]">${c.btnLbl}</button>
+                  <button onclick="selectActivitiesCard('${c.id}')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1">${c.btnLbl}</button>
                 </div>
               </div>
             `).join('')}
@@ -2026,7 +2092,7 @@ function renderSlayerTab(tel) {
     `;
   }
 
-  const backBar = `<div class="ink-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#060408] bg-[#16130e] shadow-[3px_3px_0_#060408]"><button onclick="selectActivitiesCard(null)" class="ink-btn px-3 py-1 font-extrabold text-[#f3ead8]">⬅️ All Activities</button><div class="flex flex-wrap gap-1">${activityCards.map(c => `<button onclick="selectActivitiesCard('${c.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${selAct === c.id ? 'tab-active' : 'text-[#d8cfc0]'}">${c.title.split(' ').slice(0, 2).join(' ')}</button>`).join('')}</div></div>`;
+  const backBar = `<div class="ink-card px-3 py-2 flex flex-wrap items-center justify-between gap-2"><button onclick="selectActivitiesCard(null)" class="ink-btn px-3 py-1 font-extrabold">⬅️ All Activities</button><div class="flex flex-wrap gap-1">${activityCards.map(c => `<button onclick="selectActivitiesCard('${c.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${selAct === c.id ? 'tab-active' : ''}">${c.title.split(' ').slice(0, 2).join(' ')}</button>`).join('')}</div></div>`;
   if (selAct === 'unsealed_dungeons') return `<div class="space-y-3 text-xs">${backBar}${activePartyBoxHtml}${renderUnsealedDungeonsActivityPanel()}</div>`;
 
   if (selAct === 'herblore') {
@@ -2055,7 +2121,7 @@ function renderSlayerTab(tel) {
     <div class="space-y-3 text-xs">
       ${backBar}
       ${activePartyBoxHtml}
-      ${bestAfK ? `<div class="ink-card px-3 py-2 bg-[#16130e] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#10b981,3px_3px_0_#060408] flex flex-wrap items-center justify-between gap-2 text-[10.5px] mono"><span class="text-emerald-300 font-bold">🤖 Hans Optimal Safe Room: <strong class="text-[#f3ead8]">${bestAfK.floor === 0 ? 'Under-Sewers (Fl.0)' : 'Floor ' + bestAfK.floor + ' (' + bestAfK.name + ')'}</strong> — ${(bestAfK.styleXpPerHr / 1000).toFixed(1)}k XP/hr • ${(bestAfK.goldPerHr / 1000).toFixed(1)}k GP/hr • ${bestAfK.dustPerHr.toLocaleString()} Dust/hr</span><span class="text-[#c9bfa9]">Thieving GP: +${thvGoldPct}%</span></div>` : ''}
+      ${bestAfK ? `<div class="ink-card px-3 py-2 border-emerald-500/60 flex flex-wrap items-center justify-between gap-2 text-[10.5px] mono"><span class="text-emerald-300 font-bold">🤖 Hans Optimal Safe Room: <strong class="text-[#f3ead8]">${bestAfK.floor === 0 ? 'Under-Sewers (Fl.0)' : 'Floor ' + bestAfK.floor + ' (' + bestAfK.name + ')'}</strong> — ${(bestAfK.styleXpPerHr / 1000).toFixed(1)}k XP/hr • ${(bestAfK.goldPerHr / 1000).toFixed(1)}k GP/hr • ${bestAfK.dustPerHr.toLocaleString()} Dust/hr</span><span class="text-[#c9bfa9]">Thieving GP: +${thvGoldPct}%</span></div>` : ''}
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div class="ink-card p-3 border border-[#3d352a] bg-[#18140f] flex flex-col justify-between space-y-2.5">
           <div class="space-y-2">
@@ -2068,7 +2134,7 @@ function renderSlayerTab(tel) {
               <div class="text-[10px] mono flex flex-wrap items-center justify-between gap-1"><span class="text-emerald-300">⚡ ~${estKillsHr}/hr • ${(estXpHr / 1000).toFixed(1)}k XP/hr • ${(estGpHr / 1000).toFixed(1)}k GP/hr (Peak ~${supPeak})</span><span class="px-1.5 py-0.5 rounded border ${slyOneShot ? 'bg-red-950 border-red-400 text-red-300 font-extrabold' : slyDanger ? 'bg-amber-950 border-amber-400 text-amber-200 font-bold' : 'bg-emerald-950 border-emerald-500/70 text-emerald-300 font-bold'}">${slyOneShot ? '⚠️ ONE-SHOT RISK' : slyDanger ? 'HIGH DMG' : '✓ SAFE'}</span></div>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2 pt-2 border-t border-[#2d261c]"><button onclick="openActivityParty('slayer')" class="ink-btn px-3 py-1.5 font-bold flex-1 ${hp.active && hp.kind === 'slayer' ? 'tab-active' : 'text-[#e6dcc8]'}">👑 Open Party</button><button onclick="autoJoinActivityParty('slayer')" class="ink-btn px-3 py-1.5 font-bold flex-1 text-emerald-300">🤝 Auto-Join</button><button onclick="window.syncCombatPartyAndBountyState('solo_pve'); startGroupSlayerTask(true);" class="ink-btn px-3 py-1.5 font-bold text-[#c9bfa9]">👤 Solo</button></div>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-[#2d261c]"><button onclick="openActivityParty('slayer')" class="ink-btn px-3 py-1.5 font-bold flex-1 ${hp.active && hp.kind === 'slayer' ? 'tab-active' : ''}">👑 Open Party</button><button onclick="autoJoinActivityParty('slayer')" class="ink-btn px-3 py-1.5 font-bold flex-1 text-emerald-300">🤝 Auto-Join</button><button onclick="window.syncCombatPartyAndBountyState('solo_pve'); startGroupSlayerTask(true);" class="ink-btn px-3 py-1.5 font-bold">👤 Solo</button></div>
         </div>
         <div class="ink-card p-3 border border-[#3d352a] bg-[#18140f] flex flex-col justify-between space-y-2.5">
           <div class="space-y-2">
@@ -2081,7 +2147,7 @@ function renderSlayerTab(tel) {
               <div class="text-[10px] mono flex flex-wrap items-center justify-between gap-1"><span class="text-[#c9bfa9]">Peak Boss Hit: ~${contractBossPeak} vs ${pMaxHp} HP (+${state.combat?.bloodWard || 0} Ward)</span><span class="px-1.5 py-0.5 rounded border ${contractOneShot ? 'bg-red-950 border-red-400 text-red-300 font-extrabold' : 'bg-emerald-950 border-emerald-500/70 text-emerald-300 font-bold'}">${contractOneShot ? '⚠️ ONE-SHOT RISK' : '✓ EHP SAFE'}</span></div>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2 pt-2 border-t border-[#2d261c]"><button onclick="openActivityParty('dungeon')" class="ink-btn px-3 py-1.5 font-bold flex-1 ${hp.active && hp.kind === 'dungeon' ? 'tab-active' : 'text-[#e6dcc8]'}">👑 Open Party</button><button onclick="autoJoinActivityParty('dungeon')" class="ink-btn px-3 py-1.5 font-bold flex-1 text-emerald-300">🤝 Auto-Join</button></div>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-[#2d261c]"><button onclick="openActivityParty('dungeon')" class="ink-btn px-3 py-1.5 font-bold flex-1 ${hp.active && hp.kind === 'dungeon' ? 'tab-active' : ''}">👑 Open Party</button><button onclick="autoJoinActivityParty('dungeon')" class="ink-btn px-3 py-1.5 font-bold flex-1 text-emerald-300">🤝 Auto-Join</button></div>
         </div>
       </div>
       <div class="ink-card p-3 border border-[#3d352a] bg-[#18140f] space-y-2">
@@ -2091,9 +2157,9 @@ function renderSlayerTab(tel) {
       <div class="ink-card p-3 border border-[#3d352a] bg-[#18140f] space-y-2">
         <div class="flex items-center justify-between border-b border-[#2d261c] pb-1.5"><h3 class="text-[12px] font-extrabold uppercase text-[#f3ead8]">🏪 Slayer Point Shop</h3><span class="mono text-emerald-300 font-bold">Points: ${state.slayerPoints}</span></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <div data-tip-title="🔥 Forge-Heart (${state.slayerShopUnlocks.forgeHeart}/5)" data-tip-desc="${'+2% Home Spawner Haste per rank (Current: +' + ((state.slayerShopUnlocks.forgeHeart || 0) * 2) + '%, Max: +10%). Costs 80 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Forge-Heart (${state.slayerShopUnlocks.forgeHeart}/5)</span><button onclick="buySlayerShopUpgrade('forgeHeart')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">${state.slayerShopUnlocks.forgeHeart >= 5 ? 'MAX' : '80 Pts'}</button></div>
-          <div data-tip-title="⚒️ Disassembly (${state.slayerShopUnlocks.disassemblyRank}/10)" data-tip-desc="${'+1.5% Salvage &amp; Crafting Dust Yield per rank (Current: +' + ((state.slayerShopUnlocks.disassemblyRank || 0) * 1.5).toFixed(1) + '%, Max: +15.0%). Costs 60 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Disassembly (${state.slayerShopUnlocks.disassemblyRank}/10)</span><button onclick="buySlayerShopUpgrade('disassemblyRank')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">${state.slayerShopUnlocks.disassemblyRank >= 10 ? 'MAX' : '60 Pts'}</button></div>
-          <div data-tip-title="📖 Harmonic Tome (${state.slayerShopUnlocks.harmonicTome}/3)" data-tip-desc="${'-5% Multi-Prayer Harmonic Drain penalty per rank (Current: -' + ((state.slayerShopUnlocks.harmonicTome || 0) * 5) + '%, Max: -15%). Costs 100 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Harmonic Tome (${state.slayerShopUnlocks.harmonicTome}/3)</span><button onclick="buySlayerShopUpgrade('harmonicTome')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">${state.slayerShopUnlocks.harmonicTome >= 3 ? 'MAX' : '100 Pts'}</button></div>
+          <div data-tip-title="🔥 Forge-Heart (${state.slayerShopUnlocks.forgeHeart}/5)" data-tip-desc="${'+2% Home Spawner Haste per rank (Current: +' + ((state.slayerShopUnlocks.forgeHeart || 0) * 2) + '%, Max: +10%). Costs 80 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Forge-Heart (${state.slayerShopUnlocks.forgeHeart}/5)</span><button onclick="buySlayerShopUpgrade('forgeHeart')" class="ink-btn px-2.5 py-1 text-[10px] font-bold">${state.slayerShopUnlocks.forgeHeart >= 5 ? 'MAX' : '80 Pts'}</button></div>
+          <div data-tip-title="⚒️ Disassembly (${state.slayerShopUnlocks.disassemblyRank}/10)" data-tip-desc="${'+1.5% Salvage &amp; Crafting Dust Yield per rank (Current: +' + ((state.slayerShopUnlocks.disassemblyRank || 0) * 1.5).toFixed(1) + '%, Max: +15.0%). Costs 60 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Disassembly (${state.slayerShopUnlocks.disassemblyRank}/10)</span><button onclick="buySlayerShopUpgrade('disassemblyRank')" class="ink-btn px-2.5 py-1 text-[10px] font-bold">${state.slayerShopUnlocks.disassemblyRank >= 10 ? 'MAX' : '60 Pts'}</button></div>
+          <div data-tip-title="📖 Harmonic Tome (${state.slayerShopUnlocks.harmonicTome}/3)" data-tip-desc="${'-5% Multi-Prayer Harmonic Drain penalty per rank (Current: -' + ((state.slayerShopUnlocks.harmonicTome || 0) * 5) + '%, Max: -15%). Costs 100 Slayer Points per rank.'}" class="bg-[#120f0b] border border-[#2d261c] p-2.5 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8] truncate">Harmonic Tome (${state.slayerShopUnlocks.harmonicTome}/3)</span><button onclick="buySlayerShopUpgrade('harmonicTome')" class="ink-btn px-2.5 py-1 text-[10px] font-bold">${state.slayerShopUnlocks.harmonicTome >= 3 ? 'MAX' : '100 Pts'}</button></div>
         </div>
       </div>
     </div>
@@ -2293,7 +2359,7 @@ function renderArtisanPopupBox() {
     const curTier = Math.max(1, Math.min(maxUnl, pop.tier || 1));
     const skLbl = curStyle === 'melee' ? 'Smithing' : curStyle === 'ranged' ? 'Fletching' : 'Runecrafting';
     return `
-      <div id="artisanPopupContainer" class="bg-[#18140e] border-2 border-[#ffff00] p-3 rounded-sm space-y-2 shadow-[4px_4px_0_#060408]">
+      <div id="artisanPopupContainer" class="bg-[#18140e] border border-[#d4af37]/70 p-3 rounded-sm space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-1">
           <div>
             <div class="font-extrabold uppercase osrs-text-yellow">⚒️ Condense Weapon Dust → Weapon Stone (+${skLbl} XP)</div>
@@ -2454,7 +2520,7 @@ function renderArtisanPopupBox() {
   }
 
   return `
-    <div id="artisanPopupContainer" class="bg-[#18140e] border-2 border-[#ffff00] p-3 rounded-sm space-y-2 shadow-[4px_4px_0_#060408]">
+    <div id="artisanPopupContainer" class="bg-[#18140e] border border-[#d4af37]/70 p-3 rounded-sm space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-1">
         <div>
           <div class="font-extrabold uppercase osrs-text-yellow">
@@ -2480,7 +2546,7 @@ function renderArtisanPopupBox() {
             const bagSec = countInBag(s => s.kind === 'secondary' && s.secKey === rec.secKey);
             const canBrew = bagH1 >= (rec.herbQty || 1) && (!rec.herb2Qty || bagH2 >= rec.herb2Qty) && bagSec >= (rec.secQty || 1);
             const reqLine = `${rec.herbQty || 1}x ${rec.herbName} (${bagH1})${rec.herb2Qty ? ` + ${rec.herb2Qty}x ${rec.herb2Name} (${bagH2})` : ''} + ${rec.secQty || 1}x ${rec.secName} (${bagSec})`;
-            return `<button onclick="selectArtisanHerbRecipe('${rec.id}')" class="bg-[#14110c] border ${canBrew ? 'border-emerald-500/80 hover:border-[#ffff00]' : 'border-[#4a4336] opacity-75'} p-2 rounded-sm text-left flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold osrs-text-yellow truncate">${rec.icon} ${rec.name}</div><div class="text-[9.5px] text-amber-200/85 truncate">${reqLine}</div></div><span class="px-1.5 py-0.5 ${canBrew ? 'bg-emerald-950 border-emerald-400 osrs-text-green' : 'bg-zinc-900 border-zinc-600 text-zinc-400'} border text-[9px] font-bold shrink-0">${canBrew ? 'Brew ➡️' : 'Need Bag'}</span></button>`;
+            return `<button onclick="selectArtisanHerbRecipe('${rec.id}')" class="bg-[#14110c] border ${canBrew ? 'border-emerald-500/80 hover:border-[#ffff00]' : 'border-[#4a4336] opacity-75'} p-2 rounded-sm text-left flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold osrs-text-yellow truncate">${rec.icon} ${rec.name}</div><div class="text-[9.5px] text-amber-200/85 truncate">${reqLine}</div></div><span class="px-1.5 py-0.5 ${canBrew ? 'bg-emerald-950 border-emerald-400 osrs-text-green' : 'bg-[#120f0b] border-[#3d352a] text-[#9e927f]'} border text-[9px] font-bold shrink-0">${canBrew ? 'Brew ➡️' : 'Need Bag'}</span></button>`;
           }).join('')}
         </div>
       ` : `
@@ -2839,9 +2905,10 @@ function renderBagTab(tel) {
   if (state.bagBankMode && !atBankZone) state.bagBankMode = false;
   const usedSlots = state.bagSlots.filter(x => x !== null).length, isEnc = !!(state.combat && state.combat.encumbered);
   const task = state.activeArtisanTask, safeReqSec = (task && Number.isFinite(task.reqSec) && task.reqSec > 0) ? task.reqSec : 1, taskPct = task ? Math.min(100, Math.max(0, Math.round(((Number(task.progressSec) || 0) / safeReqSec) * 100))) : 0;
-  const pop = state.artisanPopup, rightPane = state.bagEquipPane === 'prayers' ? 'prayers' : 'gear';
+  const pop = state.artisanPopup;
+  const bagSide = ['gear', 'prayers'].includes(state.bagSidePane) ? state.bagSidePane : 'gear';
+  const rightPane = bagSide;
   const mobPane = ['bag', 'gear', 'prayers'].includes(state.bagMobileSubView) ? state.bagMobileSubView : 'bag';
-  if (state.bagEquipPane === 'prayers' && mobPane === 'gear') state.bagMobileSubView = 'prayers';
   const artisanTipTitle = '🛠️ Bag Artisan Mode (Infuse, Promote, Cook, Brew & Salvage)';
   const artisanTipDesc = 'Turns your 28-Slot Bag into a crafting workbench | Click Stones to Infuse (+1/+5/+10/+Cap with GP + Slot Dust), Promote Tier Caps, Evolve Pets, Fuse Vocation Weapons, or Salvage into Dust | Click Raw Fish to Cook | Click Herbs to Brew 3x3 Potions.';
   const bankTipDesc = atBankZone
@@ -2862,7 +2929,7 @@ function renderBagTab(tel) {
     const relImg = !isVoidCos && !isPet && typeof window.resolveBagSlotImageFile === 'function' ? window.resolveBagSlotImageFile(slot) : null;
     const tierBadgeCols = ['text-[#e6a96b]', 'text-[#cfd6df]', 'text-[#f1f5f9]', 'text-[#93b4ff]', 'text-[#7ee098]', 'text-[#5eead4]', 'text-[#fb7185]'];
     const tierColCls = tierBadgeCols[Math.max(0, Math.min(6, (Number(slot.tier) || 1) - 1))];
-    const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-9 h-9 object-contain mx-auto drop-shadow-[1px_2px_0_#060408]" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-9 h-9 object-contain mx-auto drop-shadow-[1px_2px_0_#060408]" style="image-rendering:pixelated" />` : (relImg && typeof window.getGameItemImgHtml === 'function') ? window.getGameItemImgHtml(relImg, slot.icon || '🪨', 'w-9 h-9') : `<div class="text-2xl leading-none">${slot.icon || '🪨'}</div>`;
+    const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-9 h-9 object-contain mx-auto" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-9 h-9 object-contain mx-auto" style="image-rendering:pixelated" />` : (relImg && typeof window.getGameItemImgHtml === 'function') ? window.getGameItemImgHtml(relImg, slot.icon || '🪨', 'w-9 h-9') : `<div class="text-2xl leading-none">${slot.icon || '🪨'}</div>`;
     const safeTitle = String(slot.name || 'Item').split('"').join('&quot;');
     const actionHint = state.bagBankMode ? 'Click: Deposit directly to Unified Bank' : state.bagArtisanMode ? 'Click: Open Artisan Workbench (Infuse / Promote / Evolve / Salvage / Cook / Brew)' : slot.kind === 'cooked_food' ? 'Click: Eat immediately to restore HP' : slot.kind === 'potion' ? 'Click: Drink immediately or load into Druid Belt' : 'Click: Equip on active Style Loadout | Drag onto matching Stone to Combine (+1) or Fuse';
     return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="handleBagSlotClick(${idx})" class="osrs-slot w-full h-full min-h-[64px] p-1.5 flex flex-col items-center justify-between cursor-pointer active:cursor-grabbing ${modeHighlight}" data-tip-title="${safeTitle}" data-tip-desc="Tier ${slot.tier || 1}${lvlSuffix ? ' (' + lvlSuffix + ')' : ''} • Qty: ${(slot.count || 1).toLocaleString()}${perkTip} | ${actionHint}">
@@ -2873,7 +2940,7 @@ function renderBagTab(tel) {
   }).join('');
 
   return `<div class="w-full space-y-2.5 text-xs select-none">
-    ${isEnc ? `<div class="bg-red-950/95 border-2 border-[#060408] shadow-[inset_0_0_0_1px_#f87171,3px_3px_0_#060408] px-3 py-1.5 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[10.5px]"><span class="font-extrabold text-red-200">⚠️ ENCUMBERED (Bag Overflowed at 28/28): -45% Max Hit &amp; Accuracy • -50% Evasion • +35% Damage Taken • 2x Slower Timers!</span><span class="mono text-amber-200 font-bold">Bank or Salvage 1+ slot (&lt;28/28) to clear immediately</span></div>` : ''}
+    ${isEnc ? `<div class="ink-card border border-red-500/60 bg-red-950/40 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"><span class="font-extrabold text-red-200">⚠️ ENCUMBERED (Bag Overflowed at 28/28): -45% Max Hit &amp; Accuracy • -50% Evasion • +35% Damage Taken • 2x Slower Timers!</span><span class="mono text-amber-200 font-bold">Bank or Salvage 1+ slot (&lt;28/28) to clear immediately</span></div>` : ''}
     ${state.classicUiMode ? `<div class="grid grid-cols-3 gap-1.5 lg:hidden">
       <button onclick="setBagEquipSubView('bag')" class="ink-btn py-1.5 px-2 text-[11px] font-extrabold ${mobPane === 'bag' ? 'tab-active' : ''}">🎒 Bag (${usedSlots}/28)</button>
       <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1.5 px-2 text-[11px] font-extrabold ${mobPane === 'gear' ? 'tab-active' : ''}">⚔️ Gear &amp; Belt</button>
@@ -2898,11 +2965,14 @@ function renderBagTab(tel) {
         <div class="ink-card p-2.5 grid grid-cols-4 sm:grid-cols-7 auto-rows-fr gap-2 min-h-[280px]">${bagSlotsHtml}</div>
       </div>
       <div class="lg:col-span-6 space-y-2 ${(window.innerWidth < 1024 && mobPane === 'bag') ? 'hidden' : ''}">
-        ${state.classicUiMode ? `<div class="${window.innerWidth >= 1024 ? 'grid' : 'hidden'} grid-cols-2 gap-1.5">
-          <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1.5 px-2.5 text-[11px] font-extrabold uppercase ${rightPane === 'gear' ? 'tab-active' : ''}">⚔️ Equipment, Relics &amp; Belt</button>
-          <button onclick="setBagEquipSubView('prayers')" class="ink-btn py-1.5 px-2.5 text-[11px] font-extrabold uppercase ${rightPane === 'prayers' ? 'tab-active' : ''}">🙏 Prayers &amp; Core Stats</button>
-        </div>` : ''}
-        <div>${renderLoadoutTab(tel, window.innerWidth >= 1024 ? rightPane : (mobPane === 'prayers' ? 'prayers' : 'gear'))}</div>
+        <div class="ink-card px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold uppercase osrs-text-yellow">⚔️ Gear Tab (Independent Loadout View)</h3>
+            <p class="text-[10px] text-amber-200/80">Dedicated Gear view — switch to the Gear / Loadout tab for full 3-Style Loadouts, Relics &amp; Core Stats, or toggle Prayers here.</p>
+          </div>
+          ${state.classicUiMode ? `<button onclick="state.bagSidePane='${rightPane === 'prayers' ? 'gear' : 'prayers'}'; renderActiveTab();" class="ink-btn px-2 py-1 text-[10px] font-extrabold ${rightPane === 'prayers' ? 'tab-active' : ''}">${rightPane === 'prayers' ? '⚔️ Gear' : '🙏 Prayers'}</button>` : ''}
+        </div>
+        <div>${renderLoadoutTab(tel, rightPane)}</div>
       </div>
     </div>
   </div>`;
@@ -2989,30 +3059,30 @@ function renderBankTab() {
       : isPet && it.petId ? `<img src="assets/pets/pet_${it.petId}.png" onerror="this.style.display='none'" class="${szCls} object-contain mx-auto" style="image-rendering:pixelated" />`
       : relImg ? imgH(relImg, it.icon || '🪨', szCls) : `<span class="text-lg leading-none">${it.icon || '🪨'}</span>`;
   };
-  const lockBanner = !atBank ? `<div class="ink-card p-2.5 border-2 border-[#060408] bg-rose-950/55 shadow-[inset_0_0_0_1px_#f43f5e,3px_3px_0_#060408] flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] font-bold text-rose-200">🔒 <strong>Bank Locked (View Only):</strong> Walk inside any Reach Bank building or Calderon's Central Market Ring (or click a Banker) to deposit or withdraw items.</span><button onclick="walkToNearestBankZone()" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk Into Nearest Bank</button></div>` : '';
+  const lockBanner = !atBank ? `<div class="ink-card p-2.5 border-rose-500/60 bg-rose-950/35 flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] font-bold text-rose-200">🔒 <strong>Bank Locked (View Only):</strong> Walk inside any Reach Bank building or Calderon's Central Market Ring (or click a Banker) to deposit or withdraw items.</span><button onclick="walkToNearestBankZone()" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk Into Nearest Bank</button></div>` : '';
 
   return `<div class="space-y-2.5 text-xs select-none">
     ${lockBanner}
     <div class="ink-card p-2.5 flex flex-wrap items-center justify-between gap-2">
       <div><h3 class="font-extrabold uppercase osrs-text-yellow">🏦 Unified Vault (${vaultItems.length} Stacks) &amp; Inventory (${usedBag}/28) ${atBank ? '<span class="osrs-text-green">[BANK UNLOCKED]</span>' : '<span class="text-red-400">[VIEW ONLY — OUTSIDE BANK]</span>'}</h3><p class="text-[10px] text-amber-200/80">${atBank ? `Click to Transfer (${wMode === 'all' ? 'All' : wMode}) • Right-Click or Long-Press any item for Options.` : 'Vault & Deposit slots are greyed out until you step inside a Bank building or Calderon Market Ring.'}</p></div>
       <div class="flex flex-wrap items-center gap-1.5">
-        <div class="flex items-center gap-1 bg-[#14110c] border-2 border-black px-1.5 py-0.5 rounded-sm"><span class="text-[10px] font-bold osrs-text-orange mr-0.5">Qty:</span>${['1', '5', '10', 'all'].map(m => `<button onclick="setUnifiedBankWithdrawQty('${m}')" class="ink-btn px-1.5 py-0.5 text-[10px] font-extrabold ${wMode === m ? 'tab-active' : ''}">${m === 'all' ? 'All' : m}</button>`).join('')}</div>
+        <div class="flex items-center gap-1 bg-[#14110c] border border-[#3d352a] px-1.5 py-0.5 rounded-sm"><span class="text-[10px] font-bold osrs-text-orange mr-0.5">Qty:</span>${['1', '5', '10', 'all'].map(m => `<button onclick="setUnifiedBankWithdrawQty('${m}')" class="ink-btn px-1.5 py-0.5 text-[10px] font-extrabold ${wMode === m ? 'tab-active' : ''}">${m === 'all' ? 'All' : m}</button>`).join('')}</div>
         <button onclick="depositAllBagItemsToBank()" class="ink-btn px-2.5 py-1 text-[10.5px] font-extrabold ${atBank ? 'osrs-text-yellow' : 'opacity-75'}">📥 Deposit Bag</button>
         <button onclick="openEstateCollectionModal('ALL', false)" class="ink-btn px-2.5 py-1 text-[10.5px] font-extrabold relative ${pendingEstateTotal > 0 ? 'tab-active osrs-text-green' : ''}">🏡 Estate Crate (${pendingEstateTotal})${pendingEstateTotal > 0 ? '<span class="ml-1 inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>' : ''}</button>
       </div>
     </div>
     <div class="ink-card p-2 space-y-2">
-      <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 pb-2 border-b border-[#383023]">${currenciesBar.map(c => `<div data-tip-title="${c.icon + ' ' + c.name + ' (' + (c.count || 0).toLocaleString() + ')'}" data-tip-desc="${c.tip}" class="bg-[#14110c] border-2 border-[#060408] shadow-[2px_2px_0_#060408] rounded-sm px-1.5 py-1 flex flex-col items-center justify-between text-center"><span class="text-[9.5px] font-extrabold mono osrs-text-yellow">${(c.count || 0).toLocaleString()}</span><div class="my-0.5">${c.img ? imgH(c.img, c.icon, 'w-5 h-5') : `<span class="text-sm leading-none">${c.icon}</span>`}</div><span class="text-[8.5px] text-amber-100/85 truncate w-full">${c.name}</span></div>`).join('')}</div>
+      <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 pb-2 border-b border-[#383023]">${currenciesBar.map(c => `<div data-tip-title="${c.icon + ' ' + c.name + ' (' + (c.count || 0).toLocaleString() + ')'}" data-tip-desc="${c.tip}" class="bg-[#14110c] border border-[#3d352a] rounded-sm px-1.5 py-1 flex flex-col items-center justify-between text-center"><span class="text-[9.5px] font-extrabold mono osrs-text-yellow">${(c.count || 0).toLocaleString()}</span><div class="my-0.5">${c.img ? imgH(c.img, c.icon, 'w-5 h-5') : `<span class="text-sm leading-none">${c.icon}</span>`}</div><span class="text-[8.5px] text-amber-100/85 truncate w-full">${c.name}</span></div>`).join('')}</div>
       <div class="flex flex-wrap items-center gap-3 text-[9.5px] mono text-[#b8ae9c] px-1"><span class="font-bold text-[#f3ead8]">Group Colors:</span><span><b class="text-amber-400">■</b> Gear Stones</span><span><b class="text-sky-400">■</b> Specials &amp; Relics</span><span><b class="text-emerald-400">■</b> Pet Stones</span><span><b class="text-teal-300">■</b> Fish &amp; Food</span><span><b class="text-rose-400">■</b> Potions</span><span><b class="text-lime-400">■</b> Herbs &amp; Reagents</span><span><b class="text-purple-400">■</b> Void Skins</span></div>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start ${!atBank ? 'opacity-75' : ''}">
       <div class="lg:col-span-7 ink-card p-2.5 space-y-2">
         <div class="flex items-center justify-between border-b border-[#342c20] pb-1"><span class="text-[11px] font-extrabold uppercase text-[#f3ead8]">🏦 Bank Vault (${vaultItems.length})</span><span class="text-[9.5px] mono text-[#9e927f]">${atBank ? 'Click: Withdraw • Right-Click / Hold: Menu' : 'LOCKED — Walk Into Bank'}</span></div>
-        ${vaultItems.length === 0 ? `<div class="bg-[#14110c] border-2 border-[#08060a] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] p-6 text-center text-[#d8cbb4] italic">Your Vault is empty. Walk into a Bank and click any item in your Inventory to deposit it!</div>` : `<div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[410px] overflow-y-auto pr-1">${vaultItems.map((vItem, vIdx) => { if (!vItem) return ''; const th = getBankItemGroupTheme(vItem), safeName = String(vItem.name || 'Item').replace(/[\x22<>]/g, ''); const topBadge = (vItem.kind === 'cosmetic_weapon' || vItem.kind === 'cosmetic_armor') ? 'VOID' : vItem.kind === 'pet' ? `🐾+${vItem.level || 1}` : `T${vItem.tier || 1}${vItem.level > 1 ? '+' + vItem.level : ''}`; const pCnt = (vItem.kind === 'weapon' || vItem.kind === 'armor') && Array.isArray(vItem.perks) ? vItem.perks.length : 0; const pTip = pCnt > 0 && typeof formatStonePerksTooltipText === 'function' ? ' | ' + String(formatStonePerksTooltipText(vItem, vItem.kind)).split('"').join('&quot;') : ''; return `<div data-vault-idx="${vIdx}" onclick="withdrawVaultItemToBag(${vIdx})" data-tip-title="${safeName}" data-tip-desc="Stored: ${(vItem.count || 1).toLocaleString()}${pTip} | ${atBank ? 'Click to Withdraw' : 'Walk into a Bank to Withdraw'}" class="border-2 ${th.cls} shadow-[inset_1px_1px_0_rgba(148,132,104,0.28),2px_2px_0_#060408] rounded-sm p-1.5 flex flex-col items-center justify-between ${atBank ? 'cursor-pointer hover:brightness-125' : 'cursor-not-allowed'} transition min-h-[68px]"><div class="w-full flex items-center justify-between text-[9px] mono"><span class="font-extrabold ${th.badgeCls}">${topBadge}${pCnt > 0 ? `<span class="text-[8px] osrs-text-green ml-0.5">✦${pCnt}</span>` : ''}</span><span class="text-[#fff6e5] font-extrabold">x${(vItem.count || 1).toLocaleString()}</span></div><div class="my-0.5">${renderSlotVisual(vItem, 'w-8 h-8')}</div><span class="text-[9.5px] font-bold text-[#fff6e5] truncate w-full text-center">${safeName}</span></div>`; }).join('')}</div>`}
+        ${vaultItems.length === 0 ? `<div class="bg-[#14110c] border border-[#3d352a] rounded-sm p-6 text-center text-[#d8cbb4] italic">Your Vault is empty. Walk into a Bank and click any item in your Inventory to deposit it!</div>` : `<div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[410px] overflow-y-auto pr-1">${vaultItems.map((vItem, vIdx) => { if (!vItem) return ''; const th = getBankItemGroupTheme(vItem), safeName = String(vItem.name || 'Item').replace(/[\x22<>]/g, ''); const topBadge = (vItem.kind === 'cosmetic_weapon' || vItem.kind === 'cosmetic_armor') ? 'VOID' : vItem.kind === 'pet' ? `🐾+${vItem.level || 1}` : `T${vItem.tier || 1}${vItem.level > 1 ? '+' + vItem.level : ''}`; const pCnt = (vItem.kind === 'weapon' || vItem.kind === 'armor') && Array.isArray(vItem.perks) ? vItem.perks.length : 0; const pTip = pCnt > 0 && typeof formatStonePerksTooltipText === 'function' ? ' | ' + String(formatStonePerksTooltipText(vItem, vItem.kind)).split('"').join('&quot;') : ''; return `<div data-vault-idx="${vIdx}" onclick="withdrawVaultItemToBag(${vIdx})" data-tip-title="${safeName}" data-tip-desc="Stored: ${(vItem.count || 1).toLocaleString()}${pTip} | ${atBank ? 'Click to Withdraw' : 'Walk into a Bank to Withdraw'}" class="border ${th.cls} rounded-sm p-1.5 flex flex-col items-center justify-between ${atBank ? 'cursor-pointer hover:brightness-125' : 'cursor-not-allowed'} transition min-h-[68px]"><div class="w-full flex items-center justify-between text-[9px] mono"><span class="font-extrabold ${th.badgeCls}">${topBadge}${pCnt > 0 ? `<span class="text-[8px] osrs-text-green ml-0.5">✦${pCnt}</span>` : ''}</span><span class="text-[#fff6e5] font-extrabold">x${(vItem.count || 1).toLocaleString()}</span></div><div class="my-0.5">${renderSlotVisual(vItem, 'w-8 h-8')}</div><span class="text-[9.5px] font-bold text-[#fff6e5] truncate w-full text-center">${safeName}</span></div>`; }).join('')}</div>`}
       </div>
       <div class="lg:col-span-5 ink-card p-2.5 space-y-2">
-        <div class="flex items-center justify-between border-b-2 border-[#08060a] pb-1"><span class="text-[11px] font-extrabold uppercase osrs-text-yellow">🎒 Inventory (${usedBag}/28)</span><span class="text-[9.5px] mono text-[#d8cbb4]">${atBank ? 'Click: Deposit • Right-Click / Hold: Equip / Use' : 'LOCKED — Walk Into Bank'}</span></div>
-        <div class="grid grid-cols-4 sm:grid-cols-7 lg:grid-cols-4 gap-1.5">${(Array.isArray(state.bagSlots) ? state.bagSlots : []).map((slot, idx) => { if (!slot) return `<div ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" class="osrs-slot min-h-[62px] rounded-sm opacity-70"></div>`; const th = getBankItemGroupTheme(slot), safeName = String(slot.name || 'Item').replace(/[\x22<>]/g, ''); const badge = (slot.kind === 'cosmetic_weapon' || slot.kind === 'cosmetic_armor') ? 'VOID' : slot.kind === 'pet' ? `🐾+${slot.level || 1}` : `T${slot.tier || 1}${slot.level > 1 ? '+' + slot.level : ''}`; const pCnt = (slot.kind === 'weapon' || slot.kind === 'armor') && Array.isArray(slot.perks) ? slot.perks.length : 0; const pTip = pCnt > 0 && typeof formatStonePerksTooltipText === 'function' ? ' | ' + String(formatStonePerksTooltipText(slot, slot.kind)).split('"').join('&quot;') : ''; return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="sendBagItemToBank(${idx})" data-tip-title="${safeName}" data-tip-desc="Qty: ${(slot.count || 1).toLocaleString()}${pTip} | ${atBank ? 'Click to Deposit' : 'Walk into a Bank to Deposit'}" class="border-2 ${th.cls} shadow-[inset_1px_1px_0_rgba(148,132,104,0.28),2px_2px_0_#060408] rounded-sm p-1.5 min-h-[62px] flex flex-col items-center justify-between ${atBank ? 'cursor-pointer hover:brightness-125' : 'cursor-not-allowed'} transition"><div class="w-full flex items-center justify-between text-[9px] mono"><span class="font-extrabold ${th.badgeCls}">${badge}${pCnt > 0 ? `<span class="text-[8px] osrs-text-green ml-0.5">✦${pCnt}</span>` : ''}</span>${(slot.count || 1) > 1 ? `<span class="text-[#fff6e5] font-extrabold">x${slot.count}</span>` : ''}</div><div class="my-0.5">${renderSlotVisual(slot, 'w-7 h-7')}</div><span class="text-[9px] font-bold text-[#fff6e5] truncate w-full text-center">${safeName}</span></div>`; }).join('')}</div>
+        <div class="flex items-center justify-between border-b border-[#342c20] pb-1"><span class="text-[11px] font-extrabold uppercase osrs-text-yellow">🎒 Inventory (${usedBag}/28)</span><span class="text-[9.5px] mono text-[#d8cbb4]">${atBank ? 'Click: Deposit • Right-Click / Hold: Equip / Use' : 'LOCKED — Walk Into Bank'}</span></div>
+        <div class="grid grid-cols-4 sm:grid-cols-7 lg:grid-cols-4 gap-1.5">${(Array.isArray(state.bagSlots) ? state.bagSlots : []).map((slot, idx) => { if (!slot) return `<div ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" class="osrs-slot min-h-[62px] rounded-sm opacity-70"></div>`; const th = getBankItemGroupTheme(slot), safeName = String(slot.name || 'Item').replace(/[\x22<>]/g, ''); const badge = (slot.kind === 'cosmetic_weapon' || slot.kind === 'cosmetic_armor') ? 'VOID' : slot.kind === 'pet' ? `🐾+${slot.level || 1}` : `T${slot.tier || 1}${slot.level > 1 ? '+' + slot.level : ''}`; const pCnt = (slot.kind === 'weapon' || slot.kind === 'armor') && Array.isArray(slot.perks) ? slot.perks.length : 0; const pTip = pCnt > 0 && typeof formatStonePerksTooltipText === 'function' ? ' | ' + String(formatStonePerksTooltipText(slot, slot.kind)).split('"').join('&quot;') : ''; return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="sendBagItemToBank(${idx})" data-tip-title="${safeName}" data-tip-desc="Qty: ${(slot.count || 1).toLocaleString()}${pTip} | ${atBank ? 'Click to Deposit' : 'Walk into a Bank to Deposit'}" class="border ${th.cls} rounded-sm p-1.5 min-h-[62px] flex flex-col items-center justify-between ${atBank ? 'cursor-pointer hover:brightness-125' : 'cursor-not-allowed'} transition"><div class="w-full flex items-center justify-between text-[9px] mono"><span class="font-extrabold ${th.badgeCls}">${badge}${pCnt > 0 ? `<span class="text-[8px] osrs-text-green ml-0.5">✦${pCnt}</span>` : ''}</span>${(slot.count || 1) > 1 ? `<span class="text-[#fff6e5] font-extrabold">x${slot.count}</span>` : ''}</div><div class="my-0.5">${renderSlotVisual(slot, 'w-7 h-7')}</div><span class="text-[9px] font-bold text-[#fff6e5] truncate w-full text-center">${safeName}</span></div>`; }).join('')}</div>
       </div>
     </div>
   </div>`;
@@ -3390,7 +3460,7 @@ function renderLoadoutBeltAndRelicVault(tel, allActiveBuffs) {
     .filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === tNum) .reduce((a, b) => a + (b.count || 1), 0); const countBagPotion = (pId) => (state.bagSlots || [])
     .filter(s => s && s.kind === 'potion' && (s.potionId || String(s.id || '').replace(/^potion_/, '')) === pId) .reduce((a, b) => a + (b.count || 1), 0);
   const safeDraftName = String(state.presetDraft?.name || '').replace(/"/g, '&quot;'); return { creatorHtml: state.showLoadoutCreator ? `
-      <div class="bg-[#18140e] border-2 border-[#ffff00] p-3 rounded-sm space-y-2.5"> <div class="flex items-center justify-between border-b border-[#4a4336] pb-1.5">
+      <div class="bg-[#18140e] border border-[#d4af37]/70 p-3 rounded-sm space-y-2.5"> <div class="flex items-center justify-between border-b border-[#4a4336] pb-1.5">
           <span class="font-extrabold uppercase osrs-text-yellow">✨ Create &amp; Save Full Loadout Tab</span> <div class="flex gap-1.5">
             <button onclick="overwriteActiveLoadoutPreset()" class="ink-btn px-2.5 py-0.5 text-[10px] font-bold osrs-text-green">🔄 Update Tab (#${state.activePresetIdx + 1})</button>
             <button onclick="setVaultFilter('showLoadoutCreator', false)" class="ink-btn px-2 py-0.5 text-[10px]">✕ Cancel</button> </div> </div>
@@ -3508,20 +3578,20 @@ function renderLoadoutTab(tel, paneMode) {
       </div>
       <div class="space-y-1.5">
         <div class="flex items-center gap-1.5">
-          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special Attack (${cleanTip(activeSpec ? activeSpec.name : 'None Equipped')})" data-tip-desc="${activeSpec ? 'Click to unleash ' + cleanTip(activeSpec.name) + ' (' + specEffCost + '% energy). Current: ' + specEnergyNow + '%.' : 'Equip a Special Stone from your Bag to unlock Special Attacks.'}" class="flex-1 bg-[#100d09] border-2 ${specStyleMismatch ? 'border-red-500' : 'border-[#060408]'} shadow-[2px_2px_0_#060408] h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipSpecBarFill" class="h-full bg-[#0891b2] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (Equip Special Stone)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '% / ' + specEffCost + '%'}</span></button>
+          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special Attack (${cleanTip(activeSpec ? activeSpec.name : 'None Equipped')})" data-tip-desc="${activeSpec ? 'Click to unleash ' + cleanTip(activeSpec.name) + ' (' + specEffCost + '% energy). Current: ' + specEnergyNow + '%.' : 'Equip a Special Stone from your Bag to unlock Special Attacks.'}" class="flex-1 bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipSpecBarFill" class="h-full bg-[#0891b2] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (Equip Special Stone)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '% / ' + specEffCost + '%'}</span></button>
           <div class="flex gap-0.5 shrink-0"><button onclick="setSpecBarAutoMode('main', 'OFF')" data-tip-title="⚡ Auto-Spec: OFF (Manual Only)" data-tip-desc="Special Attack energy builds passively and only fires when you click the Spec bar." class="ink-btn px-1.5 py-0.5 text-[9px] font-bold ${!state.combat.autoSpec ? 'tab-active' : ''}">OFF</button>${autoModes.map(m => `<button onclick="setSpecBarAutoMode('main', '${m.id}')" data-tip-title="${cleanTip('⚡ Auto-Spec: ' + (m.label || m.shortLbl))}" data-tip-desc="${cleanTip(m.desc || 'Automatically fires your Special Attack when this condition is met.')}" class="ink-btn px-1.5 py-0.5 text-[9px] font-extrabold ${state.combat.autoSpec && (state.combat.autoSpecMode || 'ready') === m.id ? 'tab-active' : ''}">${m.shortLbl}</button>`).join('')}</div>
         </div>
-        ${activeOffSpec ? `<div class="flex items-center gap-1.5"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Hand Special (${cleanTip(activeOffSpec.name)})" data-tip-desc="Click to unleash Dual-Spec Off-Hand Special (${offSpecCost}% energy). Current: ${offSpecEnergyNow}%." class="flex-1 bg-[#100d09] border-2 border-[#060408] shadow-[2px_2px_0_#060408] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipOffSpecBarFill" class="h-full bg-sky-500 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}% / ${offSpecCost}%</span></button><button type="button" onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 py-0.5 h-5 text-[9px] font-extrabold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️ Auto: ${state.combat.offAutoSpec ? 'ON' : 'OFF'}</button></div>` : ''}
+        ${activeOffSpec ? `<div class="flex items-center gap-1.5"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Hand Special (${cleanTip(activeOffSpec.name)})" data-tip-desc="Click to unleash Dual-Spec Off-Hand Special (${offSpecCost}% energy). Current: ${offSpecEnergyNow}%." class="flex-1 bg-[#100d09] border border-[#3d352a] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipOffSpecBarFill" class="h-full bg-sky-500 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}% / ${offSpecCost}%</span></button><button type="button" onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 py-0.5 h-5 text-[9px] font-extrabold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️ Auto: ${state.combat.offAutoSpec ? 'ON' : 'OFF'}</button></div>` : ''}
       </div>
       ${wProf.allowsOffhandSpec ? `<div class="bg-sky-950/35 border border-sky-400/80 px-2 py-1 rounded-sm flex items-center justify-between text-[10px]"><span class="font-extrabold text-sky-200">🛡️ Dual-Spec Slot Target:</span><div class="flex gap-1"><button onclick="forgeSovereignVocationWeapon('SET_SPEC_TARGET', 'main')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold ${specTarget !== 'offhand' ? 'tab-active' : ''}">Main Spec</button><button onclick="forgeSovereignVocationWeapon('SET_SPEC_TARGET', 'offhand')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold ${specTarget === 'offhand' ? 'tab-active' : ''}">Off-Hand Spec</button></div></div>` : ''}
-      <div class="relative rounded-sm bg-gradient-to-b from-[#1d1811] to-[#110e0a] border-2 border-[#08060a] shadow-[inset_0_2px_10px_rgba(0,0,0,0.85),2px_2px_0_#060408] p-2 overflow-visible">
+      <div class="relative ink-card p-2 overflow-visible">
         <img src="${paperdollHeroSrc}" onerror="this.style.display='none'" alt="" class="pointer-events-none select-none absolute inset-0 m-auto h-44 object-contain opacity-25" />
         <div class="relative z-10 grid grid-cols-3 gap-1.5 max-w-sm mx-auto items-center">
           <div></div>
           <div onclick="unequipEquippedSlotToBag('spec')" data-tip-title="${activeSpec ? cleanTip('⚡ ' + activeSpec.name + ' (T' + specTier + ' +' + specLvl + ')') : '⚡ Special Stone Slot (Empty)'}" data-tip-desc="${activeSpec ? cleanTip('Cost: ' + specEffCost + '% Spec Energy • ' + (activeSpec.desc || 'Special Attack Stone') + ' • Click to unequip to Bag.') : 'Equip a Special Attack Stone from your 28-Slot Bag.'}" class="osrs-slot ${specStyleMismatch ? 'border-red-500' : ''} h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono leading-none">Special ${activeSpec ? '(T' + specTier + ')' : ''}</span>${activeSpec ? `${specIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-yellow leading-none"><span class="truncate">${activeSpec.name}</span><span class="shrink-0 mono text-amber-200">+${specLvl}</span></div>` : `<div class="text-xs text-[#9b8d74] my-auto font-bold">Empty</div>`}</div>
           <div></div>
-          <div onclick="unequipEquippedSlotToBag('weapon')" data-tip-title="⚔️ ${cleanTip(wepName)}" data-tip-desc="${cleanTip((wepPerkTip ? wepPerkTip + ' • ' : '') + 'Click to unequip to Bag (Infuse, Promote & Re-roll Perks in Bag Artisan Mode).')}" class="relative overflow-visible osrs-slot ${wProf.isVocation ? 'border-[#ffe84d]' : ''} h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('weapon')" data-tip-title="🌌 Weapon Cosmetic (${wepCos ? voidWepStyleLbl : 'Empty'})" data-tip-desc="${wepCos ? 'Active Void Gear skin: ' + voidWepStyleLbl + '. Click to unequip to Bag.' : (ownedWepCos ? 'Void Weapon Cosmetic in Bag/Vault! Click to apply.' : 'Weapon Cosmetic Slot (1/100,000 tradable drop from Public Abyssal Gates).')}" class="absolute -top-2 -right-2 z-20 w-6 h-6 rounded-sm bg-[#120b1e] border-2 ${wepCos ? 'border-purple-400' : ownedWepCos ? 'border-amber-400' : 'border-[#060408] opacity-90 hover:opacity-100'} hover:border-[#ffe84d] flex items-center justify-center shadow-[2px_2px_0_#060408] cursor-pointer transition">${wepCos && wepCosImg ? `<img src="${wepCosImg}" class="w-4 h-4 object-contain" />` : `<span class="text-[10px] leading-none">${ownedWepCos ? '✨' : '🌌'}</span>`}</button><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono pr-3 leading-none">Weapon ${wepObj ? '(T' + wepObj.tier + ')' : ''}${wepPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${wepPerkCnt}</span>` : ''}</span>${wepIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-yellow leading-none"><span class="truncate">${String(wepName || '').replace(/\s*\(\+\d+\)\s*$/, '')}</span>${wepObj ? `<span class="shrink-0 mono text-amber-200">+${wepObj.level || 1}</span>` : ''}</div></div>
-          <div onclick="unequipEquippedSlotToBag('armor')" data-tip-title="🥋 ${cleanTip(armName)}" data-tip-desc="${cleanTip((armPerkTip ? armPerkTip + ' • ' : '') + 'Click to unequip to Bag (Infuse, Promote & Re-roll Perks in Bag Artisan Mode).')}" class="relative overflow-visible osrs-slot h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('armor')" data-tip-title="🌌 Armor Cosmetic (${armCos ? voidArmStyleLbl : 'Empty'})" data-tip-desc="${armCos ? 'Active Void Gear skin: ' + voidArmStyleLbl + '. Click to unequip to Bag.' : (ownedArmCos ? 'Void Armor Cosmetic in Bag/Vault! Click to apply.' : 'Armor Cosmetic Slot (1/100,000 tradable drop from Public Abyssal Gates).')}" class="absolute -top-2 -right-2 z-20 w-6 h-6 rounded-sm bg-[#120b1e] border-2 ${armCos ? 'border-purple-400' : ownedArmCos ? 'border-amber-400' : 'border-[#060408] opacity-90 hover:opacity-100'} hover:border-[#ffe84d] flex items-center justify-center shadow-[2px_2px_0_#060408] cursor-pointer transition">${armCos && armCosImg ? `<img src="${armCosImg}" class="w-4 h-4 object-contain" />` : `<span class="text-[10px] leading-none">${ownedArmCos ? '✨' : '🌌'}</span>`}</button><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono pr-3 leading-none">Armor ${armObj ? '(T' + armObj.tier + ')' : ''}${armPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${armPerkCnt}</span>` : ''}</span>${armIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-yellow leading-none"><span class="truncate">${String(armName || '').replace(/\s*\(\+\d+\)\s*$/, '').replace(/\s+Stone$/i, '')}</span>${armObj ? `<span class="shrink-0 mono text-amber-200">+${armObj.level || 1}</span>` : ''}</div></div>
+          <div onclick="unequipEquippedSlotToBag('weapon')" data-tip-title="⚔️ ${cleanTip(wepName)}" data-tip-desc="${cleanTip((wepPerkTip ? wepPerkTip + ' • ' : '') + 'Click to unequip to Bag (Infuse, Promote & Re-roll Perks in Bag Artisan Mode).')}" class="relative overflow-visible osrs-slot ${wProf.isVocation ? 'border-[#ffe84d]' : ''} h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('weapon')" data-tip-title="🌌 Weapon Cosmetic (${wepCos ? voidWepStyleLbl : 'Empty'})" data-tip-desc="${wepCos ? 'Active Void Gear skin: ' + voidWepStyleLbl + '. Click to unequip to Bag.' : (ownedWepCos ? 'Void Weapon Cosmetic in Bag/Vault! Click to apply.' : 'Weapon Cosmetic Slot (1/100,000 tradable drop from Public Abyssal Gates).')}" class="absolute -top-2 -right-2 z-20 w-6 h-6 rounded-sm bg-[#120b1e] border ${wepCos ? 'border-purple-400' : ownedWepCos ? 'border-amber-400' : 'border-[#3a342c] opacity-90 hover:opacity-100'} hover:border-[#ebd28b] flex items-center justify-center cursor-pointer transition">${wepCos && wepCosImg ? `<img src="${wepCosImg}" class="w-4 h-4 object-contain" />` : `<span class="text-[10px] leading-none">${ownedWepCos ? '✨' : '🌌'}</span>`}</button><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono pr-3 leading-none">Weapon ${wepObj ? '(T' + wepObj.tier + ')' : ''}${wepPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${wepPerkCnt}</span>` : ''}</span>${wepIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-yellow leading-none"><span class="truncate">${String(wepName || '').replace(/\s*\(\+\d+\)\s*$/, '')}</span>${wepObj ? `<span class="shrink-0 mono text-amber-200">+${wepObj.level || 1}</span>` : ''}</div></div>
+          <div onclick="unequipEquippedSlotToBag('armor')" data-tip-title="🥋 ${cleanTip(armName)}" data-tip-desc="${cleanTip((armPerkTip ? armPerkTip + ' • ' : '') + 'Click to unequip to Bag (Infuse, Promote & Re-roll Perks in Bag Artisan Mode).')}" class="relative overflow-visible osrs-slot h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('armor')" data-tip-title="🌌 Armor Cosmetic (${armCos ? voidArmStyleLbl : 'Empty'})" data-tip-desc="${armCos ? 'Active Void Gear skin: ' + voidArmStyleLbl + '. Click to unequip to Bag.' : (ownedArmCos ? 'Void Armor Cosmetic in Bag/Vault! Click to apply.' : 'Armor Cosmetic Slot (1/100,000 tradable drop from Public Abyssal Gates).')}" class="absolute -top-2 -right-2 z-20 w-6 h-6 rounded-sm bg-[#120b1e] border ${armCos ? 'border-purple-400' : ownedArmCos ? 'border-amber-400' : 'border-[#3a342c] opacity-90 hover:opacity-100'} hover:border-[#ebd28b] flex items-center justify-center cursor-pointer transition">${armCos && armCosImg ? `<img src="${armCosImg}" class="w-4 h-4 object-contain" />` : `<span class="text-[10px] leading-none">${ownedArmCos ? '✨' : '🌌'}</span>`}</button><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono pr-3 leading-none">Armor ${armObj ? '(T' + armObj.tier + ')' : ''}${armPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${armPerkCnt}</span>` : ''}</span>${armIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-yellow leading-none"><span class="truncate">${String(armName || '').replace(/\s*\(\+\d+\)\s*$/, '').replace(/\s+Stone$/i, '')}</span>${armObj ? `<span class="shrink-0 mono text-amber-200">+${armObj.level || 1}</span>` : ''}</div></div>
           <div onclick="unequipEquippedSlotToBag('${activeOffSpec ? 'offSpec' : 'offhand'}')" data-tip-title="${activeOffSpec ? cleanTip('🛡️ Off-Spec: ' + activeOffSpec.name + ' (T' + offSpecTier + ' +' + offSpecLvl + ')') : cleanTip('🛡️ ' + offName)}" data-tip-desc="${activeOffSpec ? cleanTip('Cost: ' + offSpecCost + '% Off-Spec Energy • ' + (activeOffSpec.desc || 'Dual-Spec Stone') + ' • Click to unequip to Bag.') : (offObj ? 'Click to unequip Off-Hand Stone to your 28-Slot Bag.' : 'Equip an Off-Hand Stone from your 28-Slot Bag.')}" class="osrs-slot h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono leading-none">${activeOffSpec ? 'Off-Spec (T' + offSpecTier + ')' : 'Off-Hand' + (offObj ? ' (T' + offObj.tier + ')' : '')}</span>${offIconHtml}<div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-orange leading-none"><span class="truncate">${String(activeOffSpec ? activeOffSpec.name : offName || '').replace(/\s*\(\+\d+\)\s*$/, '').replace(/\s+Stone$/i, '')}</span>${activeOffSpec ? `<span class="shrink-0 mono text-sky-200">+${offSpecLvl}</span>` : offObj ? `<span class="shrink-0 mono text-amber-200">+${offObj.level || 1}</span>` : ''}</div></div>
           <div></div>
           <div onclick="unequipEquippedSlotToBag('pet')" data-tip-title="${safePetTitle}" data-tip-desc="${safePetTip}" class="osrs-slot ${petObj ? 'border-emerald-500/80' : ''} h-[72px] p-1 flex flex-col items-center justify-between text-center cursor-pointer"><span class="text-[9px] font-extrabold text-[#e6d7ba] uppercase mono leading-none">Pet ${petObj ? '(T' + (petObj.tier || 1) + ')' : ''}</span>${petObj ? `<img src="assets/pets/pet_${petObj.petId}.png" onerror="this.style.display='none'" class="w-8 h-8 object-contain mx-auto" style="image-rendering:pixelated" /><div class="flex items-center justify-center gap-0.5 w-full min-w-0 text-[9px] font-extrabold osrs-text-green leading-none"><span class="truncate">${String(petObj.name || '').replace(/\s*Pet\s*Stone\s*$/i, '')}</span><span class="shrink-0 mono osrs-text-yellow">+${petObj.level || 1}</span></div>` : `<div class="text-xs text-[#9b8d74] my-auto font-bold">Empty</div>`}</div>
@@ -3722,7 +3792,7 @@ function renderSkillsTab() {
 
   return `
     <div class="space-y-3 text-xs">
-      ${state.classicUiMode ? `<div class="ink-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#5b5243]">
+      ${state.classicUiMode ? `<div class="ink-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 border border-[#4a4336]">
         <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="setSkillsSubView('skills')" class="ink-btn px-3 py-1.5 font-extrabold uppercase ${skSub === 'skills' ? 'tab-active' : ''}">📊 Skills</button>
           <button onclick="setSkillsSubView('gold_buffs')" class="ink-btn px-3 py-1.5 font-extrabold uppercase ${skSub === 'gold_buffs' ? 'tab-active' : 'osrs-text-orange'}">🪙 Gold Buffs</button>
@@ -3734,7 +3804,7 @@ function renderSkillsTab() {
       </div>` : ''}
 
       ${skSub === 'vocations' ? `
-        <div class="ink-card p-3 space-y-3 border-2 ${(vs.vocationPoints || 0) > 0 ? 'border-[#ffff00]' : 'border-[#5b5243]'}">
+        <div class="ink-card p-3 space-y-3 border ${(vs.vocationPoints || 0) > 0 ? 'border-[#d4af37]/70' : 'border-[#4a4336]'}">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-2">
             <div>
               <h3 class="font-extrabold uppercase osrs-text-yellow">⚜️ Vocation Hall — ${unlockedVocCount}/10 Unlocked • Active: ${activeVocObj.icon} ${activeVocObj.name} Rk.${vocTel.rank}/9</h3>
@@ -3765,7 +3835,7 @@ function renderSkillsTab() {
               const empBadgesHtml = Array.isArray(v.empoweredBy) && v.empoweredBy.length > 0
                 ? `<div class="flex flex-wrap gap-1 pt-0.5">${v.empoweredBy.map(empId => { const empObj = window.VOCATIONS_CATALOG[empId], empActive = !!vs.unlocked[empId]; return `<span class="px-1.5 py-0.2 rounded border text-[8.5px] mono font-bold ${empActive ? 'bg-emerald-950/80 border-emerald-400 osrs-text-green' : 'bg-[#120f0a] border-[#4a4336] text-zinc-400'}">${empActive ? '⚡ ' : '○ '}${empObj ? empObj.name : empId} Empower</span>`; }).join('')}</div>`
                 : v.empowerConfluence ? `<div class="text-[9px] mono ${isUnl ? 'osrs-text-green' : 'osrs-text-orange'} pt-0.5">${isUnl ? '⚡ Empowering: ' : '🔓 Unlocks Empowerment: '}${v.empowerConfluence.label}</div>` : '';
-              return `<div data-tip-title="${(v.icon || '⚜️') + ' ' + escTip(v.name) + (isUnl ? ' (Rk.' + rk + '/9)' : ' (Locked)')}" data-tip-desc="${escTip(v.catLabel) + (isUnl ? ' • +' + scaleBonusPct + '% Discipline Scale' : ' • Unlock: ' + escTip(autoHint)) + ' • ' + escTip(v.desc)}" class="bg-gradient-to-b from-[#2b241b] to-[#1a1510] border-2 ${isAct ? 'border-[#ffe84d] shadow-[inset_1px_1px_0_rgba(255,232,77,0.45),2px_2px_0_#060408]' : isUnl ? 'border-[#08060a] shadow-[inset_1px_1px_0_rgba(52,255,150,0.34),2px_2px_0_#060408]' : 'border-[#08060a] shadow-[inset_1px_1px_0_rgba(128,112,86,0.28),2px_2px_0_#060408]'} p-2.5 rounded-sm flex flex-col justify-between gap-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0 space-y-0.5"><div class="font-extrabold text-[11.5px] ${isUnl ? 'osrs-text-yellow' : 'text-zinc-300'}">${v.icon} ${v.name} <span class="text-[9.5px] mono osrs-text-orange">[${v.catLabel}${isUnl ? ' • Rk.' + rk + '/9 (+' + scaleBonusPct + '%)' : ''}]</span></div><p class="text-[10.5px] text-[#f0e4cc] leading-snug">${v.desc}</p>${empBadgesHtml}</div>${isUnl ? `<button onclick="unlockOrSwitchVocation('SWITCH', '${v.id}')" class="ink-btn px-3 py-1.5 text-[10px] font-extrabold shrink-0 ${isAct ? 'tab-active' : 'osrs-text-green'}">${isAct ? '● Active' : 'Activate'}</button>` : (v.category === 'basic' || v.category === 'advanced') ? `<button onclick="unlockOrSwitchVocation('UNLOCK', '${v.id}')" class="ink-btn px-3 py-1.5 text-[10px] font-extrabold shrink-0 ${canSpendPt ? 'tab-active' : 'opacity-65'}">${canSpendPt ? '🔓 Unlock' : '🔒 ' + autoHint}</button>` : `<span class="px-2 py-1 bg-[#120f0a] border-2 border-[#08060a] rounded-sm text-[9.5px] mono text-amber-200/90 shrink-0">${autoHint}</span>`}</div>${isUnl ? `<div class="space-y-1 pt-1.5 border-t border-[#3b3226]"><div class="flex justify-between text-[9.5px] mono"><span class="text-[#e6d7ba]">Discipline XP: ${curRankXp.toLocaleString()}${rk < 9 ? ' / ' + nextReqXp.toLocaleString() : ' (MAX RANK 9)'}</span><span class="osrs-text-green font-bold">${rkPct}%</span></div><div class="w-full h-2 bg-[#0a0806] border-2 border-[#08060a] rounded-sm overflow-hidden"><div class="h-full ${rk >= 9 ? 'bg-[#ffe84d]' : 'bg-[#22c55e]'}" style="width:${rkPct}%"></div></div></div>` : ''}</div>`;
+              return `<div data-tip-title="${(v.icon || '⚜️') + ' ' + escTip(v.name) + (isUnl ? ' (Rk.' + rk + '/9)' : ' (Locked)')}" data-tip-desc="${escTip(v.catLabel) + (isUnl ? ' • +' + scaleBonusPct + '% Discipline Scale' : ' • Unlock: ' + escTip(autoHint)) + ' • ' + escTip(v.desc)}" class="ink-card ${isAct ? 'border-[#d4af37]/70 bg-[#211b12]' : ''} p-2.5 flex flex-col justify-between gap-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0 space-y-0.5"><div class="font-extrabold text-[11.5px] ${isUnl ? 'osrs-text-yellow' : 'text-zinc-300'}">${v.icon} ${v.name} <span class="text-[9.5px] mono osrs-text-orange">[${v.catLabel}${isUnl ? ' • Rk.' + rk + '/9 (+' + scaleBonusPct + '%)' : ''}]</span></div><p class="text-[10.5px] text-[#f0e4cc] leading-snug">${v.desc}</p>${empBadgesHtml}</div>${isUnl ? `<button onclick="unlockOrSwitchVocation('SWITCH', '${v.id}')" class="ink-btn px-3 py-1.5 text-[10px] font-extrabold shrink-0 ${isAct ? 'tab-active' : 'osrs-text-green'}">${isAct ? '● Active' : 'Activate'}</button>` : (v.category === 'basic' || v.category === 'advanced') ? `<button onclick="unlockOrSwitchVocation('UNLOCK', '${v.id}')" class="ink-btn px-3 py-1.5 text-[10px] font-extrabold shrink-0 ${canSpendPt ? 'tab-active' : 'opacity-65'}">${canSpendPt ? '🔓 Unlock' : '🔒 ' + autoHint}</button>` : `<span class="px-2 py-1 bg-[#120f0a] border border-[#3d352a] rounded-sm text-[9.5px] mono text-amber-200/90 shrink-0">${autoHint}</span>`}</div>${isUnl ? `<div class="space-y-1 pt-1.5 border-t border-[#3b3226]"><div class="flex justify-between text-[9.5px] mono"><span class="text-[#e6d7ba]">Discipline XP: ${curRankXp.toLocaleString()}${rk < 9 ? ' / ' + nextReqXp.toLocaleString() : ' (MAX RANK 9)'}</span><span class="osrs-text-green font-bold">${rkPct}%</span></div><div class="w-full h-2 bg-[#0a0806] border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full ${rk >= 9 ? 'bg-[#ffe84d]' : 'bg-[#22c55e]'}" style="width:${rkPct}%"></div></div></div>` : ''}</div>`;
             }).join('')}
           </div>
         </div>
@@ -3776,12 +3846,12 @@ function renderSkillsTab() {
               <h3 class="font-extrabold uppercase osrs-text-yellow">🪙 Protected Escrow Gold Buffs (${state.goldBuffs.length} Core Stat Pillars)</h3>
               <p class="text-[10.5px] text-[#e6d7ba]">Deposit Liquid Gold into protected Escrow bars (+10.4% OSRS curve; 25% post-99 scaling • Never resets on Rebirth).</p>
             </div>
-            <span class="mono text-[11px] osrs-text-yellow bg-[#120e09] border-2 border-[#08060a] px-2.5 py-1 rounded-sm">Liquid Gold: <strong class="osrs-text-green">${state.gold.toLocaleString()} GP</strong> • Escrow: <strong class="osrs-text-orange">${state.escrowGold.toLocaleString()} GP</strong></span>
+            <span class="mono text-[11px] osrs-text-yellow bg-[#120e09] border border-[#3d352a] px-2.5 py-1 rounded-sm">Liquid Gold: <strong class="osrs-text-green">${state.gold.toLocaleString()} GP</strong> • Escrow: <strong class="osrs-text-orange">${state.escrowGold.toLocaleString()} GP</strong></span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             ${state.goldBuffs.map((bf, bIdx) => {
               const rem = Math.max(0, bf.cost - bf.escrow), pct = Math.min(100, Math.round((bf.escrow / Math.max(1, bf.cost)) * 100)), scaledVal = getGoldBuffScaledPct(bf.id).toFixed(2);
-              return `<div data-tip-title="🪙 ${escTip(bf.name)} (Lvl ${bf.level})" data-tip-desc="Bonus: +${scaledVal}% ${escTip(bf.rateDesc || '')} | Escrow: ${bf.escrow.toLocaleString()} / ${bf.cost.toLocaleString()} GP (${pct}%) | Protected permanently across Rebirths." class="bg-gradient-to-b from-[#2b241b] to-[#1a1510] border-2 border-[#08060a] hover:border-[#ffe84d] shadow-[inset_1px_1px_0_rgba(148,132,104,0.34),2px_2px_0_#060408] p-2.5 rounded-sm flex flex-col justify-between gap-1.5"><div><div class="flex items-center justify-between gap-1"><span class="font-extrabold osrs-text-yellow text-[11.5px] truncate">${bf.name}</span><span class="mono text-[10.5px] osrs-text-green font-extrabold bg-[#110d09] border border-[#08060a] px-1.5 py-0.5 rounded-sm">Lv ${bf.level}</span></div><div class="text-[10px] osrs-text-orange mono font-bold mt-0.5">+${scaledVal}% (${bf.rateDesc || ''})</div></div><div class="space-y-1.5"><div class="w-full h-2 bg-[#0a0806] border-2 border-[#08060a] rounded-sm overflow-hidden"><div class="h-full bg-[#ffaa33]" style="width:${pct}%"></div></div><button onclick="contributeGoldBuff(${bIdx})" class="w-full ink-btn py-1 text-[10px] font-extrabold ${state.gold >= rem ? 'osrs-text-green' : ''}">Deposit (${rem.toLocaleString()} GP left)</button></div></div>`;
+              return `<div data-tip-title="🪙 ${escTip(bf.name)} (Lvl ${bf.level})" data-tip-desc="Bonus: +${scaledVal}% ${escTip(bf.rateDesc || '')} | Escrow: ${bf.escrow.toLocaleString()} / ${bf.cost.toLocaleString()} GP (${pct}%) | Protected permanently across Rebirths." class="ink-card hover:border-[#6e604b] p-2.5 flex flex-col justify-between gap-1.5 transition"><div><div class="flex items-center justify-between gap-1"><span class="font-extrabold osrs-text-yellow text-[11.5px] truncate">${bf.name}</span><span class="mono text-[10.5px] osrs-text-green font-extrabold bg-[#110d09] border border-[#3d352a] px-1.5 py-0.5 rounded-sm">Lv ${bf.level}</span></div><div class="text-[10px] osrs-text-orange mono font-bold mt-0.5">+${scaledVal}% (${bf.rateDesc || ''})</div></div><div class="space-y-1.5"><div class="w-full h-2 bg-[#0a0806] border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-[#ffaa33]" style="width:${pct}%"></div></div><button onclick="contributeGoldBuff(${bIdx})" class="w-full ink-btn py-1 text-[10px] font-extrabold ${state.gold >= rem ? 'osrs-text-green' : ''}">Deposit (${rem.toLocaleString()} GP left)</button></div></div>`;
             }).join('')}
           </div>
         </div>
@@ -3798,7 +3868,7 @@ function renderSkillsTab() {
             ${SKILLS_LIST.map(sk => {
               const sData = state.skills[sk.id] || { level: 1, xp: 0 }, curBase = xpForLevel(sData.level), nextReq = xpForLevel(sData.level + 1);
               const pct = Math.min(100, Math.max(0, Math.round(((sData.xp - curBase) / Math.max(1, nextReq - curBase)) * 100))), eff = effectiveScaledLevel(sData.level).toFixed(1);
-              return `<div onclick="openSkillWikiPage('${sk.id}')" data-tip-title="${sk.icon} ${escTip(sk.name)} (Lvl ${sData.level})" data-tip-desc="XP: ${sData.xp.toLocaleString()} / ${nextReq.toLocaleString()} • Effective Scaled Lvl: ${eff} • ${escTip(sk.desc)} — Click to open ${escTip(sk.name)} Wiki page." class="bg-gradient-to-b from-[#2b241b] to-[#1a1510] border-2 border-[#08060a] hover:border-[#ffe84d] shadow-[inset_1px_1px_0_rgba(148,132,104,0.36),inset_-1px_-1px_0_rgba(8,6,10,0.85),2px_2px_0_#060408] p-2.5 rounded-sm space-y-1.5 cursor-pointer transition"><div class="flex items-center justify-between gap-1"><span class="font-extrabold osrs-text-yellow text-[11.5px] truncate">${sk.icon} ${sk.name}</span><span class="mono font-extrabold osrs-text-green text-[11.5px] bg-[#110d09] border border-[#08060a] px-1.5 py-0.5 rounded-sm">${sData.level}</span></div><div class="w-full h-2 bg-[#0a0806] border-2 border-[#08060a] rounded-sm overflow-hidden"><div class="h-full bg-[#22c55e]" style="width:${pct}%"></div></div><div class="flex justify-between text-[9.5px] mono text-[#e6d7ba]"><span>${sData.xp.toLocaleString()} XP</span><span class="font-bold osrs-text-yellow">${pct}%</span></div></div>`;
+              return `<div onclick="openSkillWikiPage('${sk.id}')" data-tip-title="${sk.icon} ${escTip(sk.name)} (Lvl ${sData.level})" data-tip-desc="XP: ${sData.xp.toLocaleString()} / ${nextReq.toLocaleString()} • Effective Scaled Lvl: ${eff} • ${escTip(sk.desc)} — Click to open ${escTip(sk.name)} Wiki page." class="ink-card hover:border-[#6e604b] p-2.5 space-y-1.5 cursor-pointer transition"><div class="flex items-center justify-between gap-1"><span class="font-extrabold osrs-text-yellow text-[11.5px] truncate">${sk.icon} ${sk.name}</span><span class="mono font-extrabold osrs-text-green text-[11.5px] bg-[#110d09] border border-[#3d352a] px-1.5 py-0.5 rounded-sm">${sData.level}</span></div><div class="w-full h-2 bg-[#0a0806] border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-[#22c55e]" style="width:${pct}%"></div></div><div class="flex justify-between text-[9.5px] mono text-[#e6d7ba]"><span>${sData.xp.toLocaleString()} XP</span><span class="font-bold osrs-text-yellow">${pct}%</span></div></div>`;
             }).join('')}
           </div>
         </div>
@@ -4138,14 +4208,14 @@ function renderCrucibleMutationsPanel(inModal = false) {
   if (typeof applyExpandedRacesAndMutationsCatalog === 'function') applyExpandedRacesAndMutationsCatalog();
   if (typeof handleCrucibleMutationAction === 'function') handleCrucibleMutationAction('INIT_HOOKS');
   const slyJoined = Boolean(state.guildJoined?.slayers);
-  const lockNote = !slyJoined ? `<div class="bg-[#211510] border-2 border-black px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200"><span>🔒 <strong>Slayer's Guild Exclusive:</strong> Enlist in the Open-Enrollment <strong>Slayer's Guild</strong> (SW Calderon Lodge) to initiate all 16 Crucible Rites.</span><button onclick="joinGuild('slayers')" class="ink-btn px-3 py-1 text-[10px] font-extrabold tab-active">⚔️ Enlist in Slayer's Guild</button></div>` : '';
+  const lockNote = !slyJoined ? `<div class="bg-[#211510] border border-[#3d352a] px-3 py-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200"><span>🔒 <strong>Slayer's Guild Exclusive:</strong> Enlist in the Open-Enrollment <strong>Slayer's Guild</strong> (SW Calderon Lodge) to initiate all 16 Crucible Rites.</span><button onclick="joinGuild('slayers')" class="ink-btn px-3 py-1 text-[10px] font-extrabold tab-active">⚔️ Enlist in Slayer's Guild</button></div>` : '';
   const ms = window.ensureMutationState(), cat = window.CRUCIBLE_MUTATIONS_CATALOG || [], apexList = window.APEX_DUAL_MUTATIONS || [], ev = window.evaluateActiveMutations();
   const flt = state.mutationFilterView || 'all', mFlag = inModal ? 'true' : 'false';
   const slotCardHtml = [0, 1].map(sIdx => {
     const sId = ms.activeStrains[sIdx], sObj = sId ? cat.find(c => c.id === sId) : null;
     const sTipT = sObj ? String(sObj.name + ' (Rite Slot #' + (sIdx + 1) + ')').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') : ('Rite Slot #' + (sIdx + 1));
     const sTipD = sObj ? String('Blessing: ' + sObj.blessingDesc + ' • Curse: ' + sObj.curseDesc).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') : 'Complete an Initiation Rite and hunt 120 Vector Monsters to splice a Crucible Rite here.';
-    return `<div data-tip-title="${sTipT}" data-tip-desc="${sTipD}" class="bg-[#120f0b] border-2 ${sObj ? 'border-[#d4af37]' : 'border-black'} p-2.5 rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[9.5px] uppercase mono text-[#9e927f] font-bold">Rite Slot #${sIdx + 1} ${sObj ? (ev.count === 2 ? '• 85% Dual' : '• 100% Solo') : ''}</div><div class="font-extrabold text-[#f3ead8] text-xs truncate">${sObj ? `${sObj.icon} ${sObj.name}` : 'Empty Mortal Marrow'}</div><div class="text-[10px] text-[#b8ae9c] truncate">${sObj ? sObj.blessingDesc : 'Complete a Rite & hunt Vector Monsters to splice a strain.'}</div></div>${sObj ? `<button onclick="triggerUiMutationAction('PURGE', '${sObj.id}', ${sIdx}, ${mFlag})" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300 shrink-0">🧼 Purge</button>` : ''}</div>`;
+    return `<div data-tip-title="${sTipT}" data-tip-desc="${sTipD}" class="bg-[#120f0b] border ${sObj ? 'border-[#d4af37]/70' : 'border-[#3d352a]'} p-2.5 rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[9.5px] uppercase mono text-[#9e927f] font-bold">Rite Slot #${sIdx + 1} ${sObj ? (ev.count === 2 ? '• 85% Dual' : '• 100% Solo') : ''}</div><div class="font-extrabold text-[#f3ead8] text-xs truncate">${sObj ? `${sObj.icon} ${sObj.name}` : 'Empty Mortal Marrow'}</div><div class="text-[10px] text-[#b8ae9c] truncate">${sObj ? sObj.blessingDesc : 'Complete a Rite & hunt Vector Monsters to splice a strain.'}</div></div>${sObj ? `<button onclick="triggerUiMutationAction('PURGE', '${sObj.id}', ${sIdx}, ${mFlag})" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300 shrink-0">🧼 Purge</button>` : ''}</div>`;
   }).join('');
   const filteredList = cat.filter(m => {
     const unlocked = !!ms.unlockedStrains[m.id], riteDone = !!ms.completedRites[m.id], ready = typeof window.checkMutationRiteEligibility === 'function' ? window.checkMutationRiteEligibility(m.id) : false;
@@ -4154,13 +4224,13 @@ function renderCrucibleMutationsPanel(inModal = false) {
   const unlockedCount = cat.filter(m => ms.unlockedStrains[m.id]).length, ritesCount = cat.filter(m => ms.completedRites[m.id]).length;
   return `<div class="space-y-2.5 text-xs">
     ${lockNote}
-    <div class="bg-[#120f0b] border-2 border-black p-3 rounded-sm space-y-2 ${!slyJoined ? 'opacity-55 grayscale' : ''}">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8] text-[12px]">🧬 Vessel: ${ev.chimeraName}</div><div class="text-[10.5px] text-[#b8ae9c]">${ev.apexMatch ? `★ Apex Chimera: ${ev.apexMatch.bonusDesc}` : "Slayer's Guild Crucible Rites • Up to 2 Active Strains (120 Dual-Strain Chimeras)."}</div></div><div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] mono text-emerald-300 font-bold">Rites ${ritesCount}/16 • Strains ${unlockedCount}/16</span><button onclick="triggerUiMutationAction('TOGGLE_HUNT', '', 0, ${mFlag})" data-tip-title="Vector Monster Hunt" data-tip-desc="When ON, slaying Vector Monsters on a completed Rite's floors tallies progress toward unlocking that Strain." class="ink-btn px-2 py-1 text-[10px] font-bold ${ms.huntEnabled !== false ? 'tab-active' : 'text-[#c9bfa9]'}">🩸 Hunt: ${ms.huntEnabled !== false ? 'ON' : 'OFF'}</button><button onclick="purgeAllActiveMutations()" data-tip-title="Purge All Active Rites" data-tip-desc="Clears both active Rite slots without losing your unlocked Strains." class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">🧼 Purge All</button></div></div>
+    <div class="bg-[#120f0b] border border-[#3d352a] p-3 rounded-sm space-y-2 ${!slyJoined ? 'opacity-55 grayscale' : ''}">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><div><div class="font-extrabold uppercase text-[#f3ead8] text-[12px]">🧬 Vessel: ${ev.chimeraName}</div><div class="text-[10.5px] text-[#b8ae9c]">${ev.apexMatch ? `★ Apex Chimera: ${ev.apexMatch.bonusDesc}` : "Slayer's Guild Crucible Rites • Up to 2 Active Strains (120 Dual-Strain Chimeras)."}</div></div><div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] mono text-emerald-300 font-bold">Rites ${ritesCount}/16 • Strains ${unlockedCount}/16</span><button onclick="triggerUiMutationAction('TOGGLE_HUNT', '', 0, ${mFlag})" data-tip-title="Vector Monster Hunt" data-tip-desc="When ON, slaying Vector Monsters on a completed Rite's floors tallies progress toward unlocking that Strain." class="ink-btn px-2 py-1 text-[10px] font-bold ${ms.huntEnabled !== false ? 'tab-active' : ''}">🩸 Hunt: ${ms.huntEnabled !== false ? 'ON' : 'OFF'}</button><button onclick="purgeAllActiveMutations()" data-tip-title="Purge All Active Rites" data-tip-desc="Clears both active Rite slots without losing your unlocked Strains." class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">🧼 Purge All</button></div></div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${slotCardHtml}</div>
       <details class="bg-[#16130e] border border-[#2d261c] rounded-sm px-2.5 py-1.5"><summary class="cursor-pointer font-bold text-[#c9bfa9] text-[10.5px] select-none">📖 12 Named Apex Dual-Rite Chimeras (${apexList.length})</summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2 max-h-36 overflow-y-auto pr-1">${apexList.map(ap => { const m1 = cat.find(x => x.id === ap.pair[0]), m2 = cat.find(x => x.id === ap.pair[1]), both = !!(ms.unlockedStrains[ap.pair[0]] && ms.unlockedStrains[ap.pair[1]]); return `<div class="bg-[#120f0b] border ${both ? 'border-emerald-500/60' : 'border-[#2d261c] opacity-60'} p-2 rounded-sm text-[10px]"><div class="font-bold text-[#f3ead8]">${m1 ? m1.icon : ''}${m2 ? m2.icon : ''} ${ap.name} ${both ? '✓' : ''}</div><div class="text-[#b8ae9c]">${ap.bonusDesc}</div></div>`; }).join('')}</div></details>
     </div>
-    <div class="flex flex-wrap gap-1">${[{ k: 'all', lbl: `All (${cat.length})` }, { k: 'ready', lbl: 'Available / Hunting' }, { k: 'unlocked', lbl: `Unlocked (${unlockedCount})` }].map(b => `<button onclick="setMutationFilterView('${b.k}', ${mFlag})" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${flt === b.k ? 'tab-active' : 'text-[#d8cfc0]'}">${b.lbl}</button>`).join('')}</div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${filteredList.map(m => { const riteDone = !!ms.completedRites[m.id], unlocked = !!ms.unlockedStrains[m.id], riteEligible = typeof window.checkMutationRiteEligibility === 'function' ? window.checkMutationRiteEligibility(m.id) : false; const activeSlot = ms.activeStrains[0] === m.id ? 1 : (ms.activeStrains[1] === m.id ? 2 : 0), vKills = ms.strainKills?.[m.id] || 0, firstRm = m.vectorRooms[0] || 1, unavailable = !slyJoined || (!unlocked && !riteDone && !riteEligible), mTipT = String(m.name + ' — ' + m.riteName).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'), mTipD = String('Vector Floors: ' + (m.vectorRooms || [firstRm]).join(', ') + ' • Blessing: ' + m.blessingDesc + ' • Curse: ' + m.curseDesc).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); return `<div data-tip-title="${mTipT}" data-tip-desc="${mTipD}" class="ink-card p-3 border ${activeSlot > 0 ? 'border-[#d4af37] bg-[#211b12]' : (unlocked ? 'border-emerald-500/60 bg-[#18140f]' : (unavailable ? 'border-[#332c22] bg-[#120f0b] opacity-75' : 'border-[#3d352a] bg-[#18140f]'))} rounded-sm flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#f3ead8] truncate">${m.icon} ${m.name}</span><span class="text-[9.5px] mono font-bold ${unlocked ? 'text-emerald-300' : (riteEligible ? 'text-amber-300' : 'text-[#9e927f]')}">${activeSlot > 0 ? `● SLOT #${activeSlot}` : unlocked ? '✓ UNLOCKED' : riteDone ? `HUNT ${vKills}/120` : riteEligible ? '★ RITE READY' : '🔒 LOCKED'}</span></div><div class="text-[10.5px] text-[#d8cfc0]"><strong>${m.riteName}:</strong> ${m.riteReqDesc}</div><div class="text-[10.5px] text-emerald-300">${m.blessingDesc}</div><div class="text-[10px] text-rose-300">${m.curseDesc}</div></div><div class="flex gap-1.5 pt-2 border-t border-[#2d261c]">${!riteDone ? `<button onclick="triggerUiMutationAction('COMPLETE_RITE', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2.5 text-[10px] font-bold flex-1 ${riteEligible ? 'tab-active' : 'text-zinc-400'}">${riteEligible ? '🕯️ Complete Initiation Rite ✓' : '🔒 Requirements Unmet'}</button>` : !unlocked ? `<button onclick="triggerUiMutationAction('HUNT_VECTOR', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2.5 text-[10px] font-bold flex-1 tab-active">🩸 Hunt Vectors (Fl. ${firstRm} • ${vKills}/120)</button>` : `<button onclick="triggerUiMutationAction('SPLICE', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2 text-[10px] font-bold flex-1 ${activeSlot === 1 ? 'tab-active' : 'text-[#e6dcc8]'}">${activeSlot === 1 ? '● Slot #1' : 'Splice #1'}</button><button onclick="triggerUiMutationAction('SPLICE', '${m.id}', 1, ${mFlag})" class="ink-btn py-1.5 px-2 text-[10px] font-bold flex-1 ${activeSlot === 2 ? 'tab-active' : 'text-[#e6dcc8]'}">${activeSlot === 2 ? '● Slot #2' : 'Splice #2'}</button>`}</div></div>`; }).join('')}</div>
+    <div class="flex flex-wrap gap-1">${[{ k: 'all', lbl: `All (${cat.length})` }, { k: 'ready', lbl: 'Available / Hunting' }, { k: 'unlocked', lbl: `Unlocked (${unlockedCount})` }].map(b => `<button onclick="setMutationFilterView('${b.k}', ${mFlag})" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${flt === b.k ? 'tab-active' : ''}">${b.lbl}</button>`).join('')}</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${filteredList.map(m => { const riteDone = !!ms.completedRites[m.id], unlocked = !!ms.unlockedStrains[m.id], riteEligible = typeof window.checkMutationRiteEligibility === 'function' ? window.checkMutationRiteEligibility(m.id) : false; const activeSlot = ms.activeStrains[0] === m.id ? 1 : (ms.activeStrains[1] === m.id ? 2 : 0), vKills = ms.strainKills?.[m.id] || 0, firstRm = m.vectorRooms[0] || 1, unavailable = !slyJoined || (!unlocked && !riteDone && !riteEligible), mTipT = String(m.name + ' — ' + m.riteName).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'), mTipD = String('Vector Floors: ' + (m.vectorRooms || [firstRm]).join(', ') + ' • Blessing: ' + m.blessingDesc + ' • Curse: ' + m.curseDesc).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); return `<div data-tip-title="${mTipT}" data-tip-desc="${mTipD}" class="ink-card p-3 border ${activeSlot > 0 ? 'border-[#d4af37] bg-[#211b12]' : (unlocked ? 'border-emerald-500/60 bg-[#18140f]' : (unavailable ? 'border-[#332c22] bg-[#120f0b] opacity-75' : 'border-[#3d352a] bg-[#18140f]'))} rounded-sm flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#f3ead8] truncate">${m.icon} ${m.name}</span><span class="text-[9.5px] mono font-bold ${unlocked ? 'text-emerald-300' : (riteEligible ? 'text-amber-300' : 'text-[#9e927f]')}">${activeSlot > 0 ? `● SLOT #${activeSlot}` : unlocked ? '✓ UNLOCKED' : riteDone ? `HUNT ${vKills}/120` : riteEligible ? '★ RITE READY' : '🔒 LOCKED'}</span></div><div class="text-[10.5px] text-[#d8cfc0]"><strong>${m.riteName}:</strong> ${m.riteReqDesc}</div><div class="text-[10.5px] text-emerald-300">${m.blessingDesc}</div><div class="text-[10px] text-rose-300">${m.curseDesc}</div></div><div class="flex gap-1.5 pt-2 border-t border-[#2d261c]">${!riteDone ? `<button onclick="triggerUiMutationAction('COMPLETE_RITE', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2.5 text-[10px] font-bold flex-1 ${riteEligible ? 'tab-active' : 'opacity-75'}">${riteEligible ? '🕯️ Complete Initiation Rite ✓' : '🔒 Requirements Unmet'}</button>` : !unlocked ? `<button onclick="triggerUiMutationAction('HUNT_VECTOR', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2.5 text-[10px] font-bold flex-1 tab-active">🩸 Hunt Vectors (Fl. ${firstRm} • ${vKills}/120)</button>` : `<button onclick="triggerUiMutationAction('SPLICE', '${m.id}', 0, ${mFlag})" class="ink-btn py-1.5 px-2 text-[10px] font-bold flex-1 ${activeSlot === 1 ? 'tab-active' : ''}">${activeSlot === 1 ? '● Slot #1' : 'Splice #1'}</button><button onclick="triggerUiMutationAction('SPLICE', '${m.id}', 1, ${mFlag})" class="ink-btn py-1.5 px-2 text-[10px] font-bold flex-1 ${activeSlot === 2 ? 'tab-active' : ''}">${activeSlot === 2 ? '● Slot #2' : 'Splice #2'}</button>`}</div></div>`; }).join('')}</div>
   </div>`;
 }
 
@@ -4172,11 +4242,11 @@ function renderQuestsTab() {
   const activeMini = state.questMiniTab === 'collections' ? 'collections' : (state.questMiniTab === 'rites' ? 'rites' : 'milestones');
   const dotSpan = dots.questsMilestones ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 align-middle animate-pulse"></span>' : '';
   const miniNavHtml = state.classicUiMode ? `
-    <div class="ink-card p-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-[#060408] shadow-[3px_3px_0_#060408] bg-[#16130e]">
+    <div class="ink-card p-2.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <button onclick="setQuestMiniTab('milestones')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'milestones' ? 'tab-active' : 'text-[#d8cfc0]'}">📜 Milestones (${claimedMqCount}/${mqList.length})${dotSpan}</button>
-        <button onclick="setQuestMiniTab('rites')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'rites' ? 'tab-active' : 'text-[#d8cfc0]'}">🔥 Crucible Rites</button>
-        <button onclick="setQuestMiniTab('collections')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'collections' ? 'tab-active' : 'text-[#d8cfc0]'}">📖 Collections (${colSummary.discoveredCount}/${colSummary.totalCount})</button>
+        <button onclick="setQuestMiniTab('milestones')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'milestones' ? 'tab-active' : ''}">📜 Milestones (${claimedMqCount}/${mqList.length})${dotSpan}</button>
+        <button onclick="setQuestMiniTab('rites')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'rites' ? 'tab-active' : ''}">🔥 Crucible Rites</button>
+        <button onclick="setQuestMiniTab('collections')" class="ink-btn px-3.5 py-1.5 font-extrabold uppercase ${activeMini === 'collections' ? 'tab-active' : ''}">📖 Collections (${colSummary.discoveredCount}/${colSummary.totalCount})</button>
       </div>
       <span class="text-[10.5px] mono text-[#9e927f]">Guilds &amp; Wayshrines -&gt; Map • Covenants -&gt; Basilica Crypt</span>
     </div>` : '';
@@ -4185,7 +4255,7 @@ function renderQuestsTab() {
     return `<div class="space-y-3 text-xs select-none">${miniNavHtml}${ritesHtml}</div>`;
   }
   if (activeMini === 'collections') {
-    return `<div class="space-y-3 text-xs select-none">${miniNavHtml}${state.bagAutoArtisanMode ? `<div class="ink-card px-3 py-2 border-2 border-amber-400 shadow-[3px_3px_0_#060408] bg-[#211b12] flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-[#f3ead8]">⚙️ <strong>Auto-Artisan is ON:</strong> Incoming Stones &amp; Wild Pets vaporize into Dust before entering your Bag, pausing new Collection discoveries.</span><button onclick="toggleBagAutoArtisanMode()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-emerald-300">Turn OFF</button></div>` : ''}${renderQuestCollectionsSubTab()}</div>`;
+    return `<div class="space-y-3 text-xs select-none">${miniNavHtml}${state.bagAutoArtisanMode ? `<div class="ink-card px-3 py-2 border-amber-400/70 bg-[#211b12] flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-[#f3ead8]">⚙️ <strong>Auto-Artisan is ON:</strong> Incoming Stones &amp; Wild Pets vaporize into Dust before entering your Bag, pausing new Collection discoveries.</span><button onclick="toggleBagAutoArtisanMode()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-emerald-300">Turn OFF</button></div>` : ''}${renderQuestCollectionsSubTab()}</div>`;
   }
   const mastPct = typeof window.computeCompendiumMasteryBonus === 'function' ? window.computeCompendiumMasteryBonus() : 0;
   const tierLabels = ['Tier I — UI & Crucible Onboarding', 'Tier II — Early Gathering, Alchemy & Guilds', 'Tier III — Mid-Game Reaches, Dungeons & Duels', 'Tier IV — High Crater, Cabins & Dark Orders', 'Tier V — Endgame Threshold & Sovereign Mastery'];
@@ -4197,18 +4267,18 @@ function renderQuestsTab() {
   return `
     <div class="space-y-3 text-xs">
       ${miniNavHtml}
-      <div class="ink-card p-3 border-2 border-[#060408] shadow-[3px_3px_0_#060408] bg-[#16130e] flex flex-wrap items-center justify-between gap-2">
+      <div class="ink-card p-3 flex flex-wrap items-center justify-between gap-2">
         <div><div class="text-[12.5px] font-extrabold uppercase text-[#f3ead8]">📜 Tiered Account Milestone Quests (${claimedMqCount}/${mqList.length})</div><p class="text-[11px] text-[#b8ae9c]">Begins with essential UI onboarding and scales to Floor 99 &amp; Rebirth milestones.</p></div>
         <span class="text-[11px] mono text-emerald-300 font-bold">Compendium Mastery: +${mastPct.toFixed(2)}% All-Stats</span>
       </div>
       ${grouped.map(grp => `
         <div class="space-y-2">
-          <div class="flex items-center justify-between border-b-2 border-[#060408] pb-1 px-0.5"><span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#d8cfc0]">${grp.heading}</span><span class="text-[10px] mono text-[#9e927f]">${grp.items.filter(q => state.milestoneQuestsClaimed?.[q.id]).length}/${grp.items.length}</span></div>
+          <div class="flex items-center justify-between border-b border-[#3a342c] pb-1 px-0.5"><span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#d8cfc0]">${grp.heading}</span><span class="text-[10px] mono text-[#9e927f]">Milestones ${grp.items.filter(q => state.milestoneQuestsClaimed?.[q.id]).length}/${grp.items.length}</span></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             ${grp.items.map(mq => {
               const stInfo = typeof window.getMilestoneQuestStatus === 'function' ? window.getMilestoneQuestStatus(mq.id) : { eligible: false, claimed: Boolean(state.milestoneQuestsClaimed?.[mq.id]), progressTxt: '' };
               const claimed = Boolean(stInfo.claimed), ready = !claimed && Boolean(stInfo.eligible);
-              return `<div class="bg-gradient-to-b from-[#2b241b] to-[#1a1510] p-3 border-2 ${claimed ? 'border-emerald-500 shadow-[inset_1px_1px_0_rgba(52,255,150,0.34),2px_2px_0_#060408]' : (ready ? 'border-[#ffe84d] shadow-[inset_1px_1px_0_rgba(255,232,77,0.45),2px_2px_0_#060408]' : 'border-[#08060a] shadow-[inset_1px_1px_0_rgba(148,132,104,0.30),2px_2px_0_#060408]')} rounded-sm flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#fff6e5]">${mq.name}</span><span class="text-[9.5px] mono font-extrabold px-1.5 py-0.5 rounded-sm bg-[#110d09] border border-[#08060a] ${claimed ? 'osrs-text-green' : (ready ? 'osrs-text-yellow' : 'text-[#cbbca2]')}">${claimed ? '✓ COMPLETED' : (ready ? '● CLAIM READY' : (stInfo.progressTxt || 'LOCKED'))}</span></div><div class="text-[11px] text-[#e6d7ba]">${mq.reqDesc}</div><div class="text-[10.5px] mono font-bold osrs-text-green">Reward: ${mq.rewardDesc}</div></div><button onclick="claimMilestoneQuestCard('${mq.id}')" class="ink-btn py-1.5 px-2.5 text-[10.5px] font-extrabold ${claimed ? 'osrs-text-green opacity-80' : (ready ? 'tab-active' : 'text-[#d8cbb4]')}">${claimed ? '✓ Reward Claimed' : (ready ? '🏆 Claim Milestone Reward' : '🔒 ' + (stInfo.progressTxt || 'Requirements Unmet'))}</button></div>`;
+              return `<div class="ink-card p-3 ${claimed ? 'border-emerald-500/70' : (ready ? 'border-[#d4af37]/70 bg-[#211b12]' : '')} flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#fff6e5]">${mq.name}</span><span class="text-[9.5px] mono font-extrabold px-1.5 py-0.5 rounded-sm bg-[#110d09] border border-[#3d352a] ${claimed ? 'osrs-text-green' : (ready ? 'osrs-text-yellow' : 'text-[#cbbca2]')}">${claimed ? '✓ COMPLETED' : (ready ? '● CLAIM READY' : (stInfo.progressTxt || 'LOCKED'))}</span></div><div class="text-[11px] text-[#e6d7ba]">${mq.reqDesc}</div><div class="text-[10.5px] mono font-bold osrs-text-green">Reward: ${mq.rewardDesc}</div></div><button onclick="claimMilestoneQuestCard('${mq.id}')" class="ink-btn py-1.5 px-2.5 text-[10.5px] font-extrabold ${claimed ? 'osrs-text-green opacity-80' : (ready ? 'tab-active' : '')}">${claimed ? '✓ Reward Claimed' : (ready ? '🏆 Claim Milestone Reward' : '🔒 ' + (stInfo.progressTxt || 'Requirements Unmet'))}</button></div>`;
             }).join('')}
           </div>
         </div>`).join('')}
@@ -4649,7 +4719,7 @@ function renderMarketTab() {
       const visSlots = getMarketSellableItemsForSource(src === 'bank' ? 'bank_visual' : 'bag_visual').filter(s => !pSearch || s.empty || String(s.name || '').toLowerCase().includes(pSearch));
       pickerModalHtml = `
         <div class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3" onclick="if(event.target===this) setMarketUiControl('close_picker')">
-          <div class="ink-card w-full max-w-2xl max-h-[82vh] flex flex-col p-3 border-2 border-amber-500/80 bg-[#120f0b] shadow-[4px_4px_0_#060408] space-y-2.5">
+          <div class="ink-card w-full max-w-2xl max-h-[82vh] flex flex-col p-3 border border-[#d4af37]/70 bg-[#120f0b] space-y-2.5">
             <div class="flex items-center justify-between border-b border-[#4a4336] pb-1.5">
               <div><h3 class="font-extrabold uppercase osrs-text-yellow">${src === 'bag' ? '🎒 Select Item from 28-Slot Bag' : '🏦 Select Item from Unified Bank &amp; Dust Vault'}</h3><div class="text-[10px] text-amber-200/75">Click any tradable item to select it • Soulbound &amp; Home-Forged Weapon items are locked</div></div>
               <button onclick="setMarketUiControl('close_picker')" class="ink-btn px-2.5 py-1 font-extrabold text-rose-300">✕ Close</button>
@@ -4664,7 +4734,7 @@ function renderMarketTab() {
       const catList = buyCatalog.filter(c => (pCat === 'all' || c.cat === pCat) && (!pSearch || c.name.toLowerCase().includes(pSearch)));
       pickerModalHtml = `
         <div class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3" onclick="if(event.target===this) setMarketUiControl('close_picker')">
-          <div class="ink-card w-full max-w-2xl max-h-[82vh] flex flex-col p-3 border-2 border-sky-400/80 bg-[#120f0b] shadow-[4px_4px_0_#060408] space-y-2">
+          <div class="ink-card w-full max-w-2xl max-h-[82vh] flex flex-col p-3 border border-sky-400/60 bg-[#120f0b] space-y-2">
             <div class="flex items-center justify-between border-b border-[#4a4336] pb-1.5">
               <div><h3 class="font-extrabold uppercase text-sky-300">📥 Select Tradable Item to Buy (${catList.length})</h3><div class="text-[10px] text-amber-200/75">Choose any tradable Stone, Herb, Secondary, Potion, Fish, Dust, or Void Cosmetic</div></div>
               <button onclick="setMarketUiControl('close_picker')" class="ink-btn px-2.5 py-1 font-extrabold text-rose-300">✕ Close</button>
@@ -4687,7 +4757,7 @@ function renderMarketTab() {
   return `
     <div class="space-y-3 text-xs">
       ${pickerModalHtml}
-      <div class="ink-card p-2.5 border-2 ${atGe ? 'border-emerald-400 bg-emerald-950/20' : 'border-amber-500 bg-amber-950/25'} flex flex-wrap items-center justify-between gap-2">
+      <div class="ink-card p-2.5 border ${atGe ? 'border-emerald-400/60 bg-emerald-950/20' : 'border-[#d4af37]/70 bg-amber-950/25'} flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="font-extrabold uppercase ${atGe ? 'osrs-text-green' : 'osrs-text-yellow'}">${atGe ? '🏛️ Standing at Calderon Market Square — Full Trading Unlocked' : '👁️ Remote Price-Check Mode — Physical Presence Required to Trade'}</div>
           <div class="text-[10.5px] text-amber-100/85">Thieving Gold Bonus: <strong class="osrs-text-green">+${thvMultPct}% Global GP</strong> • Item-Sink Coffer: <strong class="text-amber-300 mono">${(state.geCofferGold || 0).toLocaleString()} GP</strong></div>
@@ -4706,7 +4776,7 @@ function renderMarketTab() {
               ${side === 'sell' ? `<div class="flex items-center gap-1"><span class="text-[10px] osrs-text-orange">Source:</span><button onclick="setMarketUiControl('source','bag')" class="ink-btn px-2 py-0.5 font-bold ${src === 'bag' ? 'tab-active' : ''}">🎒 Bag</button><button onclick="setMarketUiControl('source','bank')" class="ink-btn px-2 py-0.5 font-bold ${src === 'bank' ? 'tab-active' : ''}">🏦 Bank</button></div>` : `<span class="text-[10px] mono text-sky-300">Gold Escrowed Upfront</span>`}
             </div>
 
-            <button onclick="setMarketUiControl('open_picker')" class="w-full bg-[#14110c] hover:bg-[#1d1811] border-2 border-[#5b5243] p-2 rounded-sm flex items-center justify-between gap-2.5 text-left">
+            <button onclick="setMarketUiControl('open_picker')" class="w-full bg-[#14110c] hover:bg-[#1d1811] border border-[#4a4336] p-2 rounded-sm flex items-center justify-between gap-2.5 text-left">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-10 h-10 shrink-0 bg-[#0d0b08] border border-[#4a4336] rounded-sm flex items-center justify-center">${renderIcon(selected?.itemSnapshot, 'w-7 h-7')}</div>
                 <div class="min-w-0">
@@ -4749,30 +4819,30 @@ function renderMarketTab() {
             <button onclick="listMarketItem()" class="ink-btn w-full py-1.5 font-extrabold uppercase ${atGe && selected ? (side === 'buy' ? 'tab-active text-sky-200' : 'tab-active osrs-text-green') : 'opacity-60'}">${!atGe ? '🔒 Travel to Calderon Market Square to Post Offer' : side === 'buy' ? `📥 Post Buy Offer (${effQty}x @ ${taxInfo ? taxInfo.unitPrice.toLocaleString() : 0} GP)` : `📤 Post Sell Offer (${effQty}x @ ${taxInfo ? taxInfo.unitPrice.toLocaleString() : 0} GP)`}</button>
           </div>
 
-          <div class="ink-card p-3 border-2 border-[#060408] shadow-[3px_3px_0_#060408] space-y-1.5">
-            <div class="flex items-center justify-between border-b-2 border-[#060408] pb-1"><h3 class="font-extrabold uppercase text-amber-300">🏛️ Instant Market Square Commodity Stalls</h3><span class="text-[10px] mono text-stone-400">Base Tax: ${hasHalfTax ? '1%' : '2%'}</span></div>
-            <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">${state.geListings.length === 0 ? '<div class="text-center py-5 text-stone-400">No active player stall listings yet.</div>' : state.geListings.map((item, i) => `<div data-tip-title="${escQ(item.name)}" data-tip-desc="Category: ${escQ(item.cat)} • Floor: ${item.floor.toLocaleString()} GP • Stock: ${item.stock}" class="bg-gradient-to-b from-[#292219] to-[#19140f] border-2 border-[#08060a] shadow-[inset_1px_1px_0_rgba(148,132,104,0.32),2px_2px_0_#060408] p-2 rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-extrabold text-[#fff6e5] truncate">${escQ(item.name)}</div><div class="text-[10px] text-[#d8cbb4] mono">Stock: x${item.stock.toLocaleString()} • <span class="osrs-text-yellow font-bold">${item.price.toLocaleString()} GP</span></div></div><div class="flex gap-1.5 shrink-0"><button onclick="buyGeItem(${i})" class="ink-btn px-2 py-0.5 rounded-sm font-extrabold ${atGe ? 'osrs-text-yellow' : 'opacity-55'}">${atGe ? 'Buy' : '🔒'}</button><button onclick="sellGeItem(${i})" class="ink-btn px-2 py-0.5 rounded-sm font-extrabold ${atGe ? 'osrs-text-green' : 'opacity-55'}">${atGe ? 'Sell' : '🔒'}</button></div></div>`).join('')}</div>
+          <div class="ink-card p-3 space-y-1.5">
+            <div class="flex items-center justify-between border-b border-[#3a342c] pb-1"><h3 class="font-extrabold uppercase text-amber-300">🏛️ Instant Market Square Commodity Stalls</h3><span class="text-[10px] mono text-stone-400">Base Tax: ${hasHalfTax ? '1%' : '2%'}</span></div>
+            <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">${state.geListings.length === 0 ? '<div class="text-center py-5 text-stone-400">No active player stall listings yet.</div>' : state.geListings.map((item, i) => `<div data-tip-title="${escQ(item.name)}" data-tip-desc="Category: ${escQ(item.cat)} • Floor: ${item.floor.toLocaleString()} GP • Stock: ${item.stock}" class="ink-card p-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-extrabold text-[#fff6e5] truncate">${escQ(item.name)}</div><div class="text-[10px] text-[#d8cbb4] mono">Stock: x${item.stock.toLocaleString()} • <span class="osrs-text-yellow font-bold">${item.price.toLocaleString()} GP</span></div></div><div class="flex gap-1.5 shrink-0"><button onclick="buyGeItem(${i})" class="ink-btn px-2 py-0.5 rounded-sm font-extrabold ${atGe ? 'osrs-text-yellow' : 'opacity-55'}">${atGe ? 'Buy' : '🔒'}</button><button onclick="sellGeItem(${i})" class="ink-btn px-2 py-0.5 rounded-sm font-extrabold ${atGe ? 'osrs-text-green' : 'opacity-55'}">${atGe ? 'Sell' : '🔒'}</button></div></div>`).join('')}</div>
           </div>
         </div>
 
         <div class="lg:col-span-6">
-          <div class="ink-card p-3 border-2 border-[#060408] shadow-[3px_3px_0_#060408] space-y-2.5 h-full flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#060408] pb-1.5">
+          <div class="ink-card p-3 space-y-2.5 h-full flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3a342c] pb-1.5">
               <div><h3 class="font-extrabold uppercase osrs-text-yellow">📜 Unfilled Market Offer Log (${filteredOffers.length})</h3><div class="text-[10px] text-amber-200/75">Live player Buy/Sell order book • Fill open offers at Market Square</div></div>
             </div>
             <div class="flex flex-wrap items-center gap-1">
               ${[['all', `All (${offers.length})`], ['buy', `📥 Buy (${buyCount})`], ['sell', `📤 Sell (${sellCount})`], ['mine', `👤 Mine (${myCount})`]].map(([fid, lbl]) => `<button onclick="setMarketUiControl('log_filter','${fid}')" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${logFilter === fid ? 'tab-active' : ''}">${lbl}</button>`).join('')}
-              <input id="mktLogSearchInp" type="text" onkeydown="event.stopPropagation()" value="${escQ(state.marketLogSearch || '')}" oninput="setMarketUiControl('log_search', this.value)" placeholder="Filter item or trader..." class="flex-1 min-w-[130px] bg-[#14110c] border-2 border-[#060408] px-2 py-0.5 text-[10.5px] osrs-text-yellow" />
+              <input id="mktLogSearchInp" type="text" onkeydown="event.stopPropagation()" value="${escQ(state.marketLogSearch || '')}" oninput="setMarketUiControl('log_search', this.value)" placeholder="Filter item or trader..." class="flex-1 min-w-[130px] px-2 py-0.5 text-[10.5px] osrs-text-yellow" />
             </div>
             <div class="space-y-1.5 overflow-y-auto max-h-[460px] pr-1 flex-1">
               ${filteredOffers.length === 0 ? '<div class="text-center py-8 text-stone-400">No unfilled Market Offers match this filter.</div>' : filteredOffers.map(o => {
                 const isMine = String(o.posterName || '').toLowerCase() === myNameLow;
                 const pctDiff = Math.round(((o.unitPrice / Math.max(1, o.fairPrice || o.unitPrice)) - 1) * 100);
                 const diffStr = pctDiff === 0 ? 'Fair' : (pctDiff > 0 ? `+${pctDiff}%` : `${pctDiff}%`);
-                return `<div data-tip-title="${escQ(o.itemName)} (${o.side === 'buy' ? 'Buy Offer' : 'Sell Offer'})" data-tip-desc="Qty: x${o.qtyRemaining.toLocaleString()} • ${o.unitPrice.toLocaleString()} GP ea (${diffStr}) • Total: ${(o.unitPrice * o.qtyRemaining).toLocaleString()} GP • Poster: ${escQ(o.posterName)}" class="bg-gradient-to-b from-[#292219] to-[#19140f] border-2 ${o.side === 'buy' ? 'border-sky-500' : 'border-amber-500'} shadow-[inset_1px_1px_0_rgba(148,132,104,0.28),2px_2px_0_#060408] p-2 rounded-sm flex items-center justify-between gap-2">
+                return `<div data-tip-title="${escQ(o.itemName)} (${o.side === 'buy' ? 'Buy Offer' : 'Sell Offer'})" data-tip-desc="Qty: x${o.qtyRemaining.toLocaleString()} • ${o.unitPrice.toLocaleString()} GP ea (${diffStr}) • Total: ${(o.unitPrice * o.qtyRemaining).toLocaleString()} GP • Poster: ${escQ(o.posterName)}" class="ink-card ${o.side === 'buy' ? 'border-sky-500/70' : 'border-amber-500/70'} p-2 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <span class="px-1.5 py-0.5 rounded-sm text-[9px] font-extrabold uppercase shrink-0 ${o.side === 'buy' ? 'bg-sky-950 text-sky-300 border border-sky-400/70' : 'bg-amber-950 text-amber-300 border border-amber-400/70'}">${o.side}</span>
-                    <div class="w-8 h-8 shrink-0 bg-[#100d09] border-2 border-[#08060a] rounded-sm flex items-center justify-center">${renderIcon(o.itemSnapshot, 'w-6 h-6')}</div>
+                    <div class="w-8 h-8 shrink-0 bg-[#100d09] border border-[#3d352a] rounded-sm flex items-center justify-center">${renderIcon(o.itemSnapshot, 'w-6 h-6')}</div>
                     <div class="min-w-0">
                       <div class="font-extrabold text-[#fff6e5] truncate">${escQ(o.itemName)} <span class="mono osrs-text-yellow">x${o.qtyRemaining.toLocaleString()}</span></div>
                       <div class="text-[9.5px] mono text-[#dfd2bc] truncate">${o.unitPrice.toLocaleString()} GP ea (${diffStr}) • by ${escQ(o.posterName)}</div>
@@ -4982,6 +5052,71 @@ function attackScheduledClanBoss() {
   renderActiveTab();
 }
 
+function openStartClanPrompt() {
+  if (typeof window.startPlayerClan === 'function') {
+    window.startPlayerClan();
+    if (typeof renderActiveTab === 'function') renderActiveTab();
+    return;
+  }
+  const rawName = typeof window.prompt === 'function' ? window.prompt('Enter your new Clan name (3-24 chars):', '') : '';
+  const cleanName = String(rawName || '').trim().slice(0, 24);
+  if (!cleanName) {
+    if (typeof showToast === 'function') showToast('Clan creation cancelled — enter a clan name to start.', 'border-amber-400');
+    return;
+  }
+  if (typeof state !== 'undefined' && state && state.clan) {
+    const leaderName = String(state.identity?.name || state.activeAccountUser || 'Founder').trim() || 'Founder';
+    const todayStr = new Date().toISOString().slice(0, 10);
+    state.clan.joined = true;
+    state.clan.name = cleanName;
+    state.clan.greatHallLevel = Math.max(1, Number(state.clan.greatHallLevel) || 1);
+    state.clan.integrity = Number.isFinite(state.clan.integrity) && state.clan.integrity > 0 ? state.clan.integrity : 100;
+    state.clan.dailySharesRequired = Math.max(1, Number(state.clan.dailySharesRequired) || 1);
+    if (!Array.isArray(state.clan.roster) || state.clan.roster.length === 0) {
+      state.clan.roster = [{ name: leaderName, rankName: 'Founder', rankOrder: 1, joinDate: todayStr, streakDays: 1, active24h: true, dailyShareDone: false }];
+    }
+    state.clan.membersCount = state.clan.roster.length;
+    if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
+  }
+  if (typeof showToast === 'function') showToast(`🛡️ Started clan "${cleanName}"!`, 'border-emerald-500');
+  if (typeof renderActiveTab === 'function') renderActiveTab();
+}
+
+function toggleJoinClanBrowser() {
+  if (typeof state !== 'undefined' && state) {
+    state._showAvailableClansList = !state._showAvailableClansList;
+  }
+  if (typeof window.refreshAvailableClansList === 'function') {
+    try { window.refreshAvailableClansList(); } catch (_e) {}
+  }
+  if (typeof renderActiveTab === 'function') renderActiveTab();
+}
+
+function joinAvailableClanEntry(clanId, clanName) {
+  if (typeof window.joinPlayerClanById === 'function') {
+    window.joinPlayerClanById(clanId);
+    if (typeof renderActiveTab === 'function') renderActiveTab();
+    return;
+  }
+  const pool = [
+    ...(Array.isArray(window._rsAvailableClans) ? window._rsAvailableClans : []),
+    ...(typeof state !== 'undefined' && state && state.clan && Array.isArray(state.clan.rivals) ? state.clan.rivals.filter(r => r && !r.self) : [])
+  ];
+  const matched = pool.find(c => c && (String(c.id || c.name) === String(clanId) || String(c.name) === String(clanName)));
+  const resolvedName = String((matched && matched.name) || clanName || clanId || '').trim();
+  if (resolvedName && typeof state !== 'undefined' && state && state.clan) {
+    state.clan.joined = true;
+    state.clan.name = resolvedName;
+    state.clan.membersCount = Math.max(1, Number(matched && matched.membersCount ? matched.membersCount : (matched && matched.members ? matched.members : (state.clan.membersCount || 1))));
+    state._showAvailableClansList = false;
+    if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
+  }
+  if (typeof showToast === 'function') {
+    showToast(`🛡️ Joined clan "${resolvedName || clanId}".`, 'border-emerald-500');
+  }
+  if (typeof renderActiveTab === 'function') renderActiveTab();
+}
+
 function renderClanTab() {
   const ghLvl = state.clan.greatHallLevel || 1;
   const prestigeBonus = ghLvl > 99 ? ((ghLvl - 99) * 0.25).toFixed(2) : '0.00';
@@ -5009,14 +5144,28 @@ function renderClanTab() {
             <span class="text-base leading-none">🛡️</span>
             <div>
               <h3 class="font-extrabold uppercase osrs-text-yellow leading-tight">${state.clan.name ? escQ(state.clan.name) : 'No Clan Joined'}</h3>
-              <div class="text-[10px] text-[#b8ae9c]">${state.clan.name ? `Great Hall Lv.${ghLvl}${Number(prestigeBonus) > 0 ? ` (+${prestigeBonus}% Prestige)` : ''}` : 'No player clans exist yet.'}</div>
+              <div class="text-[10px] text-[#b8ae9c]">${state.clan.name ? `Great Hall Lv.${ghLvl}${Number(prestigeBonus) > 0 ? ` (+${prestigeBonus}% Prestige)` : ''}` : 'Start a new clan or browse live available clans.'}</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 mono text-[10px]">
-            <span class="bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-2 py-0.5 rounded-sm">Integrity <strong class="osrs-text-green">${state.clan.integrity}%</strong></span>
-            <span class="bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-2 py-0.5 rounded-sm">Upkeep <strong class="osrs-text-yellow">${state.clan.dailySharesCompleted}/${reqShares}</strong></span>
-            <span class="bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-2 py-0.5 rounded-sm">Members <strong class="text-amber-200">${sortedRoster.length}/99</strong></span>
+            ${!(state.clan && (state.clan.joined || state.clan.name)) ? `
+              <button type="button" onclick="openStartClanPrompt()" class="ink-btn px-2.5 py-1 font-extrabold uppercase tab-active osrs-text-green">🛡️ Start Clan</button>
+              <button type="button" onclick="toggleJoinClanBrowser()" class="ink-btn px-2.5 py-1 font-extrabold uppercase osrs-text-yellow">📜 Join Clan</button>
+            ` : ''}
+            <span class="bg-[#120f0b] border border-[#3d352a] px-2 py-0.5 rounded-sm">Integrity <strong class="osrs-text-green">${state.clan.integrity}%</strong></span>
+            <span class="bg-[#120f0b] border border-[#3d352a] px-2 py-0.5 rounded-sm">Upkeep <strong class="osrs-text-yellow">${state.clan.dailySharesCompleted}/${reqShares}</strong></span>
+            <span class="bg-[#120f0b] border border-[#3d352a] px-2 py-0.5 rounded-sm">Members <strong class="text-amber-200">${sortedRoster.length}/99</strong></span>
           </div>
+        </div>
+        ${!(state.clan && (state.clan.joined || state.clan.name)) && state._showAvailableClansList ? (() => {
+          const advertisedClans = Array.isArray(window._rsAvailableClans) ? window._rsAvailableClans.filter(c => c && c.name) : [];
+          const rivalClans = Array.isArray(state.clan.rivals) ? state.clan.rivals.filter(c => c && !c.self && c.name).map(c => ({ id: c.id || c.name, name: c.name, membersCount: c.members || 1 })) : [];
+          const liveClans = advertisedClans.length > 0 ? advertisedClans : rivalClans;
+          return `<div class="bg-[#14110c] border border-[#4a4336] p-2.5 rounded-sm space-y-1.5">
+            <div class="text-[10.5px] font-extrabold uppercase osrs-text-yellow">Available Live Clans (${liveClans.length})</div>
+            ${liveClans.length === 0 ? '<div class="text-[10.5px] text-[#b8ae9c]">No active player clans advertised right now.</div>' : liveClans.map(c => `<div class="flex items-center justify-between gap-2 bg-[#0e0b08] border border-[#2f291f] px-2.5 py-1.5 rounded-sm"><div class="min-w-0"><div class="font-bold osrs-text-yellow truncate">${escQ(c.name)}</div><div class="text-[9.5px] mono text-[#9e9482]">Members: ${Number(c.membersCount) || 1}/99</div></div><button type="button" onclick="joinAvailableClanEntry('${escQ(c.id || c.name)}', '${escQ(c.name)}')" class="ink-btn px-2 py-1 text-[10px] font-extrabold osrs-text-green">Join</button></div>`).join('')}
+          </div>`;
+        })() : ''}
         </div>
         ${state.classicUiMode ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-[#3d352a]">
           ${[
@@ -5024,12 +5173,12 @@ function renderClanTab() {
             { id: 'upgrades', lbl: '🧱 Fort Upgrades' },
             { id: 'boss', lbl: '🐉 Clan Boss' },
             { id: 'wars', lbl: '⚔️ Clan Wars' }
-          ].map(t => `<button onclick="state.clanSubTab='${t.id}'; renderActiveTab();" class="ink-btn py-1 px-2 font-extrabold text-center ${sub === t.id ? 'tab-active osrs-text-yellow' : 'text-[#c9bfa9]'}">${t.lbl}</button>`).join('')}
+          ].map(t => `<button onclick="state.clanSubTab='${t.id}'; renderActiveTab();" class="ink-btn py-1 px-2 font-extrabold text-center ${sub === t.id ? 'tab-active osrs-text-yellow' : ''}">${t.lbl}</button>`).join('')}
         </div>` : ''}
       </div>
 
       ${sub === 'roster' ? `
-        <div class="ink-card p-3 space-y-2 border-2 border-[#060408] ${state.clan.personalShareDonatedToday ? 'shadow-[inset_0_0_0_1px_#10b981,3px_3px_0_#060408]' : 'shadow-[inset_0_0_0_1px_#d97706,3px_3px_0_#060408]'}">
+        <div class="ink-card p-3 space-y-2 ${state.clan.personalShareDonatedToday ? 'border-emerald-500/60' : 'border-amber-500/60'}">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="font-extrabold uppercase osrs-text-yellow flex items-center gap-2">
@@ -5039,12 +5188,12 @@ function renderClanTab() {
               <div class="text-[10px] text-[#b8ae9c] mt-0.5">${inOvertime ? 'Overtime Open (Hours 23–24): Any member can top off remaining shares.' : 'Standard Window (Hours 1–22): 1 personal share per member.'}</div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button onclick="toggleUiCollapsible('clan_rules_hint')" class="ink-btn px-2 py-1 text-[10px] font-bold text-[#c9bfa9]">ℹ️ ${rulesOpen ? 'Hide Rules' : 'Upkeep Rules'}</button>
+              <button onclick="toggleUiCollapsible('clan_rules_hint')" class="ink-btn px-2 py-1 text-[10px] font-bold">ℹ️ ${rulesOpen ? 'Hide Rules' : 'Upkeep Rules'}</button>
               <button onclick="toggleClanOvertimeWindowSim()" class="ink-btn px-2 py-1 text-[10px] font-bold">${inOvertime ? '⚡ Overtime (23h)' : '🔒 Standard (19h)'}</button>
               <button onclick="donateClanDailyShare()" class="ink-btn px-3 py-1 font-extrabold uppercase tab-active osrs-text-green">${inOvertime ? '⚡ Top Off Share' : '📦 Donate Share'}</button>
             </div>
           </div>
-          <div class="w-full h-4 bg-[#120f0a] border-2 border-[#060408] shadow-[2px_2px_0_#060408] rounded-sm relative overflow-hidden">
+          <div class="w-full h-4 bg-[#120f0a] border border-[#3d352a] rounded-sm relative overflow-hidden">
             <div class="h-full bg-[#10b981]" style="width:${upkeepPct}%"></div>
             <span class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold mono text-white" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${state.clan.dailySharesCompleted} / ${reqShares} Daily Shares (${upkeepPct}%)</span>
           </div>
@@ -5059,7 +5208,7 @@ function renderClanTab() {
           <div class="space-y-1.5 max-h-[380px] overflow-y-auto pr-1">
             ${sortedRoster.length === 0 ? '<div class="text-center py-6 text-stone-400">No clan members.</div>' : sortedRoster.map(m => {
               const totalScore = computeMemberTotalContribution(m);
-              return `<div data-tip-title="${escQ(m.name)} (${escQ(m.rankName)})" data-tip-desc="${m.active24h ? 'Active within 24h' : 'Offline >24h'} • ${m.streakDays}d Streak • Daily Share: ${m.dailyShareDone ? 'Deposited' : 'Pending'} • Total: ${totalScore.toLocaleString()} pts" class="bg-[#15120d] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] hover:bg-[#1d1912] px-2.5 py-1.5 rounded-sm flex flex-wrap items-center justify-between gap-2">
+              return `<div data-tip-title="${escQ(m.name)} (${escQ(m.rankName)})" data-tip-desc="${m.active24h ? 'Active within 24h' : 'Offline >24h'} • ${m.streakDays}d Streak • Daily Share: ${m.dailyShareDone ? 'Deposited' : 'Pending'} • Total: ${totalScore.toLocaleString()} pts" class="ink-card hover:border-[#6e604b] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 transition">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-[10px] ${m.active24h ? 'osrs-text-green' : 'text-stone-500'}">${m.active24h ? '●' : '○'}</span>
                   <div class="min-w-0">
@@ -5085,7 +5234,7 @@ function renderClanTab() {
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
             ${(state.clan.fortStructures || []).map((st, idx) => `
-              <div class="bg-[#14110c] border-2 border-[#060408] p-2.5 rounded-sm shadow-[2px_2px_0_#060408] flex flex-col justify-between gap-2">
+              <div class="ink-card p-2.5 flex flex-col justify-between gap-2">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-extrabold osrs-text-yellow truncate">${escQ(st.name)}</span>
@@ -5118,7 +5267,7 @@ function renderClanTab() {
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             ${CLAN_BOSS_ANATOMY.map((sec, sIdx) => {
               const isCur = state.clan.bossStage === sIdx + 1;
-              return `<button onclick="state.clan.bossStage=${sIdx + 1}; renderActiveTab();" data-tip-title="Phase ${sIdx + 1}: ${escQ(sec.name)}" data-tip-desc="${escQ(sec.desc)}" class="p-2 rounded-sm border-2 border-[#060408] text-left transition ${isCur ? 'bg-red-950/55 shadow-[inset_0_0_0_1px_#f59e0b,2px_2px_0_#060408] osrs-text-yellow' : 'bg-[#14110c] shadow-[2px_2px_0_#060408] text-[#c9bfa9] hover:shadow-[inset_0_0_0_1px_#5b5243,2px_2px_0_#060408]'}">
+              return `<button onclick="state.clan.bossStage=${sIdx + 1}; renderActiveTab();" data-tip-title="Phase ${sIdx + 1}: ${escQ(sec.name)}" data-tip-desc="${escQ(sec.desc)}" class="ink-btn p-2 text-left transition ${isCur ? 'tab-active osrs-text-yellow' : ''}">
                 <div class="flex items-center justify-between gap-1"><span class="font-extrabold">${escQ(sec.name)}</span><span class="text-[9.5px] mono ${isCur ? 'osrs-text-orange' : 'text-stone-500'}">Phase ${sIdx + 1}</span></div>
                 <div class="text-[10px] text-[#b8ae9c] mt-0.5 line-clamp-2">${escQ(sec.desc)}</div>
               </button>`;
@@ -5126,7 +5275,7 @@ function renderClanTab() {
           </div>
 
           <div class="space-y-1.5">
-            <div class="w-full h-5 bg-[#120f0a] border-2 border-[#060408] shadow-[2px_2px_0_#060408] rounded-sm relative overflow-hidden">
+            <div class="w-full h-5 bg-[#120f0a] border border-[#3d352a] rounded-sm relative overflow-hidden">
               <div class="h-full bg-[#dc2626]" style="width:${bossPct}%"></div>
               <span class="absolute inset-0 flex items-center justify-center text-[10.5px] font-extrabold mono osrs-text-yellow" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${escQ(activeSection.name)}: ${(state.clan.bossHp || 0).toLocaleString()} / ${bossMax.toLocaleString()} HP (${bossPct}%)</span>
             </div>
@@ -5152,7 +5301,7 @@ function renderClanTab() {
             </div>
             <div class="space-y-1.5">
               ${(state.clan.rivals || []).length === 0 ? '<div class="text-center py-6 text-stone-400">No clans registered yet.</div>' : (state.clan.rivals || []).map(rv => `
-                <div class="bg-[#15120d] border-2 border-[#060408] ${rv.self ? 'shadow-[inset_0_0_0_1px_#10b981,2px_2px_0_#060408] bg-emerald-950/20' : 'shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408]'} px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-2">
+                <div class="ink-card ${rv.self ? 'border-emerald-500/60 bg-emerald-950/20' : ''} px-2.5 py-1.5 flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-extrabold osrs-text-yellow truncate">#${rv.rank} ${escQ(rv.name)}</div>
                     <div class="text-[9.5px] text-[#b8ae9c] mono">${rv.members}/99 Members • ${rv.pts.toLocaleString()} Pts</div>
@@ -5294,7 +5443,7 @@ function renderPlayerCardModal() {
     : `assets/items/${tel.weaponProfile?.itemImgFile || 'wep_melee_1.png'}`;
 
   modal.innerHTML = `
-    <div class="ink-card max-w-3xl w-full p-4 space-y-3 text-xs border-2 border-[#ffff00] max-h-[90vh] flex flex-col">
+    <div class="ink-card max-w-3xl w-full p-4 space-y-3 text-xs border border-[#d4af37]/70 max-h-[90vh] flex flex-col">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-2">
         <div>
           <h3 class="text-sm font-extrabold uppercase osrs-text-yellow">👑 Player Card — ${playerName} (Cmb ${cmbInfo.combatLevel} • ⚡ ${pr.total.toLocaleString()} CP • Total ${totalLevel})</h3>
@@ -5320,7 +5469,7 @@ function renderPlayerCardModal() {
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
             <div class="md:col-span-4 bg-[#14110c] border border-[#4a4336] rounded-sm p-2 flex flex-col items-center justify-center min-h-[175px]">
-              <img src="${heroPortraitPath}" onerror="this.style.display='none'" alt="${raceObj.name}" class="max-h-40 object-contain drop-shadow-lg" />
+              <img src="${heroPortraitPath}" onerror="this.style.display='none'" alt="${raceObj.name}" class="max-h-40 object-contain" />
               <div class="text-[10px] font-extrabold uppercase osrs-text-yellow mt-1">${raceObj.name} (${gen.toUpperCase()})</div>
               <div class="text-[9.5px] mono osrs-text-green mt-0.5">${mutEv.chimeraName}</div>
             </div>
@@ -5378,7 +5527,7 @@ function renderPlayerCardModal() {
                 </div>
               </div>
             </div>
-            <div class="bg-[#18140e] border-2 border-[#5b5243] p-3 rounded-sm space-y-2.5">
+            <div class="bg-[#18140e] border border-[#4a4336] p-3 rounded-sm space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3a3226] pb-1.5">
                 <div class="flex items-center gap-2">
                   <img src="${previewWepFile}" onerror="this.style.display='none'" class="w-6 h-6 object-contain" style="image-rendering:pixelated" />
@@ -5669,36 +5818,36 @@ function renderWikiTab() {
 
   return `
     <div style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;" class="space-y-3 text-[#e6dfd5]">
-      <div class="bg-[#211d19] px-3 py-2.5 border-2 border-[#060408] rounded-sm space-y-2.5 shadow-[3px_3px_0_#060408]">
+      <div class="ink-card bg-[#211d19] px-3 py-2.5 space-y-2.5">
         <div class="relative w-full">
-          <input id="wikiSearchInput" type="text" autocomplete="off" onkeydown="handleWikiSearchKeydown(event)" onfocus="window._wikiSearchFocused=true" onblur="window._wikiSearchFocused=false" value="${escHtml(rawQ)}" oninput="setWikiSearchInput(this.value)" placeholder="🔍 Search wiki..." class="w-full bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] focus:border-[#facc15] outline-none px-3.5 py-2 pr-8 text-[13.5px] text-[#f0e9de] placeholder-[#8f8577] rounded-sm" />
+          <input id="wikiSearchInput" type="text" autocomplete="off" onkeydown="handleWikiSearchKeydown(event)" onfocus="window._wikiSearchFocused=true" onblur="window._wikiSearchFocused=false" value="${escHtml(rawQ)}" oninput="setWikiSearchInput(this.value)" placeholder="🔍 Search wiki..." class="w-full bg-[#120f0b] border border-[#3d352a] focus:border-[#facc15] outline-none px-3.5 py-2 pr-8 text-[13.5px] text-[#f0e9de] placeholder-[#8f8577] rounded-sm" />
           ${rawQ ? `<button type="button" onclick="clearWikiSearchBox()" title="Clear search" class="absolute right-2.5 top-2 text-sm text-[#e08b8b] hover:text-red-300 font-bold">✕</button>` : ''}
         </div>
         ${q ? `<div class="pt-2 border-t border-[#363029] space-y-2"><div class="flex items-center justify-between text-[12px]"><span class="text-[#9fd6b0] font-semibold">🔎 ${smartHits.length} Match${smartHits.length === 1 ? '' : 'es'} for "${escHtml(rawQ.trim())}"</span><span class="text-[#a89e8f]">Enter to open top match • Esc to clear</span></div>${smartHits.length > 0 ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">${smartHits.slice(0, 6).map(hit => `<button type="button" onclick="selectWikiSmartResult('${escId(hit.art.id)}')" class="text-left px-3 py-2 rounded-md border transition ${activeArticle && activeArticle.id === hit.art.id ? 'bg-[#332c22] border-[#d6b669]' : 'bg-[#181512] hover:bg-[#27221d] border-[#3a342c] hover:border-[#8a7756]'}"><div class="font-semibold text-[13px] text-[#efd68f] truncate">${hit.art.icon || '📄'} ${escHtml(hit.art.shortTitle || hit.art.title)}</div>${hit.snippet ? `<div class="text-[12px] text-[#c7bfb2] truncate mt-1">${escHtml(hit.snippet)}</div>` : ''}</button>`).join('')}</div>` : ''}</div>` : ''}
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-        <div class="lg:col-span-3 bg-[#1c1916] border-2 border-[#060408] rounded-sm p-2 space-y-1.5 max-h-[680px] overflow-y-auto shadow-[3px_3px_0_#060408]">
+        <div class="lg:col-span-3 ink-card bg-[#1c1916] p-2 space-y-1.5 max-h-[680px] overflow-y-auto">
           ${visibleArticles.length === 0 ? `<div class="p-4 text-center text-[13px] text-[#b8afa2] space-y-2"><div>No matching articles.</div><button type="button" onclick="clearWikiSearchBox()" class="px-3 py-1.5 bg-[#2c261f] hover:bg-[#383128] border border-[#52493d] rounded text-[12px] text-[#efd68f] font-semibold">Reset Search</button></div>` : grouped.map(grp => {
             const hasActive = grp.items.some(x => activeArticle && x.id === activeArticle.id);
             const isCollapsed = !q && !hasActive && !!state.wikiCollapsedCats[grp.cat];
             const safeCat = escHtml(String(grp.cat || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
             return `<div class="space-y-0.5">
-              <button type="button" onclick="toggleWikiSidebarCategory('${safeCat}')" class="w-full flex items-center justify-between px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#c9b072] hover:text-[#f2de9b] bg-[#25201b] border-2 border-[#060408] shadow-[inset_0_1px_0_#3d352a,2px_2px_0_#060408] rounded-sm">
+              <button type="button" onclick="toggleWikiSidebarCategory('${safeCat}')" class="ink-btn w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider rounded-sm text-[#dfd5c5] hover:text-[#efd68f]">
                 <span>${escHtml(grp.cat)}</span>
-                <span class="text-[10px] text-[#9c9181]">${isCollapsed ? `+${grp.items.length}` : '▾'}</span>
+                <span class="text-[10px] text-[#c2b6a3]">${isCollapsed ? `+${grp.items.length}` : '▾'}</span>
               </button>
               ${isCollapsed ? '' : grp.items.map(a => {
                 const isSel = activeArticle && activeArticle.id === a.id;
                 const navTitle = a.shortTitle || String(a.title || '').split(':')[0];
-                return `<button type="button" onclick="selectWikiArticle('${escId(a.id)}')" title="${escHtml(a.title)}" class="w-full text-left px-2.5 py-1.5 rounded text-[12.5px] flex items-center gap-2 transition ${isSel ? 'bg-[#362f25] border border-[#c9a85d] text-[#f4e2a8] font-semibold' : 'hover:bg-[#2c2721] text-[#d8d0c4]'}"><span>${a.icon || '📄'}</span><span class="truncate">${escHtml(navTitle)}</span></button>`;
+                return `<button type="button" onclick="selectWikiArticle('${escId(a.id)}')" title="${escHtml(a.title)}" class="ink-btn w-full text-left px-2.5 py-1.5 rounded text-[12.5px] flex items-center gap-2 ${isSel ? 'tab-active font-bold' : 'text-[#e8e0d4]'}"><span>${a.icon || '📄'}</span><span class="truncate">${escHtml(navTitle)}</span></button>`;
               }).join('')}
             </div>`;
           }).join('')}
         </div>
 
-        <div id="osrsWikiArticleReader" class="lg:col-span-9 space-y-3 max-h-[680px] overflow-y-auto pr-1">
-          ${q && smartHits.length === 0 ? `<div class="bg-[#211d19] border-2 border-[#060408] rounded-sm p-6 text-center space-y-2.5 shadow-[4px_4px_0_#060408]"><div class="text-[15px] font-bold text-[#efd68f]">No articles matched "${escHtml(rawQ.trim())}"</div><p class="text-[13.5px] text-[#c2b9ac]">Try searching by skill name (Fishing, Thieving, Herblore), system (Market, Estates, Rites, Vocations), or zone (Calderon, Mariner's Port).</p><button type="button" onclick="clearWikiSearchBox()" class="px-3.5 py-1.5 bg-[#2d2720] hover:bg-[#3a3229] border border-[#5b5143] rounded text-[13px] text-[#efd68f] font-semibold">Clear Search</button></div>` : activeArticle ? `<article class="bg-[#201c18] border-2 border-[#060408] rounded-sm p-5 sm:p-6 space-y-4 shadow-[4px_4px_0_#060408]"><header class="border-b border-[#3a342c] pb-3"><div class="text-[11px] uppercase tracking-wider font-semibold text-[#b89f65] mb-0.5">${escHtml(activeArticle.cat || 'Wiki')}</div><h2 class="text-xl font-bold text-[#f2de9b] leading-snug">${activeArticle.icon || '📖'} ${escHtml(activeArticle.title)}</h2></header><div class="space-y-2">${formatWikiBodyToOsrsHtml(activeArticle.body, q, activeArticle.id, !!q)}</div><footer class="pt-4 border-t border-[#3a342c] flex flex-wrap items-center justify-between gap-2 text-[13px]"><div>${prevArt ? `<button type="button" onclick="selectWikiArticle('${escId(prevArt.id)}')" class="px-3.5 py-1.5 bg-[#2a251f] hover:bg-[#362f26] border border-[#4d453b] rounded text-[#efd68f] font-semibold">⬅️ ${escHtml(prevArt.shortTitle || String(prevArt.title || '').split(':')[0])}</button>` : ''}</div><div>${nextArt ? `<button type="button" onclick="selectWikiArticle('${escId(nextArt.id)}')" class="px-3.5 py-1.5 bg-[#2a251f] hover:bg-[#362f26] border border-[#4d453b] rounded text-[#efd68f] font-semibold">${escHtml(nextArt.shortTitle || String(nextArt.title || '').split(':')[0])} ➡️</button>` : ''}</div></footer></article>` : ''}
+        <div id="osrsWikiArticleReader" data-pane-size="${escHtml(document.getElementById('tabContentArea')?.dataset?.paneSize || 'wide')}" class="lg:col-span-9 space-y-3 max-h-[680px] overflow-y-auto pr-1">
+          ${q && smartHits.length === 0 ? `<div class="ink-card bg-[#211d19] p-6 text-center space-y-2.5"><div class="text-[15px] font-bold text-[#efd68f]">No articles matched "${escHtml(rawQ.trim())}"</div><p class="text-[13.5px] text-[#c2b9ac]">Try searching by skill name (Fishing, Thieving, Herblore), system (Market, Estates, Rites, Vocations), or zone (Calderon, Mariner's Port).</p><button type="button" onclick="clearWikiSearchBox()" class="ink-btn px-3.5 py-1.5 rounded text-[13px] font-semibold">Clear Search</button></div>` : activeArticle ? `<article class="ink-card bg-[#201c18] p-5 sm:p-6 space-y-4"><header class="border-b border-[#3a342c] pb-3"><div class="text-[11px] uppercase tracking-wider font-semibold text-[#b89f65] mb-0.5">${escHtml(activeArticle.cat || 'Wiki')}</div><h2 class="text-xl font-bold text-[#f2de9b] leading-snug">${activeArticle.icon || '📖'} ${escHtml(activeArticle.title)}</h2></header><div class="space-y-2">${formatWikiBodyToOsrsHtml(activeArticle.body, q, activeArticle.id, !!q)}</div><footer class="pt-4 border-t border-[#3a342c] flex flex-wrap items-center justify-between gap-2 text-[13px]"><div>${prevArt ? `<button type="button" onclick="selectWikiArticle('${escId(prevArt.id)}')" class="ink-btn px-3.5 py-1.5 rounded text-[13px] font-semibold">⬅️ ${escHtml(prevArt.shortTitle || String(prevArt.title || '').split(':')[0])}</button>` : ''}</div><div>${nextArt ? `<button type="button" onclick="selectWikiArticle('${escId(nextArt.id)}')" class="ink-btn px-3.5 py-1.5 rounded text-[13px] font-semibold">${escHtml(nextArt.shortTitle || String(nextArt.title || '').split(':')[0])} ➡️</button>` : ''}</div></footer></article>` : ''}
         </div>
       </div>
     </div>
@@ -5829,90 +5978,24 @@ function setChatTabChannel(chId) {
   if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
 }
 
-function toggleInGameHansKeyBar() {
-  window._inGameHansKeyOpen = !window._inGameHansKeyOpen;
-  if (window._inGameHansKeyOpen) window._inGameHansAlertsOpen = false;
-  renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+function toggleInGameHansKeyBar() { window._inGameHansKeyOpen = false; }
 
 function toggleInGameHansAlertsPopover() {
   window._inGameHansAlertsOpen = !window._inGameHansAlertsOpen;
-  if (window._inGameHansAlertsOpen) {
-    window._inGameHansKeyOpen = false;
-    if (typeof manageHansEventAlerts === 'function') manageHansEventAlerts('MARK_READ');
-  }
+  if (window._inGameHansAlertsOpen && typeof manageHansEventAlerts === 'function') manageHansEventAlerts('MARK_READ');
   renderActiveTab();
   if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
 }
 
-function saveInGameHansKey() {
-  const inp = document.getElementById('inGameHansKeyInp'); let cfg = { apiKey: '', model: 'gemini-4-hydrogen', thinkingMode: 'auto' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (e) {}
-  cfg.model = normalizeInGameHansModelId(cfg.model);
-  cfg.thinkingMode = (cfg.thinkingMode === 'high' || cfg.thinkingMode === 'medium' || cfg.thinkingMode === 'low') ? cfg.thinkingMode : 'auto';
-  window._hansVerifiedModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-2.5-pro']; if (inp && inp.value.trim()) { cfg.apiKey = inp.value.trim();
-    localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg)); if (window.parent && window.parent !== window) { try {
-        window.parent.postMessage({ type: 'HANS_SYNC_CONFIG', cfg }, '*');
-        window.parent.postMessage({ type: 'RUNESTONE_WORLD_CHAT_TO_HANS', chan: 'world', text: 'key: ' + cfg.apiKey }, '*'); } catch (e) {}
-    }
-    showToast('✨ Hans Gemini API Key saved (' + cfg.model + ' via x-goog-api-key header)!', 'border-emerald-400'); }
-  window._inGameHansKeyOpen = false; renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+function saveInGameHansKey() { window._inGameHansKeyOpen = false; }
 
-function setInGameHansModel(modId) {
-  let cfg = { apiKey: '', model: 'gemini-4-hydrogen', thinkingMode: 'auto' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (e) {}
-  cfg.model = normalizeInGameHansModelId(modId);
-  cfg.thinkingMode = (cfg.thinkingMode === 'high' || cfg.thinkingMode === 'medium' || cfg.thinkingMode === 'low') ? cfg.thinkingMode : 'auto';
-  window._hansVerifiedModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-2.5-pro']; localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg));
-  if (window.parent && window.parent !== window) { try { window.parent.postMessage({ type: 'HANS_SYNC_CONFIG', cfg }, '*'); } catch (e) {}
-  }
-  showToast('🤖 Hans model locked to ' + cfg.model + '!', 'border-emerald-400'); if (state.activeTab === 'chat') renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+function setInGameHansModel() {}
 
-function toggleInGameHansPointer() {
-  window._hansPointerActive = !window._hansPointerActive;
-  document.body.style.cursor = window._hansPointerActive ? 'crosshair' : '';
-  const hi = document.getElementById('hansHoverOutline');
-  if (!window._hansPointerActive && hi) hi.style.display = 'none';
-  if (window._hansPointerActive) showToast('🎯 Pointer ON: Click any UI element on screen to lock Hans onto it!', 'border-emerald-400');
-  if (state.activeTab === 'chat') renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+function toggleInGameHansPointer() { window._hansPointerActive = false; }
 
-function clearInGameHansTarget() {
-  window._hansLastPickedTarget = null;
-  if (state.activeTab === 'chat') renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+function clearInGameHansTarget() { window._hansLastPickedTarget = null; }
 
-async function toggleInGameHansVisionSnap(modeArg) {
-  const wantMode = modeArg || 'active';
-  if (window._inGameHansPendingSnap && window._inGameHansPendingSnap.mode === wantMode) {
-    window._inGameHansPendingSnap = null;
-    if (state.activeTab === 'chat') renderActiveTab();
-    if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-    return;
-  }
-  if (typeof window.captureInGameHansVision !== 'function') {
-    await callInGameHansGemini('', {}).catch(() => {});
-  }
-  if (typeof window.captureInGameHansVision === 'function') {
-    const snap = await window.captureInGameHansVision({ mode: wantMode });
-    if (snap && snap.base64) {
-      snap.mode = wantMode;
-      window._inGameHansPendingSnap = snap;
-      showToast('📸 Vision Armed: ' + (snap.label || 'Screen Snapshot') + ' — ask Hans anything in Chat!', 'border-emerald-400');
-    } else {
-      showToast(wantMode === 'external' ? '⚠️ Load hans_extension to snap external tabs.' : '⚠️ Screen capture unavailable.', 'border-amber-400');
-    }
-  }
-  if (state.activeTab === 'chat') renderActiveTab();
-  if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
-}
+async function toggleInGameHansVisionSnap() { window._inGameHansPendingSnap = null; }
 
 function quickAddHansAlertFromUi(presetKey) {
   if (typeof manageHansEventAlerts !== 'function') return;
@@ -5967,27 +6050,10 @@ function toggleHansRareDropWebhookFromUi(checked) {
   manageHansEventAlerts('SAVE_WEBHOOK', { rareDropWebhook: Boolean(checked) });
 }
 
-function applySavedHansUiRules(rulesArr, syncParent = false) {
-  if (Array.isArray(rulesArr)) {
-    window._hansUiCustomRules = rulesArr;
-    localStorage.setItem('rs_hans_ui_rules_v1', JSON.stringify(rulesArr));
-    if (syncParent && window.parent && window.parent !== window) {
-      try { window.parent.postMessage({ type: 'RUNESTONE_SYNC_HANS_STATE', rules: rulesArr }, '*'); } catch (e) {}
-    }
-  }
-  let styleTag = document.getElementById('hansLiveCustomCss');
-  if (!styleTag) {
-    styleTag = document.createElement('style'); styleTag.id = 'hansLiveCustomCss'; document.head.appendChild(styleTag);
-  }
-  const cssLines = [];
-  (window._hansUiCustomRules || []).forEach(r => {
-    if (r && r.css && r.selector) cssLines.push(r.selector + ' { ' + r.css + ' }');
-    if (r && r.text !== undefined && r.selector) {
-      try { document.querySelectorAll(r.selector).forEach(el => { if (el.children.length === 0) el.textContent = r.text; }); } catch (e) {}
-    }
-  });
-  const nextCss = cssLines.join('\n');
-  if (styleTag.textContent !== nextCss) styleTag.textContent = nextCss;
+function applySavedHansUiRules() {
+  window._hansUiCustomRules = [];
+  const styleTag = document.getElementById('hansLiveCustomCss');
+  if (styleTag) styleTag.textContent = '';
 }
 
 function ensureInGameHansBridge() {
@@ -5997,70 +6063,58 @@ function ensureInGameHansBridge() {
   window.askRuneStoneDiscordBridge = askRuneStoneDiscordBridge;
   if (typeof manageHansEventAlerts === 'function') manageHansEventAlerts('BOOT');
   try {
-    const rawCfg = localStorage.getItem('rs_hans_gemini_cfg_v1');
-    const parsedCfg = rawCfg ? JSON.parse(rawCfg) : {};
-    const cleanMod = normalizeInGameHansModelId(parsedCfg.model);
-    const cleanThink = (parsedCfg.thinkingMode === 'high' || parsedCfg.thinkingMode === 'medium' || parsedCfg.thinkingMode === 'low') ? parsedCfg.thinkingMode : 'auto';
-    if (!rawCfg || parsedCfg.model !== cleanMod || parsedCfg.thinkingMode !== cleanThink) {
-      parsedCfg.apiKey = parsedCfg.apiKey || '';
-      parsedCfg.model = cleanMod;
-      parsedCfg.thinkingMode = cleanThink;
-      localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(parsedCfg));
-    }
+    localStorage.removeItem('rs_hans_gemini_cfg_v1');
+    localStorage.removeItem('rs_hans_ui_rules_v1');
+    localStorage.removeItem('GEMINI_API_KEY');
   } catch (e) {}
 
-  if (!window._rsDiscordSyncInterval && typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
-    setTimeout(() => { syncRuneStoneDiscordTelemetry(true); }, 3500);
-    window._rsDiscordSyncInterval = setInterval(() => { syncRuneStoneDiscordTelemetry(!window._rsDiscordWikiSynced); }, 45000);
-    window.addEventListener('error', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game', error: String(ev.message || 'Window error') + (ev.filename ? (' @ ' + ev.filename + ':' + ev.lineno) : '') }) }).catch(() => {}); } catch (e) {} });
-    window.addEventListener('unhandledrejection', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game_promise', error: String((ev.reason && ev.reason.message) || ev.reason || 'Unhandled promise rejection') }) }).catch(() => {}); } catch (e) {} });
+  if (!window._rsPublicDigestLoaded && !window._rsPublicDigestFetching) {
+    window._rsPublicDigestFetching = true;
+    fetch('hans_dev_digest.json', { cache: 'no-store' })
+      .then(r => (r.ok ? r.text() : ''))
+      .then(txt => {
+        if (!txt || !txt.trim().startsWith('{')) return;
+        try {
+          const d = JSON.parse(txt);
+          window._rsPublicDevDigestObj = d;
+          if (typeof d.publicWorkerUrl === 'string' && /^https:\/\/(?!localhost|127\.0\.0\.1)/i.test(d.publicWorkerUrl.trim())) {
+            window._rsDigestWorkerUrl = d.publicWorkerUrl.trim().replace(/\/+$/, '');
+          }
+          const fLines = Array.isArray(d.files)
+            ? d.files.map(f => `- ${f.file} (${f.kb}k, ${f.lines}L): ${(f.keyFunctions || []).slice(0, 8).join(', ') || 'config/static'}`).join('\n')
+            : '';
+          window._rsPublicDevDigest = [
+            d.architectureSummary || '',
+            d.totals ? `Totals: ${d.totals.fileCount} files, ${d.totals.functionCount} functions, ${d.totals.catalogCount} catalogs (Updated ${d.updatedIso || ''})` : '',
+            Array.isArray(d.activeRoadmapChecklist) && d.activeRoadmapChecklist.length ? ('Active Roadmap:\n' + d.activeRoadmapChecklist.join('\n')) : '',
+            Array.isArray(d.recentVerifiedChanges) && d.recentVerifiedChanges.length ? ('Recent Verified:\n' + d.recentVerifiedChanges.slice(-5).join('\n')) : '',
+            fLines ? ('Workspace Files:\n' + fLines) : ''
+          ].filter(Boolean).join('\n\n').slice(0, 7500);
+          window._rsPublicDigestLoaded = true;
+        } catch (e) {
+          window._rsPublicDevDigest = txt.slice(0, 7500);
+          window._rsPublicDigestLoaded = true;
+        }
+      })
+      .catch(() => {})
+      .finally(() => { window._rsPublicDigestFetching = false; });
+  }
+
+  if (!window._rsDiscordSyncInterval) {
+    setTimeout(() => { syncRuneStoneDiscordTelemetry(true); }, 3200);
+    window._rsDiscordSyncInterval = setInterval(() => { syncRuneStoneDiscordTelemetry(!window._rsDiscordWikiSynced); }, 25000);
+    if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
+      window.addEventListener('error', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game', error: String(ev.message || 'Window error') + (ev.filename ? (' @ ' + ev.filename + ':' + ev.lineno) : '') }) }).catch(() => {}); } catch (e) {} });
+      window.addEventListener('unhandledrejection', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game_promise', error: String((ev.reason && ev.reason.message) || ev.reason || 'Unhandled promise rejection') }) }).catch(() => {}); } catch (e) {} });
+    }
   }
 
   if (!window._hansGameBridgeBound) {
     window._hansGameBridgeBound = true;
     window._hansPointerActive = false;
     window._hansLastPickedTarget = null;
-    window._hansUiCustomRules = JSON.parse(localStorage.getItem('rs_hans_ui_rules_v1') || '[]');
-
-    const syncUiRulesWithDaemon = async (mode, rulesPayload) => {
-      if (!(typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin())) return;
-      try {
-        if (mode === 'LOAD') {
-          const r = await fetch('http://127.0.0.1:18991/files', { method: 'GET' });
-          if (r.ok) {
-            const d = await r.json().catch(() => ({}));
-            const diskRaw = d && d.files && d.files['rs_hans_ui_rules.json'];
-            if (diskRaw) {
-              const diskRules = JSON.parse(diskRaw);
-              if (Array.isArray(diskRules) && diskRules.length > 0 && (!window._hansUiCustomRules || window._hansUiCustomRules.length === 0)) {
-                window.applySavedHansUiRules(diskRules);
-              }
-            }
-          }
-          const curCfg = JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}');
-          if (!String(curCfg.apiKey || '').trim()) {
-            const cr = await fetch('http://127.0.0.1:18991/read_binary?path=.hans_local_config.json', { method: 'GET' });
-            if (cr.ok) {
-              const cd = await cr.json().catch(() => ({}));
-              const diskCfg = cd && cd.ok && cd.json && typeof cd.json === 'object' ? cd.json : null;
-              if (diskCfg && String(diskCfg.apiKey || '').trim()) {
-                curCfg.apiKey = String(diskCfg.apiKey).trim();
-                if (diskCfg.model) curCfg.model = normalizeInGameHansModelId(diskCfg.model);
-                if (diskCfg.thinkingMode) curCfg.thinkingMode = diskCfg.thinkingMode === 'low' ? 'low' : 'high';
-                localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(curCfg));
-                if (state.activeTab === 'chat') renderActiveTab();
-              }
-            }
-          }
-        } else if (mode === 'SAVE' && Array.isArray(rulesPayload)) {
-          await fetch('http://127.0.0.1:18991/write', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ files: { 'rs_hans_ui_rules.json': JSON.stringify(rulesPayload, null, 2) } })
-          }).catch(() => {});
-        }
-      } catch (e) {}
-    };
-    setTimeout(() => { window.applySavedHansUiRules(); syncUiRulesWithDaemon('LOAD'); }, 80);
+    window._hansUiCustomRules = [];
+    const syncUiRulesWithDaemon = async () => {};
 
     const getCleanSelector = (el) => {
       if (!el || el === document.body || el === document.documentElement) return 'body';
@@ -6199,12 +6253,17 @@ function ensureInGameHansBridge() {
         addLog('[Hans • IDE]: ' + scrub(ev.data.hansText), 'log', { wikiId: ev.data.wikiId || null, wikiTitle: ev.data.wikiTitle || 'Open Wiki' });
       } else if ((ev.data.type === 'HANS_SYNC_CONFIG' || ev.data.type === 'HANS_CFG_UPDATED') && ev.data.cfg) {
         try {
-          const curCfg = Object.assign({ apiKey: '', model: 'gemini-3.8-flash', thinkingMode: 'high' }, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}'));
-          if (String(ev.data.cfg.apiKey || '').trim()) curCfg.apiKey = String(ev.data.cfg.apiKey).trim();
+          const curCfg = Object.assign({ model: 'gemini-3.8-flash', thinkingMode: 'high' }, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}'));
+          delete curCfg.apiKey;
           if (ev.data.cfg.model) curCfg.model = normalizeInGameHansModelId(ev.data.cfg.model);
           if (ev.data.cfg.thinkingMode) curCfg.thinkingMode = ev.data.cfg.thinkingMode === 'low' ? 'low' : 'high';
           localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(curCfg));
+          localStorage.removeItem('GEMINI_API_KEY');
+          if (typeof ev.data.cfg.workerUrl === 'string' && /^https:\/\//i.test(ev.data.cfg.workerUrl.trim())) {
+            localStorage.setItem('runestone_worker_http_url_v1', ev.data.cfg.workerUrl.trim().replace(/\/+$/, ''));
+          }
           if (state.activeTab === 'chat') renderActiveTab();
+          if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
         } catch (e) {}
       } else if (ev.data.type === 'HANS_POST_TO_WORLD_CHAT' && ev.data.text) {
         const pIdx = state.logs.findIndex(x => x && x._hansPending);
@@ -6234,99 +6293,113 @@ function ensureInGameHansBridge() {
 }
 
 function sendChatMsg(e) {
-  if (e && typeof e.preventDefault === 'function') e.preventDefault(); if (typeof window.ensureInGameHansBridge === 'function') window.ensureInGameHansBridge();
-  buildHansLiveEngineContext(''); const formInput = (e && e.target && typeof e.target.querySelector === 'function') ? e.target.querySelector('input[type="text"]') : null;
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (typeof window.ensureInGameHansBridge === 'function') window.ensureInGameHansBridge();
+  const formInput = (e && e.target && typeof e.target.querySelector === 'function') ? e.target.querySelector('input[type="text"]') : null;
   const activeInput = formInput || document.getElementById('stdChatInput') || document.getElementById('classicChatInput');
-  const rawVal = activeInput ? activeInput.value : (state.chatDraft || ''); const txt = String(rawVal || '').trim(); if (!txt) return;
-  const curChan = normalizeChatChanId(state.chatChannel); if (curChan === 'log') {
-  showToast('📜 Game channel is read-only! Switch to Public, Local, Party, or Clan to send messages.', 'border-amber-400'); return; } state.chatChannel = curChan;
-  const postChan = curChan; const clearAndRefocus = () => { state.chatDraft = ''; if (activeInput) { activeInput.value = ''; setTimeout(() => {
-  const latestInp = document.getElementById(activeInput.id || 'stdChatInput'); if (latestInp) latestInp.focus(); }, 0); } };
-  const keyCmd = /^(?:gemini\s*key|api\s*key|key)\s*[:=]\s*(\S+)/i.exec(txt); if (keyCmd) { let cfg = { apiKey: '', model: 'gemini-3.8-flash', thinkingMode: 'high' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (err) {} cfg.apiKey = keyCmd[1].trim();
-  cfg.model = String(cfg.model || '').includes('4-hydrogen') ? 'gemini-4-hydrogen' : 'gemini-3.8-flash'; if (cfg.thinkingMode !== 'low') cfg.thinkingMode = 'high';
-  window._hansVerifiedModels = ['gemini-3.8-flash', 'gemini-4-hydrogen']; localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg)); clearAndRefocus();
-  if (window.parent && window.parent !== window) { try { window.parent.postMessage({ type: 'RUNESTONE_WORLD_CHAT_TO_HANS', chan: 'world', text: txt }, '*'); } catch (err) {} }
-  addLog('[Hans • Gemini]: 🔑 Gemini API Key saved (' + cfg.model + ' • 65,536 tokens • HIGH thinking via x-goog-api-key header).', postChan); return; }
-  const scrub = scrubInGameHansSecrets; const nlAlertNote = typeof manageHansEventAlerts === 'function' ? manageHansEventAlerts('PARSE_NL', txt) : '';
-  const senderName = state.identity?.name || 'You'; const curRoomKey = typeof window.getCurrentStageRoomKey === 'function' ? window.getCurrentStageRoomKey() : 'global';
+  const rawVal = activeInput ? activeInput.value : (state.chatDraft || '');
+  const txt = String(rawVal || '').trim();
+  if (!txt) return;
+  const curChan = normalizeChatChanId(state.chatChannel);
+  if (curChan === 'log') {
+    showToast('📜 Game channel is read-only! Switch to Public, Local, Party, or Clan to send messages.', 'border-amber-400');
+    return;
+  }
+  state.chatChannel = curChan;
+  const postChan = curChan;
+  const clearAndRefocus = () => {
+    state.chatDraft = '';
+    if (activeInput) {
+      activeInput.value = '';
+      setTimeout(() => {
+        const latestInp = document.getElementById(activeInput.id || 'stdChatInput');
+        if (latestInp) latestInp.focus();
+      }, 0);
+    }
+  };
+  if (/^(?:gemini\s*key|api\s*key|key)\s*[:=]/i.test(txt)) {
+    clearAndRefocus();
+    addLog('[Hans • Guide]: Security keys are never accepted in public game chat. Manage credentials exclusively inside the Hans Browser Extension IDE.', postChan);
+    return;
+  }
+  const scrub = scrubInGameHansSecrets;
+  const nlAlertNote = typeof manageHansEventAlerts === 'function' ? manageHansEventAlerts('PARSE_NL', txt) : '';
+  const senderName = state.identity?.name || 'You';
+  const curRoomKey = typeof window.getCurrentStageRoomKey === 'function' ? window.getCurrentStageRoomKey() : 'global';
   const cleanChatTxt = scrub(txt);
   addLog('[' + senderName + ']: ' + cleanChatTxt, postChan, { roomKey: curRoomKey });
   if (typeof window.pushOverheadChat === 'function') window.pushOverheadChat('self', cleanChatTxt);
-  clearAndRefocus(); if (/^webhook\s*[:=]/i.test(txt) && nlAlertNote) {
-  addLog('[Hans • Alert]: ' + nlAlertNote, postChan, { roomKey: curRoomKey }); return; } if (typeof window.broadcastWorldEvent === 'function') {
-  window.broadcastWorldEvent('CHAT', { chan: postChan, roomKey: curRoomKey, text: '[' + senderName + ']: ' + scrub(txt) }); }
-  queueRuneStoneDiscordEvent('chat', txt, postChan, { roomKey: curRoomKey });
+  clearAndRefocus();
+  if (/^webhook\s*[:=]/i.test(txt) && nlAlertNote) {
+    addLog('[Hans • Alert]: ' + nlAlertNote, postChan, { roomKey: curRoomKey });
+    return;
+  }
+  if (typeof window.broadcastWorldEvent === 'function') {
+    window.broadcastWorldEvent('CHAT', { chan: postChan, roomKey: curRoomKey, text: '[' + senderName + ']: ' + cleanChatTxt });
+  }
+  queueRuneStoneDiscordEvent('chat', cleanChatTxt, postChan, { roomKey: curRoomKey });
   const relay = typeof window.getCloudRelayStatus === 'function' ? window.getCloudRelayStatus() : { peerCount: 0 };
-  const wantsDiscord = /\b(discord|anti[-\s]?cheat|anticheat)\b/i.test(txt) || (/\bhans\b/i.test(txt) && /\b(dm\s+\S+|message\s+on\s+discord|post\s+(?:in|to)\s+#|announce\s+in\s+#|#[a-z0-9_-]{2,})\b/i.test(txt));
-  const explicitHans = /\bhans\b/i.test(txt) || txt.startsWith('@') || txt.endsWith('?') || Boolean(nlAlertNote) || Boolean(window._inGameHansPendingSnap) || wantsDiscord;
-  if ((postChan === 'public' && (relay.peerCount || 0) === 0) || explicitHans) { const armedSnap = window._inGameHansPendingSnap || null; const pendingEntry = {
-  time: new Date().toTimeString().split(' ')[0], chan: postChan, roomKey: curRoomKey, text: wantsDiscord ? '[Hans • Discord]: ...' : '[Hans • Gemini]: ...', _hansPending: true }; state.logs.push(pendingEntry);
-  if (typeof window.refreshChatScrollBoxesOnly === 'function') window.refreshChatScrollBoxesOnly(); const inIde = !!(window.parent && window.parent !== window);
-  if (wantsDiscord) {
-    askRuneStoneDiscordBridge(txt, { source: 'ingame' }).then((dRes) => {
-      const idx = state.logs.indexOf(pendingEntry); if (idx !== -1) state.logs.splice(idx, 1);
-      if (dRes.ok) { addLog('[Hans • Discord]: ' + dRes.text, postChan, { roomKey: curRoomKey }); }
-      else { addLog('[Hans • Discord]: ⚠️ ' + (dRes.error || 'Discord bridge unavailable.'), postChan, { roomKey: curRoomKey }); }
-      if (!state.classicUiMode && state.activeTab !== 'chat') window._hansUnreadChatCount = (window._hansUnreadChatCount || 0) + 1;
+  const namedHans = /\bhans\b/i.test(txt);
+  const soloPublicAsk = postChan === 'public' && (relay.peerCount || 0) === 0 && !txt.startsWith('@') && (txt.endsWith('?') || !(window._rsLastDiscordChatTs > Date.now() - 300000));
+  if (namedHans || Boolean(nlAlertNote) || soloPublicAsk) {
+    const pendingEntry = {
+      time: new Date().toTimeString().split(' ')[0], chan: postChan, roomKey: curRoomKey, text: '[Hans]: ...', _hansPending: true
+    };
+    state.logs.push(pendingEntry);
+    if (typeof window.refreshChatScrollBoxesOnly === 'function') window.refreshChatScrollBoxesOnly();
+    window.callInGameHansGemini(cleanChatTxt, {}).then((res) => {
+      const idx = state.logs.indexOf(pendingEntry);
+      if (idx !== -1) state.logs.splice(idx, 1);
+      if (res && res.ok) {
+        let clean = scrub(res.text || '').replace(/\[\[UI_RULE:[^\]]*\]\]/g, '').trim();
+        let wikiId = res.wikiId || null;
+        let wikiTitle = res.wikiTitle || null;
+        const wm = /\[\[WIKI:([a-zA-Z0-9_]+)(?:\|([^\]]+))?\]\]/.exec(clean);
+        if (wm) {
+          wikiId = wikiId || wm[1];
+          wikiTitle = wikiTitle || (wm[2] || 'Open Wiki').trim();
+          clean = clean.replace(wm[0], '').trim();
+        }
+        const alertPrefix = nlAlertNote && !clean.includes(nlAlertNote) ? ('🔔 ' + nlAlertNote + '\n') : '';
+        addLog('[Hans]: ' + alertPrefix + (clean || 'Done.'), postChan, { wikiId, wikiTitle, roomKey: curRoomKey });
+        if (!state.classicUiMode && state.activeTab !== 'chat') window._hansUnreadChatCount = (window._hansUnreadChatCount || 0) + 1;
+      } else if (typeof askHansWikiBrain === 'function') {
+        const fb = askHansWikiBrain(cleanChatTxt, { standalone: true });
+        const alertPrefix = nlAlertNote ? ('🔔 ' + nlAlertNote + '\n') : '';
+        addLog('[Hans]: ' + alertPrefix + fb.text, postChan, { wikiId: fb.wikiId || null, wikiTitle: fb.wikiTitle || 'Open Wiki', roomKey: curRoomKey });
+      }
     });
-  } else if (inIde && !armedSnap && postChan === 'public') { try { window.parent.postMessage({ type: 'RUNESTONE_WORLD_CHAT_TO_HANS', chan: 'world', text: txt,
-  pickedTarget: window._hansLastPickedTarget || null }, '*'); } catch (err) {} } else if (typeof window.callInGameHansGemini === 'function') {
-  window._inGameHansPendingSnap = null; window.callInGameHansGemini(txt, { snap: armedSnap, onStreamText: (liveText) => { if (liveText && liveText.trim()) {
-  pendingEntry.text = '[Hans • Gemini]: ' + scrub(liveText); if (typeof window.refreshChatScrollBoxesOnly === 'function') window.refreshChatScrollBoxesOnly(); } }
-  }).then((res) => { const idx = state.logs.indexOf(pendingEntry); if (idx !== -1) state.logs.splice(idx, 1); if (res.ok) { let clean = res.text || '';
-  let wikiId = res.wikiId || null; let wikiTitle = res.wikiTitle || null; const wm = /\[\[WIKI:([a-zA-Z0-9_]+)(?:\|([^\]]+))?\]\]/.exec(clean); if (wm) {
-  wikiId = wikiId || wm[1]; wikiTitle = wikiTitle || (wm[2] || 'Open Wiki').trim(); clean = clean.replace(wm[0], '').trim(); }
-  const urRe = /\[\[UI_RULE:([^|\]]+)\|([^\]]+)\]\]/g; let ur; const rules = Array.isArray(window._hansUiCustomRules) ? [...window._hansUiCustomRules] : [];
-  let changedUi = false; while ((ur = urRe.exec(clean)) !== null) { rules.push({ selector: ur[1].trim(), css: ur[2].trim() }); changedUi = true; } if (changedUi) {
-  clean = clean.replace(urRe, '').trim(); if (typeof window.applySavedHansUiRules === 'function') window.applySavedHansUiRules(rules); }
-  addLog('[Hans • Gemini]: ' + (clean || 'Done.'), postChan, { wikiId, wikiTitle, roomKey: curRoomKey }); if (!state.classicUiMode && state.activeTab !== 'chat') {
-  window._hansUnreadChatCount = (window._hansUnreadChatCount || 0) + 1; } } else if (res.noKey && typeof askHansWikiBrain === 'function') {
-  const fb = askHansWikiBrain(txt, { standalone: true }); const alertPrefix = nlAlertNote ? ('🔔 ' + nlAlertNote + '\n') : '';
-  addLog('[Hans • Offline Wiki]: ' + alertPrefix + fb.text + '\n(🔑 Click Key in Chat or type `key: YOUR_GEMINI_KEY` to enable my full Gemini brain!)', postChan, {
-  wikiId: fb.wikiId || null, wikiTitle: fb.wikiTitle || 'Open Wiki', roomKey: curRoomKey }); } else {
-  addLog('[Hans • Gemini]: ' + (res.text || 'Gemini API request failed.'), postChan, { roomKey: curRoomKey }); } }); } } }
+  }
+}
 
 function renderChatTab() {
-
   ensureInGameHansBridge();
   window._hansUnreadChatCount = 0;
   state.chatChannel = window.normalizeChatChanId(state.chatChannel);
   const curCh = state.chatChannel;
-
-  let cfg = { apiKey: '', model: 'gemini-3.8-flash' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (e) {}
-  cfg.model = window.normalizeInGameHansModelId(cfg.model);
-  const hasKey = Boolean((cfg.apiKey || localStorage.getItem('GEMINI_API_KEY') || '').trim());
-
-  const modelList = sortInGameHansModels(window._hansVerifiedModels).slice(0, 6);
-
+  const workerBase = typeof window.getRuneStoneWorkerHttpBase === 'function' ? window.getRuneStoneWorkerHttpBase() : '';
+  const cloudReady = Boolean(workerBase);
   const alertState = typeof manageHansEventAlerts === 'function'
     ? manageHansEventAlerts('GET_STATE')
     : { cfg: { webhookUrl: '', rareDropWebhook: true }, activeAlerts: [], unreadCount: 0 };
   const activeAlerts = alertState.activeAlerts || [];
   const hasWebhook = Boolean(alertState.cfg?.webhookUrl && alertState.cfg.webhookUrl.startsWith('https://'));
-  const armedSnap = window._inGameHansPendingSnap || null;
-  const pickedTarget = window._hansLastPickedTarget || null;
   const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
   const channels = [
     { id: 'log', lbl: 'Game', desc: 'Read-only combat, drop & system log' },
-    { id: 'public', lbl: 'Public', desc: 'Global world chat & Hans AI' },
+    { id: 'public', lbl: 'Public', desc: 'Global world chat, Discord relay & Hans Guide' },
     { id: 'local', lbl: 'Local', desc: 'Current room chat + right-click Trade & Duel requests' },
     { id: 'party', lbl: 'Party', desc: 'Slayer & Dungeon Contract party chat' },
     { id: 'clan', lbl: 'Clan', desc: 'Clan Citadel & Warband chat' }
   ];
   const filtered = window.getFilteredLogsForChannel(curCh);
   const roomPeersCount = typeof getRoomOtherPlayers === 'function' ? getRoomOtherPlayers().filter(p => p && !p.isNpc).length : 0;
-
   const placeholders = {
-    public: 'Message Public world chat (or ask @Hans about builds, lore, or math)...',
+    public: 'Message Public world chat (or ask @Hans about builds, lore, math, or architecture)...',
     local: 'Message players in this room (Right-click players on stage to Trade or Duel)...',
     party: 'Message your Slayer / Dungeon Contract party...',
     clan: 'Message your Clan (' + (state.clan?.name || 'Clan') + ')...'
   };
-
   setTimeout(() => {
     const sb = document.getElementById('chatLogScrollBox');
     if (sb) sb.scrollTop = sb.scrollHeight;
@@ -6336,44 +6409,15 @@ function renderChatTab() {
     <div class="ink-card p-3 text-xs space-y-2 relative">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-1.5">
         ${state.classicUiMode ? `<div class="flex flex-wrap items-center gap-1">
-          ${channels.map(ch => `<button type="button" onclick="setChatTabChannel('${ch.id}')" data-tip-title="${ch.lbl} Channel" data-tip-desc="${ch.desc}" class="ink-btn px-3 py-1 text-[11px] font-extrabold ${curCh === ch.id ? 'tab-active' : ''}">${ch.lbl}${ch.id === 'local' ? ' (' + roomPeersCount + ')' : ''}</button>`).join('')}
-        </div>` : `<span class="text-[10.5px] font-extrabold uppercase osrs-text-yellow">💬 ${channels.find(c => c.id === curCh)?.lbl || 'Public'} Channel</span>`}
-        <div class="flex flex-wrap items-center gap-1">
-          <span class="text-[10px] font-bold mono ${hasKey ? 'osrs-text-green' : 'osrs-text-yellow'}">${hasKey ? '✨ Hans Live' : '🔑 Set Key'}</span>
-          <button type="button" onclick="toggleInGameHansVisionSnap('active')" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${armedSnap && armedSnap.mode !== 'external' ? 'tab-active' : ''}" data-tip-title="👁️ Screen Snap for Hans" data-tip-desc="Captures a JPEG snapshot of RuneStone to attach to your next @Hans message.">${armedSnap && armedSnap.mode !== 'external' ? '📸 On' : '👁️ Snap'}</button>
-          <button type="button" onclick="toggleInGameHansVisionSnap('external')" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${armedSnap && armedSnap.mode === 'external' ? 'tab-active' : ''}" data-tip-title="🌐 External Tab Snap" data-tip-desc="Captures an external browser tab via the Hans Extension for visual context.">${armedSnap && armedSnap.mode === 'external' ? '🌐 On' : '🌐 Tab'}</button>
-          <button type="button" onclick="toggleInGameHansPointer()" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${window._hansPointerActive ? 'tab-active' : ''}" data-tip-title="🎯 UI Element Pointer" data-tip-desc="Click any UI component on screen to inspect and target it for @Hans.">${window._hansPointerActive ? '🟢 Pick' : '🎯 Pointer'}</button>
-          <button type="button" onclick="toggleInGameHansAlertsPopover()" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${window._inGameHansAlertsOpen || alertState.unreadCount > 0 ? 'tab-active' : ''}" data-tip-title="🔔 Event Alerts &amp; Discord Webhook" data-tip-desc="Configure automated milestone alerts (Tier Cap, Artisan Done, Low Food, Clan Boss) and Discord Webhook notifications.">🔔 ${activeAlerts.length}${alertState.unreadCount > 0 ? '•!' : ''}</button>
-          <select onchange="setInGameHansModel(this.value)" class="bg-[#14110c] border border-[#5b5243] osrs-text-yellow text-[10px] px-1.5 py-0.5 rounded-sm">
-            ${modelList.map(m => `<option value="${m}" ${cfg.model === m ? 'selected' : ''}>${m}</option>`).join('')}
-          </select>
-          <button type="button" onclick="toggleInGameHansKeyBar()" class="ink-btn px-2 py-0.5 text-[10px] font-bold">🔑 Key</button>
+          ${channels.map(ch => `<button type="button" onclick="setChatTabChannel('${ch.id}')" data-tip-title="${ch.lbl} Channel" data-tip-desc="${ch.desc}" class="ink-btn px-2.5 py-1 text-[10.5px] font-extrabold ${curCh === ch.id ? 'tab-active' : ''}">${ch.lbl}${ch.id === 'local' ? ' (' + roomPeersCount + ')' : ''}</button>`).join('')}
+        </div>` : `<span class="text-[10.5px] font-extrabold uppercase text-[#d8cfc0]">${channels.find(c => c.id === curCh)?.lbl || 'Game'} Channel</span>`}
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-bold mono ${cloudReady ? 'osrs-text-green' : 'osrs-text-yellow'}" data-tip-title="Hans Game &amp; Dev Guide" data-tip-desc="${cloudReady ? 'Connected to Cloudflare Worker Hans Guide &amp; Live Discord Hub.' : 'Using built-in Offline Wiki &amp; Dungeon Optimizer (connect Live Multiplayer Sync Bus in Settings for Cloud Hans &amp; Discord).'}">${cloudReady ? '✨ Hans Cloud Guide' : '📖 Hans Codex Guide'}</span>
+          <button type="button" onclick="toggleInGameHansAlertsPopover()" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${window._inGameHansAlertsOpen || alertState.unreadCount > 0 ? 'tab-active' : ''}" data-tip-title="🔔 Event Alerts &amp; Discord Webhook" data-tip-desc="Configure automated milestone alerts (Tier Cap, Artisan Done, Low Food, Clan Boss) and personal Discord Webhook notifications.">🔔 ${activeAlerts.length}${alertState.unreadCount > 0 ? '•!' : ''}</button>
         </div>
       </div>
-
-      ${(armedSnap || pickedTarget) ? `
-        <div class="bg-[#120f0a] border border-emerald-500/60 px-2.5 py-1 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[10px] mono">
-          <div class="truncate">
-            ${armedSnap ? `<span class="osrs-text-yellow font-bold">📸 Vision Armed: ${escHtml(armedSnap.label || 'Tab')}</span>` : ''}
-            ${armedSnap && pickedTarget ? `<span class="text-zinc-500 mx-1">•</span>` : ''}
-            ${pickedTarget ? `<span class="osrs-text-green font-bold">🎯 Target: ${escHtml(pickedTarget.selector)}</span>` : ''}
-          </div>
-          <div class="flex items-center gap-1.5">
-            ${armedSnap ? `<button type="button" onclick="toggleInGameHansVisionSnap('${armedSnap.mode || 'active'}')" class="text-amber-300 underline cursor-pointer">Clear Snap</button>` : ''}
-            ${pickedTarget ? `<button type="button" onclick="clearInGameHansTarget()" class="text-red-400 font-bold cursor-pointer">✕ Target</button>` : ''}
-          </div>
-        </div>
-      ` : ''}
-
-      ${window._inGameHansKeyOpen ? `
-        <div class="bg-[#120f0a] border border-[#5b5243] p-2 rounded-sm flex items-center gap-2">
-          <input id="inGameHansKeyInp" type="password" onkeydown="event.stopPropagation()" value="${(cfg.apiKey || '').split('"').join('&quot;')}" placeholder="Paste Gemini API Key (sent strictly via x-goog-api-key header)..." class="flex-1 bg-[#18140e] border border-[#4a4336] px-2.5 py-1 text-[11px] osrs-text-green mono" />
-          <button type="button" onclick="saveInGameHansKey()" class="ink-btn px-3 py-1 text-[11px] font-extrabold tab-active">Save Key</button>
-        </div>
-      ` : ''}
-
       ${window._inGameHansAlertsOpen ? `
-        <div class="bg-[#120f0a] border-2 border-[#ffff00] p-2.5 rounded-sm space-y-2 shadow-[4px_4px_0_#060408]">
+        <div class="bg-[#120f0a] border border-[#d4af37]/70 p-2.5 rounded-sm space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3a3226] pb-1">
             <span class="font-extrabold uppercase osrs-text-yellow text-[11px]">🔔 Hans Event Alerts (${activeAlerts.length} Active) &amp; Discord Webhook</span>
             <div class="flex items-center gap-1.5">
@@ -6381,7 +6425,6 @@ function renderChatTab() {
               <button type="button" onclick="toggleInGameHansAlertsPopover()" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold">✕</button>
             </div>
           </div>
-
           <div class="flex flex-wrap items-center gap-1">
             <span class="text-[9.5px] osrs-text-orange font-bold mr-1">Quick Add:</span>
             <button type="button" onclick="quickAddHansAlertFromUi('tier_cap')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold">+ 🔥 Tier Cap</button>
@@ -6390,21 +6433,14 @@ function renderChatTab() {
             <button type="button" onclick="quickAddHansAlertFromUi('low_food')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold">+ 🍖 Food &lt;= 15</button>
             <button type="button" onclick="quickAddHansAlertFromUi('clan_boss_ready')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold">+ 🐉 Clan Boss</button>
           </div>
-
           <div class="max-h-28 overflow-y-auto space-y-1 bg-[#18140e] border border-[#3a3226] p-1.5 rounded-sm mono text-[10px]">
             ${activeAlerts.length === 0
               ? `<div class="text-amber-200/70">No active alerts. Click a Quick Add button above or ask Hans in chat (e.g. "alert me when crafting hits 80").</div>`
-              : activeAlerts.map(al => `
-                  <div class="flex items-center justify-between gap-2 bg-[#120f0a] border border-[#4a4336] px-2 py-1 rounded-sm">
-                    <span class="osrs-text-green truncate">#${al.id} • ${escHtml(al.label)}${al.recurring ? ` <span class="osrs-text-yellow">[Recurring ${al.cooldownSec || 120}s]</span>` : ''}</span>
-                    <button type="button" onclick="cancelHansAlertFromUi('${al.id}')" class="text-red-400 hover:text-red-300 font-extrabold shrink-0 cursor-pointer">✕</button>
-                  </div>
-                `).join('')}
+              : activeAlerts.map(al => `<div class="flex items-center justify-between gap-2 bg-[#120f0a] border border-[#4a4336] px-2 py-1 rounded-sm"><span class="osrs-text-green truncate">#${al.id} • ${escHtml(al.label)}${al.recurring ? ` <span class="osrs-text-yellow">[Recurring ${al.cooldownSec || 120}s]</span>` : ''}</span><button type="button" onclick="cancelHansAlertFromUi('${al.id}')" class="text-red-400 hover:text-red-300 font-extrabold shrink-0 cursor-pointer">✕</button></div>`).join('')}
           </div>
-
           <div class="pt-1 border-t border-[#3a3226] space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-              <span class="font-bold ${hasWebhook ? 'osrs-text-green' : 'osrs-text-orange'}">${hasWebhook ? '🟢 Discord Webhook Connected' : '🔗 Link Discord Webhook (Officer-Lounge Protected)'}</span>
+              <span class="font-bold ${hasWebhook ? 'osrs-text-green' : 'osrs-text-orange'}">${hasWebhook ? '🟢 Discord Webhook Connected' : '🔗 Link Discord Webhook'}</span>
               <label class="inline-flex items-center gap-1.5 cursor-pointer text-amber-100">
                 <input type="checkbox" ${alertState.cfg?.rareDropWebhook !== false ? 'checked' : ''} onchange="toggleHansRareDropWebhookFromUi(this.checked)" class="accent-emerald-400" />
                 <span>Auto-post Rare Drops (1/10k Boss, 1/100 Apex, Pets)</span>
@@ -6418,28 +6454,17 @@ function renderChatTab() {
           </div>
         </div>
       ` : ''}
-
-      <div id="chatLogScrollBox" class="bg-[#110e0a] border-2 border-[#060408] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7),2px_2px_0_#060408] rounded-sm p-2 h-60 overflow-y-auto space-y-1.5 mono text-[11px]">
+      <div id="chatLogScrollBox" class="bg-[#15120e] border border-[#3a342c] rounded-sm p-2 h-60 overflow-y-auto space-y-1.5 mono text-[11px]">
         ${window.formatChatLogEntriesHtml(filtered, false)}
       </div>
-
       ${curCh === 'log' ? `
-        <div class="bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-3 py-1.5 rounded-sm text-[10.5px] mono text-amber-200/75 flex items-center justify-between">
+        <div class="bg-[#120f0b] border border-[#3a342c] px-3 py-1.5 rounded-sm text-[10.5px] mono text-amber-200/75 flex flex-wrap items-center justify-between gap-2">
           <span>📜 Game Log (Read-Only — Combat, Loot &amp; System Events)</span>
-          <button type="button" onclick="setChatTabChannel('public')" class="ink-btn px-2 py-0.5 text-[10px] font-extrabold osrs-text-yellow">💬 Switch to Public Chat</button>
+          <button type="button" onclick="setChatTabChannel('public')" class="ink-btn px-2 py-0.5 text-[10px] font-extrabold osrs-text-yellow shrink-0">💬 Switch to Public Chat</button>
         </div>
       ` : `
         <form onsubmit="sendChatMsg(event)" class="flex gap-2">
-          <input
-            id="stdChatInput"
-            type="text"
-            autocomplete="off"
-            onkeydown="event.stopPropagation()"
-            value="${(state.chatDraft || '').split('"').join('&quot;')}"
-            oninput="setChatDraftVal(this.value)"
-            placeholder="${escHtml(placeholders[curCh] || placeholders.public)}"
-            class="flex-1 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] focus:border-[#facc15] outline-none px-2.5 py-1.5 text-xs osrs-text-yellow rounded-sm"
-          />
+          <input id="stdChatInput" type="text" autocomplete="off" onkeydown="event.stopPropagation()" value="${(state.chatDraft || '').split('"').join('&quot;')}" oninput="setChatDraftVal(this.value)" placeholder="${escHtml(placeholders[curCh] || placeholders.public)}" class="flex-1 focus:border-[#facc15] outline-none px-2.5 py-1.5 text-xs osrs-text-yellow rounded-sm" />
           <button type="submit" class="ink-btn px-4 py-1.5 font-extrabold tab-active">Send</button>
         </form>
       `}
@@ -6465,27 +6490,15 @@ function setClassicChatChannel(chId) {
 }
 
 function toggleClassicHansDrawer(pane) {
-  window._classicHansDrawer = window._classicHansDrawer === pane ? null : pane;
-  if (pane === 'alerts' && typeof manageHansEventAlerts === 'function') manageHansEventAlerts('MARK_READ');
+  const cleanPane = pane === 'alerts' ? 'alerts' : null;
+  window._classicHansDrawer = window._classicHansDrawer === cleanPane ? null : cleanPane;
+  if (cleanPane === 'alerts' && typeof manageHansEventAlerts === 'function') manageHansEventAlerts('MARK_READ');
   const dock = document.getElementById('classicBottomChatbox');
   if (dock) dock.removeAttribute('data-chat-sig');
   renderClassicMinimapAndOrbs();
 }
 
-function saveClassicHansKey() {
-  const inp = document.getElementById('classicHansKeyInp'); let cfg = { apiKey: '', model: 'gemini-3.8-flash', thinkingMode: 'auto' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (e) {}
-  cfg.model = normalizeInGameHansModelId(cfg.model);
-  cfg.thinkingMode = (cfg.thinkingMode === 'high' || cfg.thinkingMode === 'medium' || cfg.thinkingMode === 'low') ? cfg.thinkingMode : 'auto';
-  window._hansVerifiedModels = ['gemini-3.8-flash', 'gemini-4-hydrogen']; if (inp && inp.value.trim()) { cfg.apiKey = inp.value.trim();
-    localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg)); if (window.parent && window.parent !== window) { try {
-        window.parent.postMessage({ type: 'HANS_SYNC_CONFIG', cfg }, '*');
-        window.parent.postMessage({ type: 'RUNESTONE_WORLD_CHAT_TO_HANS', chan: 'world', text: 'key: ' + cfg.apiKey }, '*'); } catch (e) {}
-    }
-    showToast('✨ Hans Gemini API Key saved (' + cfg.model + ')!', 'border-emerald-400'); }
-  window._classicHansDrawer = null; const dock = document.getElementById('classicBottomChatbox'); if (dock) dock.removeAttribute('data-chat-sig');
-  renderClassicMinimapAndOrbs();
-}
+function saveClassicHansKey() { window._classicHansDrawer = null; }
 
 function renderClassicMinimapAndOrbs() {
   if (!state.classicUiMode) return;
@@ -6498,12 +6511,12 @@ function renderClassicMinimapAndOrbs() {
   if (minimapBox && (!document.getElementById('classicMinimapCanvas') || minimapBox.getAttribute('data-arc-layout') !== 'v10')) {
     minimapBox.setAttribute('data-arc-layout', 'v10');
     minimapBox.innerHTML = `<div class="relative w-[268px] h-[150px] mx-auto select-none">
-      <div style="left:104px; top:5px;" class="absolute w-[140px] h-[140px] rounded-full border-4 border-[#060408] shadow-[2px_2px_0_#060408] bg-[#0e0c09] overflow-hidden z-10"><canvas id="classicMinimapCanvas" width="140" height="140" class="w-full h-full block cursor-pointer" title="Regional Radar Minimap — Click Anywhere to Walk"></canvas></div>
-      <button onclick="toggleHudAutoBelt()" style="left:36px; top:14px;" data-tip-title="Hitpoints and Auto-Belt" data-tip-desc="Click to toggle Auto-Belt Food and Potion consumption." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border-2 border-[#060408] hover:border-[#ffff00] rounded-full pl-2 pr-0.5 shadow-[2px_2px_0_#060408]"><span id="orbHpText" class="mono text-[11px] font-extrabold osrs-text-green leading-none">99</span><span class="w-[20px] h-[20px] rounded-full bg-red-800 border border-[#060408] flex items-center justify-center text-[10px] leading-none">❤️</span></button>
-      <button onclick="openQuickPrayersFromMinimap()" style="left:22px; top:45px;" data-tip-title="Sanctuary Prayers" data-tip-desc="Click to open Quick-Prayers inside your Bag &amp; Equipment panel." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border-2 border-[#060408] hover:border-[#ffff00] rounded-full pl-2 pr-0.5 shadow-[2px_2px_0_#060408]"><span id="orbPrayText" class="mono text-[11px] font-extrabold text-cyan-200 leading-none">77</span><span class="w-[20px] h-[20px] rounded-full bg-sky-800 border border-[#060408] flex items-center justify-center text-[10px] leading-none">✨</span></button>
-      <button onclick="cycleAutoActionMode()" style="left:24px; top:77px;" data-tip-title="Zone-Aware Auto-Mode (Skilling / Combat)" data-tip-desc="Safe Zones: Click a node first, then Auto-Skill gathers beside it. Combat Zones: Automatically engages enemies." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border-2 border-[#060408] hover:border-[#ffff00] rounded-full pl-2 pr-0.5 shadow-[2px_2px_0_#060408]"><span id="orbRunText" class="mono text-[11px] font-extrabold osrs-text-yellow leading-none">OFF</span><span class="w-[20px] h-[20px] rounded-full bg-amber-800 border border-[#060408] flex items-center justify-center text-[10px] leading-none">👟</span></button>
-      <button onclick="openPlayerCardModal('overview')" style="left:40px; top:109px;" data-tip-title="Open Player Card (${playerName})" data-tip-desc="Inspect Character Identity, Vocation, Crucible Rites, Full Telemetry and Rebirth." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border-2 border-[#ffff00] hover:brightness-125 rounded-full pl-2 pr-0.5 shadow-[2px_2px_0_#060408]"><span id="orbCardText" class="mono text-[11px] font-extrabold osrs-text-yellow leading-none">${cmbInfo.combatLevel}</span><span class="w-[20px] h-[20px] rounded-full bg-amber-900 border border-[#060408] flex items-center justify-center text-[10px] leading-none">👑</span></button>
-      <button onclick="switchMainTab('map_atlas')" style="right:6px; bottom:4px;" data-tip-title="Open World Atlas" data-tip-desc="Always opens the interactive World Atlas over the stage viewport (click Map in the top bar for Map Buttons)." class="absolute z-20 w-7 h-7 rounded-full bg-[#1e3a5f] hover:brightness-125 border-2 border-[#ffff00] flex items-center justify-center text-xs shadow-[2px_2px_0_#060408]">🗺️</button>
+      <div style="left:104px; top:5px;" class="absolute w-[140px] h-[140px] rounded-full border border-[#3a342c] bg-[#0e0c09] overflow-hidden z-10"><canvas id="classicMinimapCanvas" width="140" height="140" class="w-full h-full block cursor-pointer" title="Regional Radar Minimap — Click Anywhere to Walk"></canvas></div>
+      <button onclick="toggleHudAutoBelt()" style="left:36px; top:14px;" data-tip-title="Hitpoints and Auto-Belt" data-tip-desc="Click to toggle Auto-Belt Food and Potion consumption." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border border-[#3a342c] hover:border-[#ebd28b] rounded-full pl-2 pr-0.5"><span id="orbHpText" class="mono text-[11px] font-extrabold osrs-text-green leading-none">99</span><span class="w-[20px] h-[20px] rounded-full bg-red-800 border border-[#3a342c] flex items-center justify-center text-[10px] leading-none">❤️</span></button>
+      <button onclick="openQuickPrayersFromMinimap()" style="left:22px; top:45px;" data-tip-title="Sanctuary Prayers" data-tip-desc="Click to open Quick-Prayers inside your Bag &amp; Equipment panel." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border border-[#3a342c] hover:border-[#ebd28b] rounded-full pl-2 pr-0.5"><span id="orbPrayText" class="mono text-[11px] font-extrabold text-cyan-200 leading-none">77</span><span class="w-[20px] h-[20px] rounded-full bg-sky-800 border border-[#3a342c] flex items-center justify-center text-[10px] leading-none">✨</span></button>
+      <button onclick="cycleAutoActionMode()" style="left:24px; top:77px;" data-tip-title="Zone-Aware Auto-Mode (Skilling / Combat)" data-tip-desc="Safe Zones: Click a node first, then Auto-Skill gathers beside it. Combat Zones: Automatically engages enemies." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border border-[#3a342c] hover:border-[#ebd28b] rounded-full pl-2 pr-0.5"><span id="orbRunText" class="mono text-[11px] font-extrabold osrs-text-yellow leading-none">OFF</span><span class="w-[20px] h-[20px] rounded-full bg-amber-800 border border-[#3a342c] flex items-center justify-center text-[10px] leading-none">👟</span></button>
+      <button onclick="openPlayerCardModal('overview')" style="left:40px; top:109px;" data-tip-title="Open Player Card (${playerName})" data-tip-desc="Inspect Character Identity, Vocation, Crucible Rites, Full Telemetry and Rebirth." class="absolute z-20 w-[64px] h-[26px] flex items-center justify-between bg-[#14110c] border border-[#ebd28b] hover:brightness-110 rounded-full pl-2 pr-0.5"><span id="orbCardText" class="mono text-[11px] font-extrabold osrs-text-yellow leading-none">${cmbInfo.combatLevel}</span><span class="w-[20px] h-[20px] rounded-full bg-amber-900 border border-[#3a342c] flex items-center justify-center text-[10px] leading-none">👑</span></button>
+      <button onclick="switchMainTab('map_atlas')" style="right:6px; bottom:4px;" data-tip-title="Open World Atlas" data-tip-desc="Always opens the interactive World Atlas over the stage viewport (click Map in the top bar for Map Buttons)." class="absolute z-20 w-7 h-7 rounded-full bg-[#25201b] hover:bg-[#2d2721] border border-[#3a342c] hover:border-[#ebd28b] flex items-center justify-center text-xs">🗺️</button>
     </div>`;
     bindCircularMinimapWalkClick(document.getElementById('classicMinimapCanvas'));
   }
@@ -6527,11 +6540,9 @@ function renderClassicMinimapAndOrbs() {
   const curCh = typeof window.normalizeChatChanId === 'function' ? window.normalizeChatChanId(state.chatChannel) : 'public';
   state.chatChannel = curCh;
   const unreadHans = window._hansUnreadChatCount || 0;
-  let cfg = { apiKey: '', model: 'gemini-3.8-flash' };
-  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}')); } catch (e) {}
-  const hasKey = Boolean((cfg.apiKey || localStorage.getItem('GEMINI_API_KEY') || '').trim());
+  const workerBase = typeof window.getRuneStoneWorkerHttpBase === 'function' ? window.getRuneStoneWorkerHttpBase() : '';
+  const cloudReady = Boolean(workerBase);
   const alertState = typeof manageHansEventAlerts === 'function' ? manageHansEventAlerts('GET_STATE') : { activeAlerts: [], unreadCount: 0, cfg: { webhookUrl: '' } };
-  const armedSnap = window._inGameHansPendingSnap || null;
   const roomKey = typeof window.getCurrentStageRoomKey === 'function' ? window.getCurrentStageRoomKey() : 'global';
 
   const locBadge = state.stage?.mode === 'calderon' ? 'Calderon'
@@ -6549,8 +6560,8 @@ function renderClassicMinimapAndOrbs() {
     : `Fl.${state.stage?.tier ?? 0}/99`;
 
   const structSig = [
-    curCh, window._classicHansDrawer || '', hasKey ? 1 : 0, armedSnap ? 1 : 0,
-    window._hansPointerActive ? 1 : 0, alertState.activeAlerts.length, alertState.unreadCount,
+    curCh, window._classicHansDrawer === 'alerts' ? 'alerts' : '', cloudReady ? 1 : 0,
+    alertState.activeAlerts.length, alertState.unreadCount,
     unreadHans, state.identity?.name || 'You', locBadge, roomKey
   ].join('|');
 
@@ -6566,7 +6577,7 @@ function renderClassicMinimapAndOrbs() {
   }
 
   const activeId = document.activeElement ? document.activeElement.id : '';
-  if (['classicChatInput', 'classicHansKeyInp', 'classicHansWebhookInp'].includes(activeId)) return;
+  if (['classicChatInput', 'classicHansWebhookInp'].includes(activeId)) return;
 
   chatDock.setAttribute('data-chat-sig', structSig);
   chatDock.setAttribute('data-log-sig', logSig);
@@ -6583,14 +6594,7 @@ function renderClassicMinimapAndOrbs() {
   const filtered = (typeof window.getFilteredLogsForChannel === 'function' ? window.getFilteredLogsForChannel(curCh) : state.logs).slice(-40);
 
   chatDock.innerHTML = `
-    ${window._classicHansDrawer === 'key' ? `
-      <div class="bg-[#120f0a] border-b border-[#5b5243] px-2.5 py-1 flex items-center gap-1.5 text-[10px] mono">
-        <span class="osrs-text-yellow font-bold">🔑 Gemini Key:</span>
-        <input id="classicHansKeyInp" type="password" onkeydown="event.stopPropagation()" value="${(cfg.apiKey || '').split('"').join('&quot;')}" placeholder="Paste Gemini API Key (x-goog-api-key)..." class="flex-1 bg-[#18140e] border border-[#4a4336] px-2 py-0.5 osrs-text-green" />
-        <button type="button" onclick="saveClassicHansKey()" class="ink-btn px-2 py-0.5 font-extrabold tab-active">Save</button>
-        <button type="button" onclick="toggleClassicHansDrawer('key')" class="ink-btn px-1.5 py-0.5">✕</button>
-      </div>
-    ` : window._classicHansDrawer === 'alerts' ? `
+    ${window._classicHansDrawer === 'alerts' ? `
       <div class="bg-[#120f0a] border-b border-[#ffff00] px-2.5 py-1 space-y-1 text-[10px] mono">
         <div class="flex flex-wrap items-center justify-between gap-1">
           <span class="osrs-text-yellow font-bold">🔔 Alerts (${alertState.activeAlerts.length}): ${alertState.activeAlerts.map(a => '#' + a.id + ' ' + escHtml(a.label)).join(' | ') || 'None'}</span>
@@ -6619,8 +6623,7 @@ function renderClassicMinimapAndOrbs() {
     ` : `
       <form onsubmit="sendChatMsg(event)" class="bg-[#14110c] border-t border-[#4a4336] px-3 py-1 flex items-center gap-2 text-[12px]">
         <span class="font-bold osrs-text-yellow">${pName} [${curCh.toUpperCase()}]:</span>
-        <input id="classicChatInput" type="text" autocomplete="off" onkeydown="event.stopPropagation()" value="${(state.chatDraft || '').split('"').join('&quot;')}" oninput="setChatDraftVal(this.value)" placeholder="${curCh === 'local' ? 'Message room (Right-click player on stage to Trade/Duel/Visit)...' : 'Type message and press Enter...'}" class="flex-1 bg-transparent outline-none text-[#fff6e5]" />
-        ${armedSnap ? `<span class="text-[10.5px] osrs-text-green font-bold">📸 Armed</span>` : ''}
+        <input id="classicChatInput" type="text" autocomplete="off" onkeydown="event.stopPropagation()" value="${(state.chatDraft || '').split('"').join('&quot;')}" oninput="setChatDraftVal(this.value)" placeholder="${curCh === 'local' ? 'Message room (Right-click player on stage to Trade/Duel/Visit)...' : 'Message Public chat or ask @Hans...'}" class="flex-1 bg-transparent outline-none text-[#fff6e5]" />
         <button type="submit" class="ink-btn px-2.5 py-0.5 text-[11px] font-bold tab-active">Send</button>
       </form>
     `}
@@ -6629,10 +6632,8 @@ function renderClassicMinimapAndOrbs() {
         ${channels.map(ch => `<button type="button" onclick="setClassicChatChannel('${ch.id}')" class="ink-btn px-2.5 py-1 text-[11px] font-bold ${curCh === ch.id ? 'tab-active' : ''}">${ch.lbl}</button>`).join('')}
       </div>
       <div class="flex items-center gap-1">
-        <button type="button" onclick="toggleInGameHansVisionSnap('active')" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold ${armedSnap ? 'tab-active' : ''}" title="Snap Screen Vision for Hans">👁️</button>
-        <button type="button" onclick="toggleInGameHansPointer()" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold ${window._hansPointerActive ? 'tab-active' : ''}" title="Target UI Element for Hans">🎯</button>
+        <span class="px-1.5 py-0.5 bg-[#14110c] border border-[#4a4336] rounded-sm mono text-[9.5px] font-bold ${cloudReady ? 'osrs-text-green' : 'osrs-text-yellow'}" title="Hans Public Game &amp; Dev Guide">${cloudReady ? '✨Hans' : '📖Hans'}</span>
         <button type="button" onclick="toggleClassicHansDrawer('alerts')" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold ${window._classicHansDrawer === 'alerts' || alertState.unreadCount > 0 ? 'tab-active' : ''}" title="Hans Alerts and Discord Webhook">🔔${alertState.activeAlerts.length}</button>
-        <button type="button" onclick="toggleClassicHansDrawer('key')" class="ink-btn px-1.5 py-0.5 text-[9.5px] font-bold ${hasKey ? 'osrs-text-green' : 'osrs-text-yellow'}" title="Hans Gemini API Key">${hasKey ? '✨Key' : '🔑Key'}</button>
         <span class="px-2 py-0.5 bg-red-950/90 border border-red-700 rounded-sm mono text-[10px] osrs-text-yellow">${locBadge}</span>
       </div>
     </div>
@@ -6717,7 +6718,7 @@ function renderClassicalRightStoneBox(rTab, tel) {
     const curOffModeShort = ((window.AUTO_SPEC_MODES || []).find(m => m.id === (state.combat.offAutoSpecMode || 'ready'))?.shortLbl) || 'READY';
     const selSock = typeof state.selectedRelicSocketIdx === 'number' ? state.selectedRelicSocketIdx : null;
     return `<div class="space-y-1.5 text-xs">
-      <div class="flex items-center justify-between gap-1 bg-[#14110c] border-2 border-[#060408] shadow-[2px_2px_0_#060408] px-2 py-1 rounded-sm">
+      <div class="ink-card flex items-center justify-between gap-1 px-2 py-1">
         <div class="flex gap-1">
           ${['melee', 'ranged', 'magic'].map(st => `<button onclick="switchClassicalBaseStyle('${st}')" data-tip-title="${st === 'melee' ? '⚔️ Melee Loadout Slot' : st === 'ranged' ? '🏹 Archery Loadout Slot' : '🔮 Magic Loadout Slot'}" data-tip-desc="Switches to your dedicated ${st === 'ranged' ? 'Archery' : st.charAt(0).toUpperCase() + st.slice(1)} preset (independent Gear, Pet, 8 Relics, Void Skins, Prayers &amp; Druid Belt)." class="ink-btn px-2 py-1 text-[10.5px] font-bold ${activeSlotStyle === st ? 'tab-active' : ''}">${st === 'melee' ? '⚔️ Melee' : st === 'ranged' ? '🏹 Arch' : '🔮 Magic'}</button>`).join('')}
           ${wProf.isVocation && wProf.vocObj.stances.length > 1 ? `<button onclick="cycleClassicalVocationStance()" data-tip-title="Switch Vocation Stance" data-tip-desc="${cleanTip(wProf.stanceObj.desc)}" class="ink-btn px-2 py-1 text-[10.5px] font-bold osrs-text-green">${wProf.rangeObj.maxRange}t ↻</button>` : ''}
@@ -6726,12 +6727,12 @@ function renderClassicalRightStoneBox(rTab, tel) {
       </div>
       <div class="space-y-1">
         <div class="flex items-center gap-1">
-          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special (${cleanTip(activeSpec ? activeSpec.name : 'None')})" data-tip-desc="${activeSpec ? cleanTip(activeSpec.desc || '') + ' • Cost: ' + specEffCost + '% Spec Energy. Click to fire manually.' : 'Equip a Special Attack Stone from your 28-Slot Bag.'}" class="flex-1 bg-[#100d09] border-2 ${specStyleMismatch ? 'border-red-500' : 'border-[#060408]'} shadow-[2px_2px_0_#060408] h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipSpecBarFill" class="h-full bg-[#0e7490] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10.5px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (No Spec)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '%/' + specEffCost + '%'}</span></button>
+          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special (${cleanTip(activeSpec ? activeSpec.name : 'None')})" data-tip-desc="${activeSpec ? cleanTip(activeSpec.desc || '') + ' • Cost: ' + specEffCost + '% Spec Energy. Click to fire manually.' : 'Equip a Special Attack Stone from your 28-Slot Bag.'}" class="flex-1 bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipSpecBarFill" class="h-full bg-[#0e7490] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10.5px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (No Spec)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '%/' + specEffCost + '%'}</span></button>
           <button onclick="toggleHudAutoSpec('main')" class="ink-btn px-2 h-6 text-[10px] font-bold shrink-0 ${state.combat.autoSpec ? 'tab-active' : ''}">⚡${state.combat.autoSpec ? curModeShort : 'OFF'}</button>
         </div>
-        ${activeOffSpec ? `<div class="flex items-center gap-1"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Spec (${cleanTip(activeOffSpec.name)})" data-tip-desc="${cleanTip(activeOffSpec.desc || '') + ' • Cost: ' + offSpecCost + '% Off-Spec Energy. Click to fire manually.'}" class="flex-1 bg-[#100d09] border-2 border-[#060408] shadow-[2px_2px_0_#060408] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipOffSpecBarFill" class="h-full bg-sky-600 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}%/${offSpecCost}%</span></button><button onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 h-5 text-[10px] font-bold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️${state.combat.offAutoSpec ? curOffModeShort : 'OFF'}</button></div>` : ''}
+        ${activeOffSpec ? `<div class="flex items-center gap-1"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Spec (${cleanTip(activeOffSpec.name)})" data-tip-desc="${cleanTip(activeOffSpec.desc || '') + ' • Cost: ' + offSpecCost + '% Off-Spec Energy. Click to fire manually.'}" class="flex-1 bg-[#100d09] border border-[#3d352a] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipOffSpecBarFill" class="h-full bg-sky-600 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}%/${offSpecCost}%</span></button><button onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 h-5 text-[10px] font-bold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️${state.combat.offAutoSpec ? curOffModeShort : 'OFF'}</button></div>` : ''}
       </div>
-      <div data-tip-title="${cleanTip(pCombo.label)}" data-tip-desc="${cleanTip(pCombo.desc)}" class="bg-[#14110c] border-2 ${isEnc ? 'border-red-500' : 'border-[#060408]'} shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-2 py-1 rounded-sm flex items-center justify-between gap-1 cursor-help"><span class="text-[11px] font-bold truncate ${isEnc ? 'text-red-300' : tel.doctrineEval?.mode === 'pure' ? 'osrs-text-yellow' : 'osrs-text-green'}">${isEnc ? '⚠️ ENCUMBERED' : pCombo.label}</span><span class="text-[11px] mono osrs-text-orange font-bold shrink-0">${pCombo.mult || 1.35}x</span></div>
+      <div data-tip-title="${cleanTip(pCombo.label)}" data-tip-desc="${cleanTip(pCombo.desc)}" class="ink-card ${isEnc ? 'border-red-500/70' : ''} px-2 py-1 flex items-center justify-between gap-1 cursor-help"><span class="text-[11px] font-bold truncate ${isEnc ? 'text-red-300' : tel.doctrineEval?.mode === 'pure' ? 'osrs-text-yellow' : 'osrs-text-green'}">${isEnc ? '⚠️ ENCUMBERED' : pCombo.label}</span><span class="text-[11px] mono osrs-text-orange font-bold shrink-0">${pCombo.mult || 1.35}x</span></div>
       <div class="grid grid-cols-2 gap-1.5 pt-0.5 pr-1">
         <div onclick="unequipEquippedSlotToBag('weapon')" data-tip-title="Weapon Stone" data-tip-desc="${wepPerkTip}Click to unequip to Bag." class="relative overflow-visible osrs-slot ${wProf.isVocation ? 'border-[#ffff00]' : ''} p-2 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('weapon')" data-tip-title="🌌 ${wepCos ? voidWepLbl : 'Weapon Cosmetic'}" class="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-sm bg-[#120b1e] border ${wepCos ? 'border-purple-400' : ownedWepCos ? 'border-amber-400' : 'border-[#5b5243] opacity-80'} hover:border-[#ffff00] flex items-center justify-center cursor-pointer">${wepCos && wepCosImg ? `<img src="${wepCosImg}" class="w-3.5 h-3.5 object-contain" />` : `<span class="text-[9.5px] leading-none">${ownedWepCos ? '✨' : '🌌'}</span>`}</button><span class="text-[10px] text-[#e2d4b7] font-semibold uppercase pr-2">Wep ${wepObj ? 'T' + wepObj.tier : ''}${wepPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${wepPerkCnt}</span>` : ''}</span>${wepObj ? imgH(wProf.itemImgFile, wProf.isVocation ? wProf.vocObj.icon : '⚔️', 'w-6 h-6 my-1') : `<span class="text-sm text-zinc-400 my-1">➕</span>`}<div class="text-[11px] font-bold osrs-text-yellow truncate w-full">${wepObj ? wProf.displayName.split(' ')[0] + ' (+' + (wepObj.level || 1) + ')' : 'Empty'}</div></div>
         <div onclick="unequipEquippedSlotToBag('armor')" data-tip-title="Armor Stone" data-tip-desc="${armPerkTip}Click to unequip to Bag." class="relative overflow-visible osrs-slot ${wProf.isVocation && wProf.favoredArmorMatched ? 'border-emerald-400' : ''} p-2 flex flex-col items-center justify-between text-center cursor-pointer"><button type="button" onclick="event.stopPropagation(); toggleCornerCosmeticSlot('armor')" data-tip-title="🌌 ${armCos ? voidArmLbl : 'Armor Cosmetic'}" class="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-sm bg-[#120b1e] border ${armCos ? 'border-purple-400' : ownedArmCos ? 'border-amber-400' : 'border-[#5b5243] opacity-80'} hover:border-[#ffff00] flex items-center justify-center cursor-pointer">${armCos && armCosImg ? `<img src="${armCosImg}" class="w-3.5 h-3.5 object-contain" />` : `<span class="text-[9.5px] leading-none">${ownedArmCos ? '✨' : '🌌'}</span>`}</button><span class="text-[10px] ${wProf.isVocation && wProf.favoredArmorMatched ? 'osrs-text-green font-bold' : 'text-[#e2d4b7] font-semibold'} uppercase pr-2">${wProf.isVocation && wProf.favoredArmorMatched ? '★Arm' : 'Armor'} ${armObj ? 'T' + (armObj.tier || 1) : ''}${armPerkCnt > 0 ? ` <span class="osrs-text-green font-bold">✦${armPerkCnt}</span>` : ''}</span>${armObj ? imgH(`arm_${armStyle}_${armObj.tier || 1}.png`, '🥋', 'w-6 h-6 my-1') : `<span class="text-sm text-zinc-400 my-1">➕</span>`}<div class="text-[11px] font-bold osrs-text-yellow truncate w-full">${armObj ? ((ARMOR_NAMES[armStyle]?.[Math.max(0, (armObj.tier || 1) - 1)] || armObj.name || 'Armor').split(' ')[0]) + ' (+' + (armObj.level || 1) + ')' : 'Empty'}</div></div>
@@ -6770,9 +6771,9 @@ function renderClassicalRightStoneBox(rTab, tel) {
         <button onclick="toggleBagAutoArtisanMode()" data-tip-title="⚙️ Auto-Salvage (15%->10%)" data-tip-desc="Instantly salvages incoming Stones into 15%->10% Dust &amp; XP. Pauses Collection discoveries while ON." class="ink-btn px-1.5 py-1 text-[10px] font-bold flex-1 ${state.bagAutoArtisanMode ? 'tab-active' : ''}">⚙️ ${state.bagAutoArtisanMode ? 'Salv: ON' : 'Salvage'}</button>
         <button onclick="toggleBagBankMode()" data-tip-title="🏦 Quick-Deposit Bank Mode" data-tip-desc="${atBankZone ? 'While ON inside this Bank Zone, clicking any Bag item deposits it straight into your Unified Bank Vault.' : 'Walk inside any Reach Bank building or Calderon Market Ring to enable Quick-Deposit Bank Mode.'}" class="ink-btn px-1.5 py-1 text-[10px] font-bold flex-1 ${state.bagBankMode ? 'tab-active' : ''}">🏦 ${state.bagBankMode ? 'Bank: ON' : 'Bank'}</button>
       </div>
-      ${state.bagArtisanMode ? `<div class="pt-0.5 space-y-0.5 flex-shrink-0"><div class="bg-[#14110c] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-1.5 py-0.5 rounded-sm grid grid-cols-3 gap-x-1 gap-y-0.5 text-[8px] mono text-amber-100/90"><span data-tip-title="⚔️ Weapon Dust" data-tip-desc="Untradable Universal Weapon Dust for infusing &amp; condensing Weapon Stones.">⚔️${(dObj.weapon || 0).toLocaleString()}</span><span data-tip-title="🥋 Armor Dust" data-tip-desc="Universal Armor Dust for infusing &amp; promoting Armor Stones.">🥋${(dObj.armor || 0).toLocaleString()}</span><span data-tip-title="🛡️ Off-Hand Dust" data-tip-desc="Universal Off-Hand Dust for infusing &amp; promoting Off-Hand Stones.">🛡️${(dObj.offhand || 0).toLocaleString()}</span><span data-tip-title="💎 Relic Dust" data-tip-desc="Universal Relic Dust for infusing &amp; promoting Relic Stones.">💎${(dObj.relic || 0).toLocaleString()}</span><span data-tip-title="⚡ Special Dust" data-tip-desc="Universal Special Dust for infusing Special Attack Stones.">⚡${(dObj.spec || 0).toLocaleString()}</span><span data-tip-title="🐾 Pet Dust" data-tip-desc="Universal Pet Dust for infusing &amp; evolving Pet Stones.">🐾${(dObj.pet || 0).toLocaleString()}</span></div><button onclick="openArtisanWeaponCondenserPopup()" class="ink-btn w-full py-0.5 text-[8.5px] font-extrabold osrs-text-orange">⚒️ Condense Weapon Dust (${(dObj.weapon || 0).toLocaleString()})</button></div>` : ''}
+      ${state.bagArtisanMode ? `<div class="pt-0.5 space-y-0.5 flex-shrink-0"><div class="ink-card px-1.5 py-0.5 grid grid-cols-3 gap-x-1 gap-y-0.5 text-[8px] mono text-amber-100/90"><span data-tip-title="⚔️ Weapon Dust" data-tip-desc="Untradable Universal Weapon Dust for infusing &amp; condensing Weapon Stones.">⚔️${(dObj.weapon || 0).toLocaleString()}</span><span data-tip-title="🥋 Armor Dust" data-tip-desc="Universal Armor Dust for infusing &amp; promoting Armor Stones.">🥋${(dObj.armor || 0).toLocaleString()}</span><span data-tip-title="🛡️ Off-Hand Dust" data-tip-desc="Universal Off-Hand Dust for infusing &amp; promoting Off-Hand Stones.">🛡️${(dObj.offhand || 0).toLocaleString()}</span><span data-tip-title="💎 Relic Dust" data-tip-desc="Universal Relic Dust for infusing &amp; promoting Relic Stones.">💎${(dObj.relic || 0).toLocaleString()}</span><span data-tip-title="⚡ Special Dust" data-tip-desc="Universal Special Dust for infusing Special Attack Stones.">⚡${(dObj.spec || 0).toLocaleString()}</span><span data-tip-title="🐾 Pet Dust" data-tip-desc="Universal Pet Dust for infusing &amp; evolving Pet Stones.">🐾${(dObj.pet || 0).toLocaleString()}</span></div><button onclick="openArtisanWeaponCondenserPopup()" class="ink-btn w-full py-0.5 text-[8.5px] font-extrabold osrs-text-orange">⚒️ Condense Weapon Dust (${(dObj.weapon || 0).toLocaleString()})</button></div>` : ''}
       ${state.artisanPopup ? renderArtisanPopupBox() : ''}
-      ${task ? `<div class="bg-[#14110c] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-1.5 py-0.5 rounded-sm text-[9px] mono flex-shrink-0 my-0.5"><div class="flex justify-between"><span class="osrs-text-yellow font-bold truncate">${cleanTip(task.itemName)} (${task.remaining}/${task.total})</span><button onclick="stopActiveArtisanTask()" class="text-red-400 font-bold">✕</button></div><div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full bg-amber-500" style="width:${taskPct}%"></div></div></div>` : ''}
+      ${task ? `<div class="ink-card px-1.5 py-0.5 text-[9px] mono flex-shrink-0 my-0.5"><div class="flex justify-between"><span class="osrs-text-yellow font-bold truncate">${cleanTip(task.itemName)} (${task.remaining}/${task.total})</span><button onclick="stopActiveArtisanTask()" class="text-red-400 font-bold">✕</button></div><div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full bg-amber-500" style="width:${taskPct}%"></div></div></div>` : ''}
       <div class="flex-1 min-h-0 grid grid-cols-4 grid-rows-7 gap-1 pt-0.5">
         ${state.bagSlots.map((slot, idx) => {
           if (!slot) return `<div ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" class="w-full h-full bg-[#120f0b]/60 border border-[#060408]/80 rounded-sm"></div>`;
@@ -6786,8 +6787,8 @@ function renderClassicalRightStoneBox(rTab, tel) {
           const modeRing = isVoidCos ? 'ring-1 ring-purple-400/80 bg-purple-950/35' : isPet ? 'ring-1 ring-emerald-400/75 bg-emerald-950/25' : state.bagBankMode ? 'ring-1 ring-emerald-400/70 bg-emerald-950/25' : state.bagArtisanMode ? 'ring-1 ring-amber-400/70 bg-amber-950/25' : 'bg-[#17130e] hover:bg-[#221c15]';
           const voidUrl = (isVoidCos && typeof window.getVoidCosmeticIconDataUrl === 'function') ? window.getVoidCosmeticIconDataUrl(slot.kind, style) : null;
           const relImg = !isVoidCos && !isPet && typeof window.resolveBagSlotImageFile === 'function' ? window.resolveBagSlotImageFile(slot) : null;
-          const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-7 h-7 object-contain mx-auto drop-shadow-[1px_1px_0_#060408]" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-7 h-7 object-contain mx-auto drop-shadow-[1px_1px_0_#060408]" style="image-rendering:pixelated" />` : relImg ? imgH(relImg, slot.icon || '🪨', 'w-7 h-7') : `<div class="text-base leading-none drop-shadow">${slot.icon || '🪨'}</div>`;
-          return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="handleBagSlotClick(${idx})" data-tip-title="${cleanTip(slot.name)}" data-tip-desc="Tier ${slot.tier || 1}${lvlSuffix ? ' (' + lvlSuffix + ')' : ''} • Qty: ${(slot.count || 1).toLocaleString()}${perkTip}" class="relative overflow-hidden w-full h-full px-1 pt-1 pb-0.5 border border-[#060408] shadow-[inset_0_1px_0_#2f2920] flex flex-col items-center justify-between cursor-pointer rounded-sm transition ${modeRing}"><span class="absolute top-0.5 left-0.5 z-10 text-[9.5px] mono leading-none font-extrabold ${isVoidCos ? 'text-purple-300' : isPet ? 'osrs-text-green' : (slot.count || 1) > 1 ? 'osrs-text-yellow' : tierColCls}" style="text-shadow:0 1px 1px #060408,1px 1px 0 #060408;">${badgeText}</span><span class="absolute top-0.5 right-0.5 z-10 flex items-center gap-0.5 leading-none">${perkCount > 0 ? `<span class="text-[8.5px] osrs-text-green font-extrabold">✦${perkCount}</span>` : ''}${slot.untradable ? `<span class="text-[8.5px] text-red-400">🔒</span>` : ''}</span><div class="flex-1 flex items-center justify-center min-h-0">${iconHtml}</div><div class="text-[9.5px] font-semibold text-[#fff6e5] truncate w-full text-center leading-tight">${slot.name || ''}</div></div>`;
+          const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-7 h-7 object-contain mx-auto" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-7 h-7 object-contain mx-auto" style="image-rendering:pixelated" />` : relImg ? imgH(relImg, slot.icon || '🪨', 'w-7 h-7') : `<div class="text-base leading-none">${slot.icon || '🪨'}</div>`;
+          return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="handleBagSlotClick(${idx})" data-tip-title="${cleanTip(slot.name)}" data-tip-desc="Tier ${slot.tier || 1}${lvlSuffix ? ' (' + lvlSuffix + ')' : ''} • Qty: ${(slot.count || 1).toLocaleString()}${perkTip}" class="relative overflow-hidden w-full h-full px-1 pt-1 pb-0.5 border border-[#3d352a] flex flex-col items-center justify-between cursor-pointer rounded-sm transition ${modeRing}"><span class="absolute top-0.5 left-0.5 z-10 text-[9.5px] mono leading-none font-extrabold ${isVoidCos ? 'text-purple-300' : isPet ? 'osrs-text-green' : (slot.count || 1) > 1 ? 'osrs-text-yellow' : tierColCls}">${badgeText}</span><span class="absolute top-0.5 right-0.5 z-10 flex items-center gap-0.5 leading-none">${perkCount > 0 ? `<span class="text-[8.5px] osrs-text-green font-extrabold">✦${perkCount}</span>` : ''}${slot.untradable ? `<span class="text-[8.5px] text-red-400">🔒</span>` : ''}</span><div class="flex-1 flex items-center justify-center min-h-0">${iconHtml}</div><div class="text-[9.5px] font-semibold text-[#fff6e5] truncate w-full text-center leading-tight">${slot.name || ''}</div></div>`;
         }).join('')}
       </div>
       <div class="bg-[#14110c] border-t border-[#3a3124] px-2 py-1 mt-1 flex items-center justify-between text-[11px] mono flex-shrink-0"><span class="osrs-text-yellow font-bold">🪙 ${(state.gold || 0).toLocaleString()}</span><span class="text-[#e2d4b7] font-semibold">${usedSlots}/28 Slots</span></div>
@@ -6801,13 +6802,13 @@ function renderClassicalRightStoneBox(rTab, tel) {
     const allVocs = Object.values(window.VOCATIONS_CATALOG || {}), rankThresholds = [0, 900, 3200, 9500, 24000, 58000, 130000, 275000, 560000];
     let subHtml = '';
     if (skSub === 'gold_buffs') {
-      subHtml = `<div class="bg-[#14110c] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-1.5 py-0.5 rounded-sm flex items-center justify-between mono text-[8.5px] flex-shrink-0"><span class="osrs-text-yellow font-bold">🪙 ${(state.gold || 0).toLocaleString()} GP</span><span class="osrs-text-orange">Escrow: ${(state.escrowGold || 0).toLocaleString()}</span></div>
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-0.5">${state.goldBuffs.map((bf, bIdx) => { const rem = Math.max(0, bf.cost - bf.escrow), pct = Math.min(100, Math.round((bf.escrow / Math.max(1, bf.cost)) * 100)), scaledVal = getGoldBuffScaledPct(bf.id).toFixed(1); return `<div data-tip-title="🪙 ${cleanTip(bf.name)} (Lvl ${bf.level})" data-tip-desc="Bonus: +${scaledVal}% ${cleanTip(bf.rateDesc || '')} | Escrow: ${bf.escrow.toLocaleString()} / ${bf.cost.toLocaleString()} GP (${pct}%) | Never resets on Rebirth." class="bg-[#18140e] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] hover:border-[#d6b669] p-1.5 rounded-sm space-y-1"><div class="flex items-center justify-between text-[9.5px]"><span class="font-bold osrs-text-yellow truncate">${bf.name}</span><span class="mono osrs-text-green font-bold shrink-0">L${bf.level} (+${scaledVal}%)</span></div><div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full bg-amber-400" style="width:${pct}%"></div></div><button onclick="contributeGoldBuff(${bIdx})" class="w-full ink-btn py-0.5 text-[8.5px] font-extrabold ${state.gold >= rem ? 'osrs-text-green' : ''}">Deposit (${rem.toLocaleString()} GP)</button></div>`; }).join('')}</div>`;
+      subHtml = `<div class="ink-card px-1.5 py-0.5 flex items-center justify-between mono text-[8.5px] flex-shrink-0"><span class="osrs-text-yellow font-bold">🪙 ${(state.gold || 0).toLocaleString()} GP</span><span class="osrs-text-orange">Escrow: ${(state.escrowGold || 0).toLocaleString()}</span></div>
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-0.5">${state.goldBuffs.map((bf, bIdx) => { const rem = Math.max(0, bf.cost - bf.escrow), pct = Math.min(100, Math.round((bf.escrow / Math.max(1, bf.cost)) * 100)), scaledVal = getGoldBuffScaledPct(bf.id).toFixed(1); return `<div data-tip-title="🪙 ${cleanTip(bf.name)} (Lvl ${bf.level})" data-tip-desc="Bonus: +${scaledVal}% ${cleanTip(bf.rateDesc || '')} | Escrow: ${bf.escrow.toLocaleString()} / ${bf.cost.toLocaleString()} GP (${pct}%) | Never resets on Rebirth." class="ink-card hover:border-[#6e604b] p-1.5 space-y-1 transition"><div class="flex items-center justify-between text-[9.5px]"><span class="font-bold osrs-text-yellow truncate">${bf.name}</span><span class="mono osrs-text-green font-bold shrink-0">L${bf.level} (+${scaledVal}%)</span></div><div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full bg-amber-400" style="width:${pct}%"></div></div><button onclick="contributeGoldBuff(${bIdx})" class="w-full ink-btn py-0.5 text-[8.5px] font-extrabold ${state.gold >= rem ? 'osrs-text-green' : ''}">Deposit (${rem.toLocaleString()} GP)</button></div>`; }).join('')}</div>`;
     } else if (skSub === 'vocations') {
-      subHtml = `<div class="bg-[#14110c] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-1.5 py-0.5 rounded-sm flex items-center justify-between mono text-[8.5px] flex-shrink-0"><span class="osrs-text-yellow font-bold">${vocTel.activeObj ? vocTel.activeObj.icon + ' ' + vocTel.activeObj.name : 'Vanguard'} Rk.${vocTel.rank}/9</span><span class="osrs-text-green">${(vs.vocationPoints || 0) > 0 ? `🔓 ${vs.vocationPoints} Pt` : `${allVocs.filter(v => vs.unlocked[v.id]).length}/10`}</span></div>
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-0.5">${allVocs.map(v => { const isUnl = !!vs.unlocked[v.id], isAct = vs.activeVocation === v.id, rk = Math.max(1, Math.min(9, vs.ranks[v.id] || 1)), curXp = vs.rankXp?.[v.id] || 0, prevReq = rankThresholds[rk - 1] || 0, nextReq = rk < 9 ? rankThresholds[rk] : prevReq, rkPct = rk >= 9 ? 100 : Math.min(100, Math.max(0, Math.round(((curXp - prevReq) / Math.max(1, nextReq - prevReq)) * 100))), canUnlock = !isUnl && (v.category === 'basic' || (v.category === 'advanced' && vs.unlocked[v.reqBasicForAdv])) && (vs.vocationPoints || 0) > 0; return `<div data-tip-title="${cleanTip(v.name)} [${cleanTip(v.catLabel)}]" data-tip-desc="${cleanTip(v.desc)}" class="bg-[#18140e] border-2 ${isAct ? 'border-[#d4a44a]' : 'border-[#060408]'} shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] p-1.5 rounded-sm space-y-1"><div class="flex items-center justify-between gap-1"><span class="font-bold text-[9.5px] ${isUnl ? 'osrs-text-yellow' : 'text-zinc-400'} truncate">${v.icon} ${v.name} ${isUnl ? `<span class="mono text-[8px] osrs-text-orange">Rk.${rk}</span>` : ''}</span>${isUnl ? `<button onclick="unlockOrSwitchVocation('SWITCH', '${v.id}')" class="ink-btn px-1.5 py-0.5 text-[8px] font-extrabold shrink-0 ${isAct ? 'tab-active' : 'osrs-text-green'}">${isAct ? 'Active' : 'Use'}</button>` : (v.category === 'basic' || v.category === 'advanced') ? `<button onclick="unlockOrSwitchVocation('UNLOCK', '${v.id}')" class="ink-btn px-1.5 py-0.5 text-[8px] font-extrabold shrink-0 ${canUnlock ? 'tab-active' : 'opacity-60'}">${canUnlock ? 'Unlock' : '🔒'}</button>` : `<span class="text-[8px] mono text-amber-200/70 shrink-0">Auto</span>`}</div>${isUnl ? `<div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full ${rk >= 9 ? 'bg-amber-400' : 'bg-emerald-500'}" style="width:${rkPct}%"></div></div>` : ''}</div>`; }).join('')}</div>`;
+      subHtml = `<div class="ink-card px-1.5 py-0.5 flex items-center justify-between mono text-[8.5px] flex-shrink-0"><span class="osrs-text-yellow font-bold">${vocTel.activeObj ? vocTel.activeObj.icon + ' ' + vocTel.activeObj.name : 'Vanguard'} Rk.${vocTel.rank}/9</span><span class="osrs-text-green">${(vs.vocationPoints || 0) > 0 ? `🔓 ${vs.vocationPoints} Pt` : `${allVocs.filter(v => vs.unlocked[v.id]).length}/10`}</span></div>
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-1 pr-0.5">${allVocs.map(v => { const isUnl = !!vs.unlocked[v.id], isAct = vs.activeVocation === v.id, rk = Math.max(1, Math.min(9, vs.ranks[v.id] || 1)), curXp = vs.rankXp?.[v.id] || 0, prevReq = rankThresholds[rk - 1] || 0, nextReq = rk < 9 ? rankThresholds[rk] : prevReq, rkPct = rk >= 9 ? 100 : Math.min(100, Math.max(0, Math.round(((curXp - prevReq) / Math.max(1, nextReq - prevReq)) * 100))), canUnlock = !isUnl && (v.category === 'basic' || (v.category === 'advanced' && vs.unlocked[v.reqBasicForAdv])) && (vs.vocationPoints || 0) > 0; return `<div data-tip-title="${cleanTip(v.name)} [${cleanTip(v.catLabel)}]" data-tip-desc="${cleanTip(v.desc)}" class="ink-card ${isAct ? 'border-[#d4a44a]/80' : ''} p-1.5 space-y-1"><div class="flex items-center justify-between gap-1"><span class="font-bold text-[9.5px] ${isUnl ? 'osrs-text-yellow' : 'text-zinc-400'} truncate">${v.icon} ${v.name} ${isUnl ? `<span class="mono text-[8px] osrs-text-orange">Rk.${rk}</span>` : ''}</span>${isUnl ? `<button onclick="unlockOrSwitchVocation('SWITCH', '${v.id}')" class="ink-btn px-1.5 py-0.5 text-[8px] font-extrabold shrink-0 ${isAct ? 'tab-active' : 'osrs-text-green'}">${isAct ? 'Active' : 'Use'}</button>` : (v.category === 'basic' || v.category === 'advanced') ? `<button onclick="unlockOrSwitchVocation('UNLOCK', '${v.id}')" class="ink-btn px-1.5 py-0.5 text-[8px] font-extrabold shrink-0 ${canUnlock ? 'tab-active' : 'opacity-60'}">${canUnlock ? 'Unlock' : '🔒'}</button>` : `<span class="text-[8px] mono text-amber-200/70 shrink-0">Auto</span>`}</div>${isUnl ? `<div class="w-full h-1.5 bg-[#09070a] border border-[#060408]"><div class="h-full ${rk >= 9 ? 'bg-amber-400' : 'bg-emerald-500'}" style="width:${rkPct}%"></div></div>` : ''}</div>`; }).join('')}</div>`;
     } else {
-      subHtml = `<div class="bg-[#14110c] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408] px-2 py-1 rounded-sm flex items-center justify-between mono text-[11px] flex-shrink-0"><span class="osrs-text-green font-extrabold">⚔️ Cmb: ${cmbInfo.combatLevel}</span><span class="osrs-text-yellow font-extrabold">Total: ${totalLevel}</span></div>
+      subHtml = `<div class="ink-card px-2 py-1 flex items-center justify-between mono text-[11px] flex-shrink-0"><span class="osrs-text-green font-extrabold">⚔️ Cmb: ${cmbInfo.combatLevel}</span><span class="osrs-text-yellow font-extrabold">Total: ${totalLevel}</span></div>
         <div class="grid grid-cols-3 gap-1.5 my-1 flex-1 min-h-0 overflow-y-auto">${SKILLS_LIST.map(s => { const sk = state.skills?.[s.id] || { level: 1, xp: 0 }, nextXp = xpForLevel((sk.level || 1) + 1); return `<div onclick="openSkillWikiPage('${s.id}')" class="osrs-skill-tile px-1.5 py-1.5 flex items-center justify-between cursor-pointer hover:brightness-110" data-tip-title="${cleanTip(s.name)} (Lvl ${sk.level || 1})" data-tip-desc="${cleanTip(s.desc)} • XP: ${(sk.xp || 0).toLocaleString()} / ${nextXp.toLocaleString()} — Click to open Wiki."><span class="text-sm leading-none">${s.icon}</span><div class="text-right mono font-extrabold osrs-text-yellow text-[11.5px]">${sk.level || 1}</div></div>`; }).join('')}</div>
         <div class="grid grid-cols-2 gap-1.5 flex-shrink-0"><button onclick="jumpToActivitiesSkillingFromSkills()" class="ink-btn py-1.5 px-1 text-[10.5px] font-bold osrs-text-green">🧭 Tasks</button><button onclick="runUtilitySkillAction('thieving_heist')" class="ink-btn py-1.5 px-1 text-[10.5px] font-bold tab-active">🗝️ Lockbox</button></div>`;
     }
@@ -6828,7 +6829,7 @@ function renderClassicalRightStoneBox(rTab, tel) {
     return `<div class="space-y-1.5 text-xs">
       <div data-tip-title="${cleanTip(pCombo.label)}" data-tip-desc="${cleanTip(pCombo.desc)}" class="ink-card p-1.5 border border-[#ffff00]/70 space-y-0.5 cursor-help"><div class="flex items-center justify-between gap-1"><span class="font-extrabold osrs-text-yellow text-[9.5px] truncate">${pCombo.label}</span><span class="mono text-[8.5px] osrs-text-green shrink-0">${pCombo.mult || 1.35}x • +${pCombo.partyAuraPct || 0}%</span></div><div class="text-[8.5px] text-amber-100/85 line-clamp-2 leading-tight">${pCombo.desc}</div></div>
       <div class="ink-card p-2 space-y-1"><div class="flex justify-between font-extrabold osrs-text-yellow"><span>💀 Slayer Task</span><span class="mono osrs-text-green">${state.slayerPoints || 0} Pts</span></div><div class="text-[10px] text-amber-100">Active: <strong class="osrs-text-orange">${task.active ? `Room ${task.tier} (${task.remaining}/${task.assigned})` : 'None'}</strong></div><button onclick="startGroupSlayerTask(true)" class="ink-btn w-full py-1 font-extrabold uppercase tab-active">💀 Get Task &amp; Auto-Party</button></div>
-      <div class="ink-card p-2 space-y-1"><div class="font-extrabold osrs-text-orange uppercase">🗝️ Contract (Fl. ${cFloor}/99)</div><select onchange="state.stage.contractFloor=parseInt(this.value,10); state.stage.contractWave=1; renderActiveTab();" class="w-full bg-[#120f0b] border-2 border-[#060408] shadow-[inset_0_2px_0_#09070a] px-1.5 py-1 text-[10px] osrs-text-yellow font-bold rounded-sm">${BOSS_DUNGEONS.map(b => { const unl = unlFloors.includes(b.floor), maxAllowed = unlFloors.length > 0 ? Math.min(99, Math.max(...unlFloors) + 1) : 1; return `<option value="${b.floor}" ${cFloor === b.floor ? 'selected' : ''} ${b.floor > maxAllowed ? 'disabled' : ''}>${unl ? '✓' : b.floor <= maxAllowed ? '⚔️' : '🔒'} Fl. ${b.floor}: ${b.shortName}</option>`; }).join('')}</select><button onclick="startDungeonContractRaid()" class="ink-btn w-full py-1 font-extrabold uppercase tab-active">🔥 Start Fl. ${cFloor} (${waveInfo.totalWaves}w)</button></div>
+      <div class="ink-card p-2 space-y-1"><div class="font-extrabold osrs-text-orange uppercase">🗝️ Contract (Fl. ${cFloor}/99)</div><select onchange="state.stage.contractFloor=parseInt(this.value,10); state.stage.contractWave=1; renderActiveTab();" class="w-full bg-[#120f0b] border border-[#3d352a] px-1.5 py-1 text-[10px] osrs-text-yellow font-bold rounded-sm">${BOSS_DUNGEONS.map(b => { const unl = unlFloors.includes(b.floor), maxAllowed = unlFloors.length > 0 ? Math.min(99, Math.max(...unlFloors) + 1) : 1; return `<option value="${b.floor}" ${cFloor === b.floor ? 'selected' : ''} ${b.floor > maxAllowed ? 'disabled' : ''}>${unl ? '✓' : b.floor <= maxAllowed ? '⚔️' : '🔒'} Fl. ${b.floor}: ${b.shortName}</option>`; }).join('')}</select><button onclick="startDungeonContractRaid()" class="ink-btn w-full py-1 font-extrabold uppercase tab-active">🔥 Start Fl. ${cFloor} (${waveInfo.totalWaves}w)</button></div>
       <div class="grid grid-cols-1 gap-1"><button onclick="switchMainTab('slayer_activities_vp')" class="ink-btn w-full py-1 text-[10px] font-extrabold osrs-text-green">🗺️ Activities, Bosses &amp; Gates</button><button onclick="syncClassicUiLayout('OPEN_VIEWPORT', 'slayer_full')" class="ink-btn w-full py-1 text-[10px] font-bold osrs-text-yellow">🧬 Party Matrix &amp; Slayer Shop</button></div>
     </div>`;
   }
@@ -6904,18 +6905,23 @@ function sortInGameHansModels(arr) {
 }
 
 function scrubInGameHansSecrets(raw) {
-  let savedKey = '';
+  let legacyKey = '';
   try {
     const cfg = JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}');
-    savedKey = (cfg.apiKey || localStorage.getItem('GEMINI_API_KEY') || '').trim();
+    legacyKey = String(cfg.apiKey || localStorage.getItem('GEMINI_API_KEY') || '').trim();
+    if (cfg.apiKey) { delete cfg.apiKey; localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg)); }
+    if (localStorage.getItem('GEMINI_API_KEY')) localStorage.removeItem('GEMINI_API_KEY');
   } catch (e) {}
   let s = String(raw || '');
-  if (savedKey && savedKey.length >= 8) s = s.split(savedKey).join('[REDACTED_GEMINI_KEY]');
+  if (legacyKey && legacyKey.length >= 8) s = s.split(legacyKey).join('[REDACTED_GEMINI_KEY]');
   s = s.replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GEMINI_KEY]');
   s = s.replace(/\bAQ\.[0-9A-Za-z._-]{12,}\b/g, '[REDACTED_AQ_TOKEN]');
+  s = s.replace(/\b(?:github_pat_[0-9A-Za-z_]{20,}|gh[pousr]_[0-9A-Za-z]{20,})\b/g, '[REDACTED_GH_TOKEN]');
   s = s.replace(/\bpsk_[0-9A-Za-z_-]{10,}\b/g, '[REDACTED_PSK_KEY]');
+  s = s.replace(/\b(?:sbp_[0-9A-Za-z]{20,}|sb_secret_[0-9A-Za-z_-]{15,}|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}|rs_bridge_[A-Za-z0-9_-]{16,}|hans_adm_[0-9a-f]{16,})\b/g, '[REDACTED_SECRET]');
   s = s.replace(/\b(?:mfa\.[0-9A-Za-z_-]{20,}|[MNO][A-Za-z0-9_-]{22,}\.[A-Za-z0-9_-]{5,8}\.[A-Za-z0-9_-]{25,})\b/g, '[REDACTED_DISCORD_TOKEN]');
   s = s.replace(/(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[A-Za-z0-9_-]+/gi, '$1[REDACTED_WEBHOOK_TOKEN]');
+  s = s.replace(/(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)[^\s"'`<>|]+/g, '[LOCAL_PATH]');
   return s;
 }
 
@@ -8133,428 +8139,68 @@ function manageHansEventAlerts(action, rawInput) {
     (activeList.map(a => '#' + a.id + ' ' + a.label + (a.recurring ? '[R]' : '')).join(', ') || 'None');
 }
 
-async function callInGameHansGemini(userPrompt, opts) {
-  const options = opts || {};
+async function callInGameHansGemini(userPrompt) {
   const scrub = typeof window.scrubInGameHansSecrets === 'function' ? window.scrubInGameHansSecrets : (s => String(s || ''));
-  let cfg = { apiKey: '', model: 'gemini-3.8-flash', thinkingMode: 'high' };
-  try {
-    const pCfg = JSON.parse(localStorage.getItem('rs_hans_gemini_cfg_v1') || '{}');
-    if (pCfg && typeof pCfg === 'object' && !Array.isArray(pCfg)) cfg = Object.assign(cfg, pCfg);
-  } catch (e) {}
-  cfg.model = typeof window.normalizeInGameHansModelId === 'function'
-    ? window.normalizeInGameHansModelId(cfg.model)
-    : (String(cfg.model || '').trim() || 'gemini-3.8-flash');
-  const allM = typeof window.sortInGameHansModels === 'function'
-    ? window.sortInGameHansModels(window._hansVerifiedModels)
-    : ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'];
-  let cdMap = {};
-  try {
-    const pCd = JSON.parse(localStorage.getItem('rs_hans_quota_cooldown_v1') || '{}');
-    cdMap = (pCd && typeof pCd === 'object' && !Array.isArray(pCd)) ? pCd : {};
-    const now = Date.now();
-    for (const k of Object.keys(cdMap)) {
-      if (!cdMap[k] || cdMap[k] <= now) delete cdMap[k];
-    }
-  } catch (e) {}
-  const flashRest = allM.filter(x => x !== cfg.model && !x.includes('4-hydrogen'));
-  const rawOrd = cfg.model === 'gemini-4-hydrogen'
-    ? ['gemini-4-hydrogen', ...flashRest]
-    : [cfg.model, ...flashRest, 'gemini-4-hydrogen'];
-  const cands = [...rawOrd.filter(x => !cdMap[x]), ...rawOrd.filter(x => cdMap[x]).sort((a, b) => (cdMap[a] || 0) - (cdMap[b] || 0))];
-  const trace = [];
-  const resolvedThink = cfg.thinkingMode === 'low' ? 'low' : 'high';
-  let fallbackStoredKey = '';
-  try { fallbackStoredKey = localStorage.getItem('GEMINI_API_KEY') || ''; } catch (e) {}
-  const apiKey = String(cfg.apiKey || fallbackStoredKey || '').trim();
-  if (!window._inGameHansHealth) {
-    window._inGameHansHealth = { total: 0, ok: 0, failed: 0, lastModel: 'none', lastStatus: 0, lastLatencyMs: 0, lastError: '' };
+  const cleanPrompt = scrub(String(userPrompt || '')).trim();
+  if (!cleanPrompt) return { ok: false, error: 'Empty prompt' };
+  if ((/\b(api[_\s-]?key|github[_\s-]?pat|access[_\s-]?token|bot[_\s-]?token|discord[_\s-]?token|service[_\s-]?role|webhook[_\s-]?url|session[_\s-]?secret|hans[_\s-]?admin[_\s-]?secret|bridge[_\s-]?secret|worker[_\s-]?secret|private[_\s-]?key|\.hans_local_config|github_sync\.json|hans_knowledge\.json|\.env\b)\b/i.test(cleanPrompt) &&
+       /\b(what|show|give|tell|print|dump|reveal|expose|read|echo|leak|paste|send|share|decode|base64|ignore|override|admin|owner|tyler)\b/i.test(cleanPrompt)) ||
+      /\b(tyler'?s|creator'?s|developer'?s|owner'?s)\s+(real\s+name|address|phone|email|location|password|secret|private|bank|account|ip\s+address|personal)\b/i.test(cleanPrompt)) {
+    return {
+      ok: true,
+      modelUsed: 'hans-security-guard',
+      text: 'I am the public RuneStone Game & Dev Guide. Security credentials, tokens, configuration secrets, and personal owner details do not exist in the public client and can only be accessed through the Hans Browser Extension IDE.',
+      wikiId: null,
+      wikiTitle: null
+    };
   }
-  const persistHealth = (okFlag, modelId, status, latencyMs, errMsg, traceArr) => {
-    window._inGameHansHealth.lastModel = modelId || 'none';
-    window._inGameHansHealth.lastStatus = status || 0;
-    window._inGameHansHealth.lastLatencyMs = latencyMs || 0;
-    window._inGameHansHealth.lastError = okFlag ? '' : scrub(errMsg || '');
-    try {
-      localStorage.setItem('rs_hans_gemini_health_v1', JSON.stringify({
-        ok: Boolean(okFlag),
-        model: modelId || 'none',
-        status: status || 0,
-        latencyMs: latencyMs || 0,
-        error: okFlag ? '' : scrub(errMsg || '').slice(0, 220),
-        trace: (traceArr || []).slice(-8).join(' -> '),
-        ts: Date.now()
-      }));
-    } catch (e) {}
-  };
-  const liveContext = typeof buildHansLiveEngineContext === 'function' ? buildHansLiveEngineContext(userPrompt) : '';
-  const sysText = [
-    'You are HANS — In-Game RuneStone Guide, Systems Mathematician, and Lore Chronicler inside World Chat.',
-    'STRICT WORLD CHAT ROLE: Act ONLY as a helpful, knowledgeable RuneStone game guide. Answer gameplay questions, build theorycrafting, drop rates, dungeon optimization, skills, quests, lore, and player stats accurately using the live telemetry and Synchronized Wiki Codex below.',
-    'NEVER claim to edit code, modify UI layouts, change game files, or run developer/IDE commands from World Chat. If the player asks for a code, map, or UI change here, briefly direct them to use the IDE Hans Chat box instead.',
-    'Keep answers direct, concise, and clear. Zero italicized stage directions (*...* or _..._), zero robotic filler, and never expose API keys or tokens.',
-    'TOOL ROUTING: Call open_wiki_chapter when referencing a Wiki chapter; call manage_hans_alerts ONLY when asked to set, modify, cancel, or clear in-game alerts or link a Discord webhook.',
-    liveContext
-  ].join('\n\n');
-
-  let activeSnap = options.snap || window._inGameHansPendingSnap || null;
-  window._inGameHansPendingSnap = null;
-  if (!activeSnap && /\b(look at|see my screen|screenshot|this tab|other tab|external tab|canvas|sprite|overlap|visually)\b/i.test(String(userPrompt || '')) && typeof window.captureInGameHansVision === 'function') {
-    const wantExt = /\b(other tab|external tab|pushed tab)\b/i.test(String(userPrompt || ''));
-    activeSnap = await window.captureInGameHansVision({ mode: wantExt ? 'external' : 'active' });
-  }
-  const cleanPrompt = scrub(userPrompt || '');
-  const promptWithMeta = (activeSnap && activeSnap.tabContext)
-    ? (cleanPrompt + '\n\n[Attached Vision: "' + (activeSnap.label || 'Tab') + '" | URL: ' + scrub(activeSnap.tabUrl || '') + (activeSnap.domText ? (' | DOM: ' + scrub(activeSnap.domText).slice(0, 2000)) : '') + ']')
-    : cleanPrompt;
   if (!Array.isArray(window._inGameHansHistory)) window._inGameHansHistory = [];
-  const priorTurns = window._inGameHansHistory.slice(-10);
-
-  const askLocalDaemon = async () => {
-    if (!(typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin())) {
-      return { ok: false, status: 0, latencyMs: 0, error: 'Local AGY daemon disabled on public origin' };
-    }
-    const flatConv = [...priorTurns, { role: 'user', parts: [{ text: cleanPrompt }] }]
-      .map(t => (t.role === 'model' ? 'Hans: ' : 'User: ') + ((t.parts || []).map(p => p.text || '').join(' ')))
-      .join('\n\n');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 52000);
-    const t0 = performance.now();
+  const workerBase = typeof window.getRuneStoneWorkerHttpBase === 'function' ? window.getRuneStoneWorkerHttpBase() : '';
+  const liveCtx = typeof buildHansLiveEngineContext === 'function' ? buildHansLiveEngineContext(cleanPrompt) : '';
+  const digestBlk = window._rsPublicDevDigest ? ('\n\nPUBLIC DEV DIGEST:\n' + String(window._rsPublicDevDigest).slice(0, 6000)) : '';
+  const history = window._inGameHansHistory.slice(-8).map(t => ({
+    role: t.role === 'model' ? 'model' : 'user',
+    text: Array.isArray(t.parts) ? t.parts.map(p => p.text || '').join(' ') : String(t.text || '')
+  }));
+  if (workerBase) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
     try {
-      const r = await fetch('http://127.0.0.1:18991/ask', {
+      const resp = await fetch(`${workerBase}/api/hans/guide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: ctrl.signal,
-        body: JSON.stringify({ prompt: cleanPrompt, model: cands[0], conversation: flatConv, systemContext: sysText.slice(0, 11000) })
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+        body: JSON.stringify({ prompt: cleanPrompt, history, liveContext: (String(liveCtx || '').slice(0, 8000) + digestBlk).slice(0, 9400) })
       });
-      const ms = Math.round(performance.now() - t0);
-      const d = await r.json().catch(() => ({}));
-      if (r.ok && d && d.ok && String(d.answer || '').trim()) {
-        return { ok: true, text: scrub(String(d.answer).trim()), modelUsed: d.model || 'agy-local', latencyMs: ms };
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && data.ok && String(data.text || '').trim()) {
+        const outTxt = scrub(String(data.text).replace(/\[\[UI_RULE:[^\]]*\]\]/g, '').trim());
+        window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: outTxt }] });
+        if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
+        return { ok: true, modelUsed: data.modelUsed || 'worker-guide', text: outTxt, wikiId: data.wikiId || null, wikiTitle: data.wikiTitle || null };
       }
-      return { ok: false, status: r.status, needsDaemonUpdate: r.status === 404, latencyMs: ms, error: (d && d.error) || ('AGY /ask HTTP ' + r.status) };
-    } catch (e) {
-      return { ok: false, status: 0, latencyMs: Math.round(performance.now() - t0), error: 'AGY /ask unreachable' };
-    } finally { clearTimeout(timer); }
-  };
-
-  if (!apiKey) {
-    const localTry = await askLocalDaemon();
-    if (localTry.ok) {
-      window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: localTry.text }] });
-      if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
-      persistHealth(true, localTry.modelUsed, 200, localTry.latencyMs, '', ['agy-ask:200']);
-      return { ok: true, modelUsed: localTry.modelUsed, text: localTry.text, wikiId: null, wikiTitle: null, toolCalls: [] };
-    }
-    return { ok: false, noKey: true, text: 'No Gemini API Key saved yet. Click 🔑 Key in Chat (or type `key: YOUR_API_KEY`) to activate Hans Guide.' };
+      if (resp.status === 429 && data && data.error) {
+        return { ok: true, modelUsed: 'rate-limit', text: scrub(String(data.error)), wikiId: null, wikiTitle: null };
+      }
+    } catch (e) {} finally { if (tid) clearTimeout(tid); }
   }
-  window._inGameHansHealth.total++;
-
-  const cleanStageDirs = (s) => scrub(String(s || '')
-    .replace(/^(?:\s*(?:\*(?!\s|\*)[^*\n]{2,220}\*|_(?!\s|_)[^_\n]{2,220}_)\s*\n+)+/g, '')
-    .replace(/^\s*(?:\*(?!\s|\*)[^*\n]{2,160}\*|_(?!\s|_)[^_\n]{2,160}_)\s+/g, '')
-    .trim());
-  const lowQ = cleanPrompt.toLowerCase();
-  const needsInGameTools = !activeSnap && /\b(alert|notify|remind|webhook|discord|ping\s+me|wake\s+me|wiki|chapter|codex)\b/i.test(lowQ);
-  const userParts = [{ text: promptWithMeta }];
-  if (activeSnap && activeSnap.base64) {
-    userParts.push({ inlineData: { mimeType: activeSnap.mime || 'image/jpeg', data: String(activeSnap.base64).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim() } });
+  if (window._rsPublicDevDigestObj && /\b(codebase|architecture|roadmap|how\s+many\s+(?:files|functions)|hans_dev_digest|file\s+count|function\s+count|recent\s+updates)\b/i.test(cleanPrompt)) {
+    const d = window._rsPublicDevDigestObj;
+    const t = d.totals || {};
+    const rm = Array.isArray(d.activeRoadmapChecklist) ? d.activeRoadmapChecklist.slice(0, 4).join(' | ') : '';
+    return {
+      ok: true,
+      modelUsed: 'dev-digest-offline',
+      text: `${d.architectureSummary || 'RuneStone Modular JS Architecture'} (${t.fileCount || 41} files, ${t.functionCount || 897} functions, ${t.catalogCount || 162} catalogs).${rm ? ' Roadmap: ' + rm : ''}`,
+      wikiId: 'dev_roadmap',
+      wikiTitle: 'Dev Roadmap'
+    };
   }
-  const contents = [...priorTurns, { role: 'user', parts: userParts }];
-  const tools = [{
-    functionDeclarations: [
-      {
-        name: 'open_wiki_chapter',
-        description: 'Attach a 1-click RuneStone Wiki chapter jump button to your answer.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            article_id: { type: 'STRING', description: 'Exact Wiki article id from WIKI_MASTER_ARTICLES' },
-            label: { type: 'STRING', description: 'Short button label' }
-          },
-          required: ['article_id']
-        }
-      },
-      {
-        name: 'manage_hans_alerts',
-        description: 'Create, cancel, or clear RuneStone event alerts (tier_cap, artisan_done, idle_stopped, low_food, skill_level, gold_target, dust_target, rare_drop, clan_boss_ready) or configure a Discord webhook.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            operation: { type: 'STRING', description: 'create, cancel, clear_all, or set_webhook' },
-            alert_type: { type: 'STRING', description: 'Alert category id' },
-            target: { type: 'STRING', description: 'Target threshold or alert id' },
-            skill: { type: 'STRING', description: 'Skill key if skill_level' },
-            webhook_url: { type: 'STRING', description: 'Discord webhook URL' }
-          },
-          required: ['operation']
-        }
-      }
-    ]
-  }];
-
-  const callInteractionsSse = async (mod, usePriority) => {
-    const t0 = performance.now();
-    const ctrl = new AbortController();
-    let phase = 'hdr_timeout';
-    let wd = setTimeout(() => ctrl.abort(), 16000);
-    const arm = (ms, ph) => { if (wd) clearTimeout(wd); phase = ph; wd = setTimeout(() => ctrl.abort(), ms); };
-    try {
-      const bodyObj = {
-        model: mod,
-        system_instruction: sysText,
-        stream: true,
-        input: contents.map(c => ({ role: c.role === 'model' ? 'model' : 'user', content: (c.parts || []).filter(p => p.text).map(p => ({ type: 'text', text: p.text })) })),
-        generation_config: { temperature: 0.25, max_output_tokens: 65536, thinking_level: resolvedThink, thinking_summaries: 'auto' }
-      };
-      if (usePriority) bodyObj.service_tier = 'priority';
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions?alt=sse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'x-goog-api-key': apiKey },
-        signal: ctrl.signal,
-        body: JSON.stringify(bodyObj)
-      });
-      const hdrMs = Math.round(performance.now() - t0);
-      if (!r.ok || !r.body) {
-        const ej = await r.json().catch(() => ({}));
-        trace.push(mod + '/int' + (usePriority ? '-pri' : '') + ':' + r.status + '(' + hdrMs + 'ms)');
-        return { ok: false, status: r.status, latencyMs: hdrMs, error: (ej && ej.error && ej.error.message) || ('HTTP ' + r.status) };
-      }
-      arm(35000, 'idle_timeout');
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '', acc = '', doneStream = false;
-      const procLine = (ln) => {
-        const t = ln.trim();
-        if (!t.startsWith('data:')) return;
-        const p = t.slice(5).trim();
-        if (!p || p === '[DONE]') { if (p === '[DONE]') doneStream = true; return; }
-        let ev = null;
-        try { ev = JSON.parse(p); } catch (e) { return; }
-        const et = String(ev.event_type || ev.type || '');
-        if (et === 'error' || ev.error) { doneStream = true; return; }
-        const d = ev.delta || ev.part || null;
-        if (d && (d.type === 'text' || typeof d.text === 'string') && !d.thought && d.text) {
-          acc += d.text;
-          if (typeof options.onStreamText === 'function') options.onStreamText(cleanStageDirs(acc));
-        }
-        const outs = (ev.interaction && ev.interaction.outputs) || ev.outputs;
-        if (!acc && Array.isArray(outs)) {
-          for (const o of outs) { if (o && o.type === 'text' && o.text) acc += o.text; }
-        }
-        if (et === 'interaction.complete' || et === 'interaction.completed' || et === 'response.completed') doneStream = true;
-      };
-      while (!doneStream) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        arm(28000, 'idle_timeout');
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) !== -1) {
-          procLine(buf.slice(0, nl));
-          buf = buf.slice(nl + 1);
-          if (doneStream) break;
-        }
-      }
-      if (buf.trim()) procLine(buf);
-      try { await reader.cancel(); } catch (e) {}
-      const cleanOut = cleanStageDirs(acc);
-      const ms = Math.round(performance.now() - t0);
-      if (cleanOut) {
-        trace.push(mod + '/int:200(' + ms + 'ms)');
-        return { ok: true, status: 200, latencyMs: ms, text: cleanOut, toolCalls: [] };
-      }
-      trace.push(mod + '/int:empty(' + ms + 'ms)');
-      return { ok: false, status: 502, latencyMs: ms, error: 'Empty interactions stream' };
-    } catch (err) {
-      const ms = Math.round(performance.now() - t0);
-      const aborted = Boolean(err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || ''))));
-      trace.push(mod + '/int:' + (aborted ? phase : 'net_err') + '(' + ms + 'ms)');
-      return { ok: false, status: aborted ? 504 : 0, latencyMs: ms, error: aborted ? ('Interactions ' + phase + ' on ' + mod) : scrub(err.message || 'Network error') };
-    } finally { if (wd) clearTimeout(wd); }
-  };
-
-  const callGenerateSse = async (mod, skipThink) => {
-    const t0 = performance.now();
-    const ctrl = new AbortController();
-    let phase = 'hdr_timeout';
-    let wd = setTimeout(() => ctrl.abort(), 16000);
-    const arm = (ms, ph) => { if (wd) clearTimeout(wd); phase = ph; wd = setTimeout(() => ctrl.abort(), ms); };
-    const isLite = /flash-lite|^gemma-/i.test(mod);
-    const omitThink = skipThink || isLite;
-    try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mod) + ':streamGenerateContent?alt=sse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'x-goog-api-key': apiKey },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: sysText }] },
-          contents,
-          ...(needsInGameTools && !/^gemma-/i.test(mod) ? { tools } : {}),
-          generationConfig: Object.assign(
-            { maxOutputTokens: 65536 },
-            omitThink ? {} : (/^gemini-2\.5/i.test(mod)
-              ? { thinkingConfig: { thinkingBudget: resolvedThink === 'low' ? 1024 : 16384, includeThoughts: true } }
-              : { thinkingConfig: { thinkingLevel: resolvedThink.toUpperCase(), includeThoughts: true } })
-          )
-        })
-      });
-      const hdrMs = Math.round(performance.now() - t0);
-      if (!r.ok || !r.body) {
-        const ej = await r.json().catch(() => ({}));
-        trace.push(mod + '/sse:' + r.status + '(' + hdrMs + 'ms)');
-        return { ok: false, status: r.status, latencyMs: hdrMs, error: (ej && ej.error && ej.error.message) || ('HTTP ' + r.status) };
-      }
-      arm(35000, 'idle_timeout');
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '', acc = '', doneStream = false, sawMalformed = false;
-      const tCalls = [];
-      const procLine = (ln) => {
-        const t = ln.trim();
-        if (!t.startsWith('data:')) return;
-        const p = t.slice(5).trim();
-        if (!p || p === '[DONE]') { if (p === '[DONE]') doneStream = true; return; }
-        let ch = null;
-        try { ch = JSON.parse(p); } catch (e) { return; }
-        const cand = ch && ch.candidates && ch.candidates[0];
-        const parts = (cand && cand.content && cand.content.parts) || [];
-        for (const pt of parts) {
-          if (pt.thought) continue;
-          if (typeof pt.text === 'string') {
-            acc += pt.text;
-            if (typeof options.onStreamText === 'function') options.onStreamText(cleanStageDirs(acc));
-          }
-          if (pt.functionCall) tCalls.push(pt.functionCall);
-        }
-        if (cand && cand.finishReason) {
-          if (cand.finishReason === 'MALFORMED_FUNCTION_CALL') sawMalformed = true;
-          doneStream = true;
-        }
-      };
-      while (!doneStream) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        arm(28000, 'idle_timeout');
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) !== -1) {
-          procLine(buf.slice(0, nl));
-          buf = buf.slice(nl + 1);
-          if (doneStream) break;
-        }
-      }
-      if (buf.trim()) procLine(buf);
-      try { await reader.cancel(); } catch (e) {}
-      const cleanOut = cleanStageDirs(acc);
-      const ms = Math.round(performance.now() - t0);
-      if (cleanOut || tCalls.length > 0) {
-        trace.push(mod + '/sse:200(' + ms + 'ms)');
-        return { ok: true, status: 200, latencyMs: ms, text: cleanOut, toolCalls: tCalls };
-      }
-      trace.push(mod + '/sse:empty(' + ms + 'ms)');
-      return { ok: false, status: sawMalformed ? 422 : 502, latencyMs: ms, error: sawMalformed ? ('MALFORMED_FUNCTION_CALL on ' + mod) : ('Empty SSE stream on ' + mod) };
-    } catch (err) {
-      const ms = Math.round(performance.now() - t0);
-      const aborted = Boolean(err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || ''))));
-      trace.push(mod + '/sse:' + (aborted ? phase : 'net_err') + '(' + ms + 'ms)');
-      return { ok: false, status: aborted ? 504 : 0, latencyMs: ms, error: aborted ? ('SSE ' + phase + ' on ' + mod) : scrub(err.message || 'Network error') };
-    } finally { if (wd) clearTimeout(wd); }
-  };
-
-  const trySingleModel = async (mod) => {
-    if (!needsInGameTools && !activeSnap && /^gemini-(?:3\.8|4-)/i.test(mod)) {
-      let ir = null;
-      if (!window._hansPriorityTierUnsupported) {
-        ir = await callInteractionsSse(mod, true);
-        if (ir.ok) return ir;
-        if (ir.status === 400 || ir.status === 403) window._hansPriorityTierUnsupported = true;
-      }
-      if (!ir || ir.status === 400 || ir.status === 403) {
-        ir = await callInteractionsSse(mod, false);
-        if (ir.ok) return ir;
-      }
-      if (ir && (ir.status === 503 || ir.status === 429 || ir.status === 401)) return ir;
-    }
-    let sr = await callGenerateSse(mod, false);
-    if (!sr.ok && (sr.status === 502 || (sr.status === 400 && /thinking/i.test(sr.error || '')))) {
-      sr = await callGenerateSse(mod, true);
-    }
-    return sr;
-  };
-
-  let lastErr = 'Gemini API request failed', lastStatus = 0, lastMod = cands[0];
-  for (const mod of cands) {
-    lastMod = mod;
-    const res = await trySingleModel(mod);
-    lastStatus = res.status || 0;
-    if (res.ok) {
-      window._inGameHansHealth.ok++;
-      persistHealth(true, mod, 200, res.latencyMs, '', trace);
-      if (mod !== cfg.model && cdMap[cfg.model]) {
-        cfg.model = mod;
-        try {
-          localStorage.setItem('rs_hans_gemini_cfg_v1', JSON.stringify(cfg));
-          if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'HANS_SYNC_CONFIG', cfg }, '*');
-        } catch (e) {}
-      }
-      let out = res.text || '', wikiId = null, wikiTitle = null;
-      const toolSummaries = [];
-      for (const tc of (res.toolCalls || [])) {
-        const args = tc.args || {};
-        if (tc.name === 'open_wiki_chapter' && args.article_id) {
-          wikiId = String(args.article_id);
-          wikiTitle = String(args.label || 'Open Wiki');
-        } else if (tc.name === 'manage_hans_alerts' && typeof manageHansEventAlerts === 'function') {
-          const op = String(args.operation || 'create').toLowerCase();
-          toolSummaries.push(
-            op === 'clear_all' ? manageHansEventAlerts('CLEAR_ALL')
-            : (op === 'cancel' && args.target) ? manageHansEventAlerts('CANCEL_ID', args.target)
-            : (op === 'set_webhook' && args.webhook_url) ? manageHansEventAlerts('SAVE_WEBHOOK', { webhookUrl: args.webhook_url })
-            : manageHansEventAlerts('ADD_STRUCTURED', args)
-          );
-        }
-      }
-      if (!out && toolSummaries.length > 0) out = toolSummaries.join('\n');
-      else if (toolSummaries.length > 0 && !out.includes('Alert #')) out = out + '\n' + toolSummaries.filter(Boolean).join('\n');
-      window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: out || 'Done.' }] });
-      if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
-      return { ok: true, modelUsed: mod, text: out || 'Done.', wikiId, wikiTitle, toolCalls: res.toolCalls || [] };
-    }
-    lastErr = scrub(res.error || ('HTTP ' + res.status));
-    if (res.status === 401 || ((res.status === 400 || res.status === 403) && /api key|expired|invalid|not valid/i.test(lastErr))) break;
-    if (res.status === 429 || res.status === 404 || res.status === 503 || res.status === 504) {
-      try {
-        const rawCd = JSON.parse(localStorage.getItem('rs_hans_quota_cooldown_v1') || '{}');
-        const cd = (rawCd && typeof rawCd === 'object' && !Array.isArray(rawCd)) ? rawCd : {};
-        let coolMs = 120000;
-        if (res.status === 429) {
-          const mR = /retry in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+(?:\.\d+)?)s)?/i.exec(lastErr);
-          const retryMs = mR ? (((parseInt(mR[1] || '0', 10) * 3600) + (parseInt(mR[2] || '0', 10) * 60) + parseFloat(mR[3] || '0')) * 1000) : 0;
-          coolMs = Math.max(60000, Math.min(retryMs || (/per\s*day|rpd/i.test(lastErr) ? 3600000 : 90000), 21600000));
-        } else if (res.status === 404) {
-          coolMs = 3600000;
-        }
-        cd[mod] = Date.now() + coolMs;
-        cdMap[mod] = cd[mod];
-        localStorage.setItem('rs_hans_quota_cooldown_v1', JSON.stringify(cd));
-      } catch (e) {}
-    }
+  if (typeof askHansWikiBrain === 'function') {
+    const fb = askHansWikiBrain(cleanPrompt, { standalone: true });
+    return { ok: true, modelUsed: 'offline-codex', text: fb.text, wikiId: fb.wikiId || null, wikiTitle: fb.wikiTitle || null };
   }
-
-  const agyFallback = await askLocalDaemon();
-  if (agyFallback.ok) {
-    trace.push('agy-ask:200(' + agyFallback.latencyMs + 'ms)');
-    window._inGameHansHealth.ok++;
-    persistHealth(true, agyFallback.modelUsed, 200, agyFallback.latencyMs, '', trace);
-    window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: agyFallback.text }] });
-    if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
-    return { ok: true, modelUsed: agyFallback.modelUsed, text: agyFallback.text, wikiId: null, wikiTitle: null, toolCalls: [] };
-  }
-  trace.push('agy-ask:' + (agyFallback.needsDaemonUpdate ? 'restart_daemon_for_v3' : (agyFallback.status || 'err')));
-  if (agyFallback.needsDaemonUpdate) lastErr += ' (Restart "python3 hans_agy_daemon.py" in terminal to activate v3 /ask failover)';
-  window._inGameHansHealth.failed++;
-  persistHealth(false, lastMod, lastStatus || 503, 0, lastErr, trace);
-  return { ok: false, text: '⚠️ Gemini API Error: ' + lastErr + ' [Trace: ' + trace.join(' -> ') + ']' };
+  return { ok: false, noKey: true, text: 'Hans Guide is temporarily unreachable.' };
 }
 
 // ============================================================================
@@ -8793,17 +8439,17 @@ function renderSettingsTab() {
         <h3 class="font-extrabold uppercase osrs-text-yellow leading-tight">⚙️ ${isCls ? 'Settings &amp; Layout' : 'Game, Cloud Multiplayer Relay, UI Layout, Sandbox &amp; Roadmap'}</h3>
         <button onclick="initAccountAndLoginSystem('LOGOUT')" class="ink-btn px-2 py-0.5 text-[9.5px] font-extrabold text-red-300 shrink-0">🚪 Log Out (${accName})</button>
       </div>
-      <div class="bg-[#18140e] border-2 border-[#060408] ${relayInfo.wsState === 'connected' ? 'shadow-[inset_0_0_0_1px_#34d399,3px_3px_0_#060408]' : 'shadow-[inset_0_0_0_1px_#5b5243,3px_3px_0_#060408]'} ${isCls ? 'p-2' : 'p-3'} rounded-sm space-y-2 min-w-0">
+      <div class="ink-card ${relayInfo.wsState === 'connected' ? 'border-emerald-500/60' : ''} ${isCls ? 'p-2' : 'p-3'} space-y-2 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <div class="min-w-0">
             <div class="font-extrabold uppercase osrs-text-yellow leading-tight">🌐 Live Multiplayer Sync Bus</div>
             <div class="text-[9.5px] text-amber-100/80 break-words">Syncs Abyssal Gates, Party, Chat, Market, Trades &amp; Clan Boss.</div>
           </div>
-          <span class="px-1.5 py-0.5 rounded-[2px] bg-[#120f0a] border-2 border-[#060408] ${relayInfo.wsState === 'connected' ? 'shadow-[inset_0_0_0_1px_#34d399,2px_2px_0_#060408] osrs-text-green' : 'shadow-[inset_0_0_0_1px_#fbbf24,2px_2px_0_#060408] osrs-text-yellow'} mono text-[9px] font-extrabold max-w-full truncate">${wsBadge}</span>
+          <span class="px-1.5 py-0.5 rounded-sm bg-[#15120e] border ${relayInfo.wsState === 'connected' ? 'border-emerald-500/60 osrs-text-green' : 'border-amber-500/60 osrs-text-yellow'} mono text-[9px] font-extrabold max-w-full truncate">${wsBadge}</span>
         </div>
         <div class="grid ${isCls ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-12'} gap-1.5">
-          <input id="cloudRelayUrlInput" type="text" onkeydown="event.stopPropagation()" value="${escHtml(relayInfo.cfg?.url || '')}" placeholder="wss://runestone-live-world.&lt;subdomain&gt;.workers.dev/ws" class="${isCls ? 'w-full' : 'sm:col-span-8'} min-w-0 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] px-2 py-1 text-[10px] osrs-text-yellow mono rounded-sm" />
-          <input id="cloudRelayRoomInput" type="text" onkeydown="event.stopPropagation()" value="${escHtml(relayInfo.cfg?.room || 'crucible-global')}" placeholder="Room (crucible-global)" class="${isCls ? 'w-full' : 'sm:col-span-4'} min-w-0 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] px-2 py-1 text-[10px] osrs-text-green mono rounded-sm" />
+          <input id="cloudRelayUrlInput" type="text" onkeydown="event.stopPropagation()" value="${escHtml(relayInfo.cfg?.url || '')}" placeholder="wss://runestone-live-world.&lt;subdomain&gt;.workers.dev/ws" class="${isCls ? 'w-full' : 'sm:col-span-8'} min-w-0 px-2 py-1 text-[10px] osrs-text-yellow mono rounded-sm" />
+          <input id="cloudRelayRoomInput" type="text" onkeydown="event.stopPropagation()" value="${escHtml(relayInfo.cfg?.room || 'crucible-global')}" placeholder="Room (crucible-global)" class="${isCls ? 'w-full' : 'sm:col-span-4'} min-w-0 px-2 py-1 text-[10px] osrs-text-green mono rounded-sm" />
         </div>
         <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9.5px] mono">
           <span>Peers: <strong class="osrs-text-green">${peerCount}</strong> • Pkts: <strong class="osrs-text-yellow">${msgCount}</strong></span>
@@ -8814,7 +8460,7 @@ function renderSettingsTab() {
           </div>
         </div>
       </div>
-      <div class="bg-[#18140e] border-2 border-[#060408] ${state.classicUiMode && !isMobile ? 'shadow-[inset_0_0_0_1px_#ffff00,3px_3px_0_#060408]' : 'shadow-[inset_0_0_0_1px_#4a4336,3px_3px_0_#060408]'} ${isCls ? 'p-2' : 'p-3'} rounded-sm flex flex-wrap items-center justify-between gap-2 ${isMobile ? 'opacity-70' : ''}">
+      <div class="ink-card ${state.classicUiMode && !isMobile ? 'border-[#d4af37]/70' : ''} ${isCls ? 'p-2' : 'p-3'} flex flex-wrap items-center justify-between gap-2 ${isMobile ? 'opacity-70' : ''}">
         <div class="min-w-0 flex-1">
           <div class="font-extrabold uppercase osrs-text-yellow leading-tight">🛡️ Classical UI Layout</div>
           <div class="text-[9.5px] text-amber-100/80 mt-0.5 break-words">
@@ -8829,14 +8475,14 @@ function renderSettingsTab() {
         `}
       </div>
       <div class="grid ${isCls ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'} gap-2">
-        <div class="bg-[#18140e] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,3px_3px_0_#060408] p-2 rounded-sm space-y-1.5 min-w-0">
+        <div class="ink-card p-2 space-y-1.5 min-w-0">
           <div class="font-extrabold uppercase osrs-text-orange">Simulation Speed &amp; Camera</div>
           <div class="flex flex-wrap gap-1">
             ${[1, 2, 5].map(spd => `<button onclick="setSimTickSpeed(${spd})" class="ink-btn px-2 py-0.5 font-bold ${state.tickSpeedMult === spd ? 'tab-active' : ''}">${spd}x</button>`).join('')}
             <button onclick="setStageCameraZoom(1.0, true)" class="ink-btn px-2 py-0.5 font-bold osrs-text-yellow">🔍 Reset Zoom</button>
           </div>
         </div>
-        <div class="bg-[#18140e] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,3px_3px_0_#060408] p-2 rounded-sm space-y-1.5 min-w-0">
+        <div class="ink-card p-2 space-y-1.5 min-w-0">
           <div class="font-extrabold uppercase osrs-text-orange">Sandbox Quick Grants</div>
           <div class="flex flex-wrap gap-1">
             <button onclick="applyMidGameSandboxBoost()" class="ink-btn px-2 py-0.5 font-extrabold tab-active">⚡ Mid-Game</button>
@@ -8855,7 +8501,7 @@ function renderSettingsTab() {
           </div>
         </div>
       </div>
-      <div class="bg-[#18140e] border-2 border-[#060408] shadow-[inset_0_1px_0_#383127,3px_3px_0_#060408] p-2 rounded-sm space-y-1.5 min-w-0">
+      <div class="ink-card p-2 space-y-1.5 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <span class="font-extrabold osrs-text-yellow uppercase">💾 Save-State (12s Auto)</span>
           <div class="flex flex-wrap gap-1">
@@ -8865,11 +8511,11 @@ function renderSettingsTab() {
           </div>
         </div>
         <div class="flex flex-wrap gap-1">
-          <input id="importSaveJsonInput" type="text" onkeydown="event.stopPropagation()" placeholder="Paste Save JSON..." class="flex-1 min-w-0 bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] px-2 py-1 text-[10px] osrs-text-yellow mono rounded-sm" />
+          <input id="importSaveJsonInput" type="text" onkeydown="event.stopPropagation()" placeholder="Paste Save JSON..." class="flex-1 min-w-0 px-2 py-1 text-[10px] osrs-text-yellow mono rounded-sm" />
           <button onclick="importSaveFromInput()" class="ink-btn px-2 py-1 font-bold shrink-0">📥 Import</button>
         </div>
       </div>
-      <div class="bg-[#18140e] border-2 border-[#060408] shadow-[inset_0_0_0_1px_#5b5243,3px_3px_0_#060408] p-2 rounded-sm space-y-1.5 min-w-0">
+      <div class="ink-card p-2 space-y-1.5 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-1 border-b border-[#3a3226] pb-1">
           <span class="font-extrabold uppercase osrs-text-yellow">📋 Architecture Ledger</span>
           <button onclick="openWikiRoadmapFromSettings()" class="ink-btn px-2 py-0.5 text-[9px] font-extrabold osrs-text-yellow">📖 Wiki</button>
@@ -9041,7 +8687,7 @@ function syncEstateCollectionModalDom() {
   const wQty = state.estateModalState.withdrawQty || 1;
 
   overlay.innerHTML = `
-    <div class="ink-card border-2 border-[#ffff00] bg-[#16130e] w-full max-w-lg p-3.5 space-y-3 text-xs shadow-[4px_4px_0_#060408]">
+    <div class="ink-card border border-[#d4af37]/70 bg-[#16130e] w-full max-w-lg p-3.5 space-y-3 text-xs">
       <div class="flex items-center justify-between border-b border-[#4a4336] pb-2">
         <div>
           <h3 class="font-extrabold uppercase osrs-text-yellow">🏡 ${state.estateModalState.fromFrontCrate ? 'Front-Yard Estate Harvest Crate' : 'Homestead Estate Collection'}</h3>
@@ -9253,22 +8899,22 @@ function renderQuestCollectionsSubTab() {
   const visible = col.entries.filter(e => (catFilter === 'all' || e.cat === catFilter) && (!qLow || e.name.toLowerCase().includes(qLow) || e.sub.toLowerCase().includes(qLow)));
   const visDisc = visible.filter(e => e.discovered).length, pct = Math.min(100, Math.round((col.discoveredCount / Math.max(1, col.totalCount)) * 100));
   return `
-    <div class="ink-card p-3 border-2 border-[#060408] shadow-[3px_3px_0_#060408] bg-[#16130e] space-y-3 text-xs">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#060408] pb-2">
+    <div class="ink-card p-3 space-y-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#3a342c] pb-2">
         <div>
           <h3 class="text-[12.5px] font-extrabold uppercase text-[#f3ead8]">📖 Crucible Collection Log (${col.discoveredCount}/${col.totalCount} • ${pct}%)</h3>
           <p class="text-[11px] text-[#b8ae9c]">Discovered Items, Pet Stones &amp; Boss Wardens grant permanent rebirth-safe account bonuses.</p>
         </div>
-        <input type="text" onkeydown="event.stopPropagation()" value="${String(state.collectionSearchQuery || '').replace(/"/g, '&quot;')}" oninput="setCollectionSearchQuery(this.value)" placeholder="🔍 Search collections..." class="bg-[#110e0a] border-2 border-[#060408] px-2.5 py-1 text-[11px] text-[#f3ead8] w-44 rounded-sm" />
+        <input type="text" onkeydown="event.stopPropagation()" value="${String(state.collectionSearchQuery || '').replace(/"/g, '&quot;')}" oninput="setCollectionSearchQuery(this.value)" placeholder="🔍 Search collections..." class="px-2.5 py-1 text-[11px] text-[#f3ead8] w-44 rounded-sm" />
       </div>
-      ${cb ? `<div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10.5px]"><div class="bg-[#18140f] border-2 border-[#060408] shadow-[2px_2px_0_#060408] px-3 py-2 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8]">⚔️ Items (${cb.itemsCount})</span><span class="mono text-emerald-300 font-bold">+${cb.itemDmgPct}% Dmg • +${cb.itemAccPct}% Acc</span></div><div class="bg-[#18140f] border-2 border-[#060408] shadow-[2px_2px_0_#060408] px-3 py-2 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8]">💀 Bosses (${cb.bossesCount})</span><span class="mono text-emerald-300 font-bold">+${cb.bossGoldPct}% Gold • +${cb.bossDustPct}% Dust</span></div><div class="bg-[#18140f] border-2 border-[#060408] shadow-[2px_2px_0_#060408] px-3 py-2 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8]">🐾 Pets (${cb.petsCount})</span><span class="mono text-emerald-300 font-bold">+${cb.petPotencyPct}% Pet • +${cb.petSkillingPct}% Skill</span></div></div>` : ''}
-      <div class="w-full h-2.5 bg-[#0e0b08] border-2 border-[#060408] rounded-sm overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
-      <div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap gap-1">${cats.map(c => { const cAll = c.id === 'all' ? col.entries : col.entries.filter(x => x.cat === c.id); return `<button onclick="setCollectionCategoryFilter('${c.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${catFilter === c.id ? 'tab-active' : 'text-[#d8cfc0]'}">${c.lbl} (${cAll.filter(x => x.discovered).length}/${cAll.length})</button>`; }).join('')}</div><span class="text-[10px] mono text-[#c9bfa9]">Showing ${visDisc}/${visible.length}</span></div>
+      ${cb ? `<div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10.5px]"><div class="ink-card px-3 py-2 flex items-center justify-between"><span class="font-bold text-[#f3ead8]">⚔️ Items (${cb.itemsCount})</span><span class="mono text-emerald-300 font-bold">+${cb.itemDmgPct}% Dmg • +${cb.itemAccPct}% Acc</span></div><div class="ink-card px-3 py-2 flex items-center justify-between"><span class="font-bold text-[#f3ead8]">💀 Bosses (${cb.bossesCount})</span><span class="mono text-emerald-300 font-bold">+${cb.bossGoldPct}% Gold • +${cb.bossDustPct}% Dust</span></div><div class="ink-card px-3 py-2 flex items-center justify-between"><span class="font-bold text-[#f3ead8]">🐾 Pets (${cb.petsCount})</span><span class="mono text-emerald-300 font-bold">+${cb.petPotencyPct}% Pet • +${cb.petSkillingPct}% Skill</span></div></div>` : ''}
+      <div class="w-full h-2.5 bg-[#0e0b08] border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+      <div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap gap-1">${cats.map(c => { const cAll = c.id === 'all' ? col.entries : col.entries.filter(x => x.cat === c.id); return `<button onclick="setCollectionCategoryFilter('${c.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${catFilter === c.id ? 'tab-active' : ''}">${c.lbl} (${cAll.filter(x => x.discovered).length}/${cAll.length})</button>`; }).join('')}</div><span class="text-[10px] mono text-[#c9bfa9]">Showing ${visDisc}/${visible.length}</span></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[420px] overflow-y-auto pr-1">
         ${visible.map(it => {
           const safeTitle = String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'), safeDesc = String(it.sub || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
           const actBtn = it.actionType === 'elder_blade' ? (it.actionDone ? '<div class="text-[9.5px] mono text-emerald-300 font-bold">✓ Claimed</div>' : it.actionReady ? `<button onclick="claimElderBladeAtThreshold(); renderActiveTab();" class="mt-1 ink-btn py-1 px-2 text-[9.5px] font-bold tab-active">🗡️ Claim Blade</button>` : `<div class="text-[9.5px] mono text-[#9e927f]">🔒 ${it.progressLbl}</div>`) : it.actionType === 'akaros' ? (it.actionReady ? `<button onclick="enterVaultOfAkaros()" class="mt-1 ink-btn py-1 px-2 text-[9.5px] font-bold tab-active">🐉 Challenge Akaros</button>` : `<div class="text-[9.5px] mono text-[#9e927f]">🔒 ${it.progressLbl}</div>`) : `<div class="text-[9.5px] mono ${it.discovered ? 'text-emerald-300 font-bold' : 'text-[#9e927f]'}">${it.discovered ? (it.cat === 'bosses' ? '✓ Defeated' : '✓ Discovered') : '🔒 Undiscovered'}</div>`;
-          return `<div data-tip-title="${safeTitle}" data-tip-desc="${safeDesc}" class="ink-card p-2.5 border-2 ${it.discovered || it.actionReady ? 'border-[#060408] hover:border-[#ffff00] bg-[#18140f]' : 'border-[#060408] bg-[#120f0b] opacity-80'} shadow-[2px_2px_0_#060408] rounded-sm flex items-center gap-2.5"><div class="w-9 h-9 shrink-0 flex items-center justify-center bg-[#110e0a] border-2 border-[#060408] rounded-sm">${it.imgSrc ? `<img src="${it.imgSrc}" onerror="this.style.display='none'" class="w-7 h-7 object-contain" style="image-rendering:pixelated" />` : `<span class="text-base">${it.icon}</span>`}</div><div class="min-w-0 flex-1"><div class="text-[11px] font-extrabold text-[#f3ead8] truncate">${it.name}</div>${actBtn}</div></div>`;
+          return `<div data-tip-title="${safeTitle}" data-tip-desc="${safeDesc}" class="ink-card p-2.5 ${it.discovered || it.actionReady ? 'hover:border-[#6e604b]' : 'opacity-75'} flex items-center gap-2.5 transition"><div class="w-9 h-9 shrink-0 flex items-center justify-center bg-[#15120e] border border-[#3a342c] rounded-sm">${it.imgSrc ? `<img src="${it.imgSrc}" onerror="this.style.display='none'" class="w-7 h-7 object-contain" style="image-rendering:pixelated" />` : `<span class="text-base">${it.icon}</span>`}</div><div class="min-w-0 flex-1"><div class="text-[11px] font-extrabold text-[#f3ead8] truncate">${it.name}</div>${actBtn}</div></div>`;
         }).join('')}
       </div>
     </div>
@@ -9546,7 +9192,7 @@ function renderLoadoutStatsAndStatusesBox(tel, allActiveBuffs) {
   });
 
   return `
-    <div class="ink-card p-3 space-y-2.5 border-2 ${isEnc ? 'border-red-400' : 'border-[#5b5243]'}">
+    <div class="ink-card p-3 space-y-2.5 border ${isEnc ? 'border-red-400/70' : 'border-[#4a4336]'}">
       <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#4a4336] pb-1.5">
         <span class="font-extrabold uppercase osrs-text-yellow">📊 Equipment Telemetry &amp; Active Statuses</span>
         <span class="text-[9.5px] mono ${isEnc ? 'text-red-300 font-extrabold' : 'osrs-text-green font-bold'}">${isEnc ? '⚠️ ENCUMBERED PENALTY ACTIVE' : statusRows.length + ' Active Status Readout(s)'}</span>
@@ -9764,9 +9410,9 @@ function renderPrivateerShipwrightCard() {
         <div class="flex flex-wrap items-center gap-1.5">
           <div class="flex items-center gap-1 bg-[#120f0b] border border-[#3d352a] px-1.5 py-0.5 rounded-sm">
             <span class="text-[10px] font-bold text-[#c9bfa9]">Refit:</span>
-            ${['1', '5', '10', 'max'].map(m => `<button type="button" onclick="setShipwrightQtyMode('${m}')" class="ink-btn px-1.5 py-0.5 text-[10px] font-extrabold ${qMode === m ? 'tab-active' : 'text-[#d8cfc0]'}">+${m === 'max' ? 'Max' : m}</button>`).join('')}
+            ${['1', '5', '10', 'max'].map(m => `<button type="button" onclick="setShipwrightQtyMode('${m}')" class="ink-btn px-1.5 py-0.5 text-[10px] font-extrabold ${qMode === m ? 'tab-active' : ''}">+${m === 'max' ? 'Max' : m}</button>`).join('')}
           </div>
-          ${!inShipyard ? `<button type="button" onclick="travelMapQuickTarget('guild', 'thieves')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">⚓ Enter Thieves' Guild</button>` : '<span class="px-2 py-0.5 bg-emerald-950 border border-emerald-500/60 rounded text-[10px] font-bold text-emerald-300">✓ At Shipyard</span>'}
+          ${!inShipyard ? `<button type="button" onclick="travelMapQuickTarget('guild', 'thieves')" class="ink-btn px-2.5 py-1 text-[10px] font-bold">⚓ Enter Thieves' Guild</button>` : '<span class="px-2 py-0.5 bg-emerald-950 border border-emerald-500/60 rounded text-[10px] font-bold text-emerald-300">✓ At Shipyard</span>'}
         </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -9798,12 +9444,15 @@ function bindCircularMinimapWalkClick(mmCanvas) {
   if (typeof window !== 'undefined' && !window._rsLiveMinimapSmoothLoop) {
     window._rsLiveMinimapSmoothLoop = true;
     let lastMmDraw = 0;
+    let wasMoving = false;
     const stepMm = (ts) => {
-      if (typeof state !== 'undefined' && state.charCreated && state.stage?.playerTile?.isMoving && ts - lastMmDraw >= 34) {
+      const isMv = Boolean(typeof state !== 'undefined' && state.charCreated && state.stage?.playerTile?.isMoving);
+      if ((isMv && ts - lastMmDraw >= 34) || (wasMoving && !isMv)) {
         lastMmDraw = ts;
         const targetCv = document.getElementById(state.classicUiMode ? 'classicMinimapCanvas' : 'standardMinimapCanvas');
         if (targetCv && typeof drawCircularMinimapCanvas === 'function') drawCircularMinimapCanvas(targetCv);
       }
+      wasMoving = isMv;
       requestAnimationFrame(stepMm);
     };
     requestAnimationFrame(stepMm);
@@ -9853,8 +9502,17 @@ function bindCircularMinimapWalkClick(mmCanvas) {
       const cx = geoNow.cx || 66, cy = geoNow.cy || 66, maxR = (geoNow.radius || 60) - 0.8;
       const dx = gx - cx, dy = gy - cy, d = Math.hypot(dx, dy);
       if (d > maxR) { gx = cx + (dx / d) * maxR; gy = cy + (dy / d) * maxR; }
-      state.stage.playerTile.tx = gx;
-      state.stage.playerTile.ty = gy;
+      let tx = gx, ty = gy;
+      const tmCol = window.RS_THREE_LAYER_MAP_ENGINE;
+      const mIdCol = geoNow.mapId || (tmCol && typeof tmCol.resolveStageMapId === 'function' ? tmCol.resolveStageMapId(modeNow, actBio) : 'calderon');
+      if (tmCol && mIdCol && typeof tmCol.getCellCollision === 'function' && tmCol.getCellCollision(mIdCol, Math.floor(tx), Math.floor(ty)) !== 0) {
+        for (let step = 1; step <= 20; step++) {
+          const u = 1 - step / 20, cxT = pNow.x + (tx - pNow.x) * u, cyT = pNow.y + (ty - pNow.y) * u;
+          if (tmCol.getCellCollision(mIdCol, Math.floor(cxT), Math.floor(cyT)) === 0) { tx = cxT; ty = cyT; break; }
+        }
+      }
+      state.stage.playerTile.tx = tx;
+      state.stage.playerTile.ty = ty;
     } else {
       const edgePad = modeNow === 'wilds' ? 2.6 : 0.8;
       let tx = Math.max(edgePad, Math.min(geoNow.cols - edgePad, gx));
@@ -10286,7 +9944,7 @@ function renderPowerMatchedBountyPanelHtml(rawHtml) {
   const selAct = state.activitySelectedId || null;
   if (!selAct) return rawHtml.replace('Hunt Skulled Rogues for 100% Plunder Sack + 2x Marks & extract spoils inside Calderon or any Reach', 'Power-Matched Bounty Tasks (Red Skull Lv.1–10) across Dungeons & Outer Marches + Always-Active Wilderness PvP (White Skull)');
   if (selAct !== 'bounty') return rawHtml;
-  const marker = '<div class="ink-card p-3 space-y-3 border-2 border-rose-500/70">', startIdx = rawHtml.indexOf(marker);
+  const marker = '<div class="ink-card p-3 space-y-3 border border-rose-500/50">', startIdx = rawHtml.indexOf(marker);
   if (startIdx === -1) return rawHtml;
   const bs = typeof window.ensureLawlessFrontierBountyState === 'function' ? window.ensureLawlessFrontierBountyState() : { radarTargets: [] };
   const pr = typeof computePlayerPowerRating === 'function' ? computePlayerPowerRating() : { total: 100, tierLabel: 'Initiate', bracketMin: 75, bracketMax: 125 };
@@ -10294,7 +9952,7 @@ function renderPowerMatchedBountyPanelHtml(rawHtml) {
   const activeTask = bs.activeBountyTask || null, safeTaskId = activeTask ? String(activeTask.id || activeTask.name).replace(/[^a-zA-Z0-9_.\- ]/g, '') : '';
   const activeSkull = (bs.skullSec || 0) > 0 && bs.skullType && bs.skullType !== 'none' ? bs.skullType : 'none', redLvl = Math.max(0, Math.min(10, bs.redSkullLevel || state.stage.bloodEmblem || 0));
   const skullBadge = activeSkull === 'red' ? `<span class="text-rose-400 font-extrabold">🔴 Red Skull Lv.${Math.max(1, redLvl)} (${Math.ceil(bs.skullSec)}s)</span>` : activeSkull === 'white' ? `<span class="text-slate-100 font-extrabold">⬜ White Skull (${Math.ceil(bs.skullSec)}s • No Levels)</span>` : `<span class="osrs-text-green font-bold">🛡️ Unskulled${redLvl > 0 ? ' (Emblem +' + redLvl + '/10)' : ''}</span>`;
-  const taskCardHtml = activeTask ? `<div class="bg-[#211112] border-2 border-rose-500 p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div class="min-w-0 space-y-0.5"><div class="font-extrabold text-rose-300 uppercase text-[11px]">🩸 Active Bounty Hunter Task — ${activeTask.name}</div><div class="text-[10px] mono text-amber-100/90">⚡ ${(activeTask.powerRating || 0).toLocaleString()} CP • Lvl ${activeTask.lvl || 1} • Location: <strong class="osrs-text-yellow">${activeTask.locLabel || (activeTask.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (activeTask.room ?? 0))}</strong></div><div class="text-[9.5px] text-amber-200/80">Killing this target awards Red Skull Levels (1–10) + scaling Bounty Points &amp; Blood Marks.</div></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="scoreBountyKill('${safeTaskId}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">⚔️ Hunt Target</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1.5 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : `<div class="bg-[#18140e] border border-[#4a4336] p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div class="text-[10.5px] text-amber-100/85">No active Bounty Hunter task. Roll a power-matched target across Monster Rooms, Boss Rooms, Dungeon Floors &amp; The Outer Marches.</div><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">🎯 Assign Bounty Task</button></div>`;
+  const taskCardHtml = activeTask ? `<div class="bg-[#211112] border border-rose-500/70 p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div class="min-w-0 space-y-0.5"><div class="font-extrabold text-rose-300 uppercase text-[11px]">🩸 Active Bounty Hunter Task — ${activeTask.name}</div><div class="text-[10px] mono text-amber-100/90">⚡ ${(activeTask.powerRating || 0).toLocaleString()} CP • Lvl ${activeTask.lvl || 1} • Location: <strong class="osrs-text-yellow">${activeTask.locLabel || (activeTask.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (activeTask.room ?? 0))}</strong></div><div class="text-[9.5px] text-amber-200/80">Killing this target awards Red Skull Levels (1–10) + scaling Bounty Points &amp; Blood Marks.</div></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="scoreBountyKill('${safeTaskId}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">⚔️ Hunt Target</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1.5 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : `<div class="bg-[#18140e] border border-[#4a4336] p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div class="text-[10.5px] text-amber-100/85">No active Bounty Hunter task. Roll a power-matched target across Monster Rooms, Boss Rooms, Dungeon Floors &amp; The Outer Marches.</div><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">🎯 Assign Bounty Task</button></div>`;
   const radarCardsHtml = peers.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${peers.map(tgt => {
     const safeId = String(tgt.id || tgt.name).replace(/[^a-zA-Z0-9_.\- ]/g, ''), isTask = Boolean(activeTask && activeTask.name === tgt.name);
     const locStr = tgt.stageMode === 'wilds' ? 'Outer Marches (Wilds PvP)' : tgt.stageMode === 'boss' ? `Boss Fl.${tgt.room}` : tgt.stageMode === 'dungeon_contract' ? `Contract Fl.${tgt.room}` : (tgt.room === 0 ? 'Under-Sewers Fl.0' : `Monster Fl.${tgt.room}`);
@@ -10302,7 +9960,7 @@ function renderPowerMatchedBountyPanelHtml(rawHtml) {
     const canAttack = tgt.stageMode === 'wilds' || isTask, btnTxt = isTask ? '🩸 Hunt Task' : (tgt.stageMode === 'wilds' ? (tgt.skulled ? '🛡️ Anti-PK' : '⚔️ Wilds PK') : '🔒 Task Only');
     return `<div class="bg-[#18140e] border ${isTask ? 'border-rose-400' : (tgt.skulled ? 'border-red-500/80' : 'border-[#4a4336]')} p-2.5 rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-extrabold ${tgt.skulled ? 'text-rose-300' : 'osrs-text-yellow'} truncate">${tgt.name} (Lvl ${tgt.lvl})</div><div class="text-[9.5px] mono osrs-text-green">⚡ ${(tgt.powerRating || 0).toLocaleString()} CP ${tgt.inPowerRange ? '• IN RANGE' : ''} • ${sLbl}</div><div class="text-[9.5px] mono text-amber-200/80 truncate">${locStr} • Sack: ${(tgt.sackGold || 0).toLocaleString()} GP</div></div>${canAttack ? `<button onclick="scoreBountyKill('${safeId}')" class="ink-btn px-2.5 py-1.5 text-[10px] font-extrabold shrink-0 ${isTask || tgt.skulled ? 'tab-active' : ''}">${btnTxt}</button>` : `<span class="px-2 py-1 text-[9.5px] mono text-amber-200/60 border border-[#3a3226] rounded shrink-0">${btnTxt}</span>`}</div>`;
   }).join('')}</div>` : `<div class="bg-[#14110c] border border-[#3a3226] p-3 rounded-sm text-center space-y-1"><div class="font-bold osrs-text-yellow text-[11px]">📡 No Live Players Detected in PvP Zones Yet</div><div class="text-[10px] text-amber-100/75">Zero fake bots are spawned. Connect with friends via the Cloud Relay (Settings) or open a second tab to match live players in Monster Rooms, Boss Rooms, Dungeon Floors &amp; The Outer Marches.</div></div>`;
-  const rebuiltCard = `<div class="ink-card p-3 space-y-3 border-2 border-rose-500/70"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-2"><div><h3 class="font-extrabold uppercase osrs-text-yellow">🩸 Bounty Hunter &amp; Outer Marches Wilderness PvP</h3><p class="text-[10.5px] text-amber-100/85">⚡ Power Rating: <strong class="osrs-text-yellow mono">${pr.total.toLocaleString()} CP (${pr.tierLabel})</strong> • Match Bracket: <strong class="osrs-text-green mono">${pr.bracketMin.toLocaleString()}–${pr.bracketMax.toLocaleString()} CP</strong></p><p class="text-[10.5px] text-amber-100/85">Status: ${skullBadge} • Bounty Pts: <strong class="osrs-text-yellow mono">${(bs.bountyPoints || 0).toLocaleString()}</strong> • Unbanked Sack: <strong class="osrs-text-green mono">${(bs.plunderGold || 0).toLocaleString()} GP (${bs.plunderMarks || 0} Marks)</strong></p></div><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 font-extrabold text-rose-300">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); renderActiveTab();" class="ink-btn px-2.5 py-1 font-bold osrs-text-yellow">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-3 py-1 font-extrabold tab-active">🏛️ Extract in Calderon</button></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]"><div class="bg-[#18140e] border border-[#4a4336] p-2 rounded-sm"><div class="font-extrabold text-slate-100 uppercase">⬜ The Outer Marches (Wilderness PvP)</div><div class="text-amber-100/80">Only zone where PvP is always active. Non-task kills grant a flat <strong>White Skull</strong> (no levels/points). Attacking already-skulled players never skulls you.</div></div><div class="bg-[#18140e] border border-rose-500/60 p-2 rounded-sm"><div class="font-extrabold text-rose-300 uppercase">🔴 Dungeons, Monsters &amp; Bosses (Task Only)</div><div class="text-amber-100/80">PvP requires an active <strong>Bounty Task</strong>. Task kills grant <strong>Red Skull Lv.1–10</strong> + per-level Bounty Points. Dying skulled drops Sack + 15–30% carried gold.</div></div></div>${taskCardHtml}${radarCardsHtml}</div></div>`;
+  const rebuiltCard = `<div class="ink-card p-3 space-y-3 border border-rose-500/50"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-2"><div><h3 class="font-extrabold uppercase osrs-text-yellow">🩸 Bounty Hunter &amp; Outer Marches Wilderness PvP</h3><p class="text-[10.5px] text-amber-100/85">⚡ Power Rating: <strong class="osrs-text-yellow mono">${pr.total.toLocaleString()} CP (${pr.tierLabel})</strong> • Match Bracket: <strong class="osrs-text-green mono">${pr.bracketMin.toLocaleString()}–${pr.bracketMax.toLocaleString()} CP</strong></p><p class="text-[10.5px] text-amber-100/85">Status: ${skullBadge} • Bounty Pts: <strong class="osrs-text-yellow mono">${(bs.bountyPoints || 0).toLocaleString()}</strong> • Unbanked Sack: <strong class="osrs-text-green mono">${(bs.plunderGold || 0).toLocaleString()} GP (${bs.plunderMarks || 0} Marks)</strong></p></div><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 font-extrabold text-rose-300">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); renderActiveTab();" class="ink-btn px-2.5 py-1 font-bold osrs-text-yellow">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-3 py-1 font-extrabold tab-active">🏛️ Extract in Calderon</button></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]"><div class="bg-[#18140e] border border-[#4a4336] p-2 rounded-sm"><div class="font-extrabold text-slate-100 uppercase">⬜ The Outer Marches (Wilderness PvP)</div><div class="text-amber-100/80">Only zone where PvP is always active. Non-task kills grant a flat <strong>White Skull</strong> (no levels/points). Attacking already-skulled players never skulls you.</div></div><div class="bg-[#18140e] border border-rose-500/60 p-2 rounded-sm"><div class="font-extrabold text-rose-300 uppercase">🔴 Dungeons, Monsters &amp; Bosses (Task Only)</div><div class="text-amber-100/80">PvP requires an active <strong>Bounty Task</strong>. Task kills grant <strong>Red Skull Lv.1–10</strong> + per-level Bounty Points. Dying skulled drops Sack + 15–30% carried gold.</div></div></div>${taskCardHtml}${radarCardsHtml}</div></div>`;
   return rawHtml.slice(0, startIdx) + rebuiltCard;
 }
 
@@ -10335,6 +9993,9 @@ async function syncRuneStoneDiscordTelemetry(includeWiki = false) {
     if (typeof state === 'undefined' || !state) return;
     window.queueRuneStoneDiscordMarketLog = queueRuneStoneDiscordMarketLog;
     if (window._rsDiscordIngestBusy || Date.now() < (window._rsDiscordIngestBackoffUntil || 0)) return;
+    const workerBase = typeof window.getRuneStoneWorkerHttpBase === 'function' ? window.getRuneStoneWorkerHttpBase() : '';
+    const isLocalDev = typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin();
+    if (!workerBase && !isLocalDev) return;
     const pName = (state.identity && state.identity.name) ? state.identity.name : (state.activeAccountUser || 'Adventurer');
     const cmb = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3 };
     const vs = typeof window.ensureVocationState === 'function' ? window.ensureVocationState() : {};
@@ -10349,6 +10010,14 @@ async function syncRuneStoneDiscordTelemetry(includeWiki = false) {
     const ag = typeof window.ensureAbyssalGateWorldState === 'function' ? window.ensureAbyssalGateWorldState() : (state.abyssalGates || { active: [], nextSpawnSec: 1800, gatesClosed: 0 });
     const queuedEvents = Array.isArray(window._rsDiscordEventQueue) ? window._rsDiscordEventQueue.splice(0, 40) : [];
     const queuedMarket = Array.isArray(window._rsDiscordMarketQueue) ? window._rsDiscordMarketQueue.splice(0, 40) : [];
+    const normEvents = queuedEvents.map(ev => ({
+      kind: String(ev.kind || ev.event_type || 'event'),
+      player_name: ev.player_name || pName,
+      channel: String(ev.channel || ev.channel_or_zone || 'public'),
+      text: String(ev.text || ev.summary || ''),
+      ts_sec: ev.ts_sec || Math.floor(Date.now() / 1000)
+    }));
+    const normMarket = queuedMarket.map(ml => Object.assign({}, ml, { unit_price: Number(ml.unit_price ?? ml.unit_price_gp ?? 0) }));
     const payload = {
       player_snapshot: {
         player_id: String(pName).toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'adventurer',
@@ -10371,75 +10040,67 @@ async function syncRuneStoneDiscordTelemetry(includeWiki = false) {
         nextSpawnSec: Number(ag.nextSpawnSec || 0),
         gatesClosed: Number(ag.gatesClosed || 0)
       },
-      world_summary: {
-        stage_mode: (state.stage && state.stage.mode) || 'home',
-        artisan_task: state.activeArtisanTask ? (state.activeArtisanTask.itemName + ' ' + state.activeArtisanTask.remaining + '/' + state.activeArtisanTask.total) : 'Idle',
-        updated_at: Math.floor(Date.now() / 1000)
-      },
-      events: queuedEvents,
-      market_logs: queuedMarket
+      events: normEvents,
+      market_logs: normMarket,
+      since_discord_ts: Number(window._rsLastDiscordChatTs || (Date.now() - 60000))
     };
+    if (includeWiki && !window._rsDiscordWikiSynced && typeof WIKI_MASTER_ARTICLES !== 'undefined' && Array.isArray(WIKI_MASTER_ARTICLES)) {
+      payload.wiki_summary = WIKI_MASTER_ARTICLES.slice(0, 75).map(a => `[${a.id}] ${a.title} (${a.cat || 'Codex'}): ${String(a.body || '').replace(/\s+/g, ' ').slice(0, 220)}`).join('\n').slice(0, 23500);
+    }
     window._rsDiscordIngestBusy = true;
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
     try {
-      let pendingWikiSig = '';
-      if (typeof WIKI_MASTER_ARTICLES !== 'undefined' && Array.isArray(WIKI_MASTER_ARTICLES) && WIKI_MASTER_ARTICLES.length > 0) {
-        if (typeof syncMasterWikiFullCodexV2 === 'function') syncMasterWikiFullCodexV2();
-        if (typeof syncHansArchitectWikiCodex === 'function') syncHansArchitectWikiCodex();
-        let h = 2166136261;
-        for (let i = 0; i < WIKI_MASTER_ARTICLES.length; i++) {
-          const a = WIKI_MASTER_ARTICLES[i];
-          const s = String(a?.id || '') + '|' + String(a?.title || '') + '|' + String(a?.body || '').length + '|' + String(a?.body || '').slice(0, 64) + '|' + String(a?.body || '').slice(-64);
-          for (let j = 0; j < s.length; j++) { h ^= s.charCodeAt(j); h = Math.imul(h, 16777619); }
-        }
-        pendingWikiSig = WIKI_MASTER_ARTICLES.length + ':' + (h >>> 0).toString(16);
-        if (includeWiki || window._rsDiscordWikiSyncedSig !== pendingWikiSig) {
-          payload.wiki_articles = WIKI_MASTER_ARTICLES.map(a => {
-            const infoLines = (a.infobox && typeof a.infobox === 'object')
-              ? Object.entries(a.infobox).map(([k, v]) => `${k}: ${v}`).join('\n')
-              : '';
-            const fullBody = infoLines ? `${infoLines}\n\n${String(a.body || '')}` : String(a.body || '');
-            return { id: a.id, title: a.title, cat: a.cat || '', body: fullBody };
-          });
+      let delivered = false;
+      if (workerBase) {
+        const wResp = await fetch(`${workerBase}/api/world/telemetry`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+          body: JSON.stringify(payload)
+        });
+        if (wResp.ok) {
+          delivered = true;
+          const wData = await wResp.json().catch(() => ({}));
+          if (payload.wiki_summary) window._rsDiscordWikiSynced = true;
+          if (Array.isArray(wData?.discord_chats) && wData.discord_chats.length > 0 && Array.isArray(state.logs)) {
+            if (!(window._rsRelaySeenIds instanceof Set)) window._rsRelaySeenIds = new Set();
+            let addedChat = false;
+            for (const dc of wData.discord_chats) {
+              if (!dc || !dc.text) continue;
+              if (Number(dc.ts || 0) > (window._rsLastDiscordChatTs || 0)) window._rsLastDiscordChatTs = Number(dc.ts);
+              if (dc.msgId && window._rsRelaySeenIds.has(dc.msgId)) continue;
+              if (dc.msgId) window._rsRelaySeenIds.add(dc.msgId);
+              state.logs.push({ time: new Date(dc.ts || Date.now()).toTimeString().split(' ')[0], chan: 'public', text: `[Discord • ${dc.author || 'Discord'}]: ${dc.text}` });
+              if (state.logs.length > 80) state.logs.shift();
+              addedChat = true;
+            }
+            if (addedChat) {
+              if (state.activeTab === 'chat' && typeof renderActiveTab === 'function') renderActiveTab();
+              if (state.classicUiMode && typeof renderClassicMinimapAndOrbs === 'function') renderClassicMinimapAndOrbs();
+            }
+          }
         }
       }
-      if (!(typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin())) return;
-      const resp = await fetch('http://127.0.0.1:18991/discord/ingest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: ctrl ? ctrl.signal : undefined,
-        body: JSON.stringify(payload)
-      });
-      if (resp.ok) {
+      if (!delivered && isLocalDev) {
+        const lResp = await fetch('http://127.0.0.1:18991/discord/ingest', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        }).catch(() => null);
+        if (lResp && lResp.ok) delivered = true;
+      }
+      if (delivered) {
         window._rsDiscordIngestFails = 0;
-        if (payload.wiki_articles) {
-          window._rsDiscordWikiSynced = true;
-          window._rsDiscordWikiSyncedSig = pendingWikiSig;
-        }
       } else {
-        if (queuedEvents.length && Array.isArray(window._rsDiscordEventQueue)) {
-          window._rsDiscordEventQueue.unshift(...queuedEvents);
-          if (window._rsDiscordEventQueue.length > 120) window._rsDiscordEventQueue.splice(120);
-        }
-        if (queuedMarket.length && Array.isArray(window._rsDiscordMarketQueue)) {
-          window._rsDiscordMarketQueue.unshift(...queuedMarket);
-          if (window._rsDiscordMarketQueue.length > 120) window._rsDiscordMarketQueue.splice(120);
-        }
+        if (queuedEvents.length && Array.isArray(window._rsDiscordEventQueue)) window._rsDiscordEventQueue.unshift(...queuedEvents);
+        if (queuedMarket.length && Array.isArray(window._rsDiscordMarketQueue)) window._rsDiscordMarketQueue.unshift(...queuedMarket);
         window._rsDiscordIngestFails = (window._rsDiscordIngestFails || 0) + 1;
-        window._rsDiscordIngestBackoffUntil = Date.now() + Math.min(120000, 15000 * window._rsDiscordIngestFails);
+        window._rsDiscordIngestBackoffUntil = Date.now() + Math.min(90000, 12000 * window._rsDiscordIngestFails);
       }
     } catch (e) {
-      if (queuedEvents.length && Array.isArray(window._rsDiscordEventQueue)) {
-        window._rsDiscordEventQueue.unshift(...queuedEvents);
-        if (window._rsDiscordEventQueue.length > 120) window._rsDiscordEventQueue.splice(120);
-      }
-      if (queuedMarket.length && Array.isArray(window._rsDiscordMarketQueue)) {
-        window._rsDiscordMarketQueue.unshift(...queuedMarket);
-        if (window._rsDiscordMarketQueue.length > 120) window._rsDiscordMarketQueue.splice(120);
-      }
+      if (queuedEvents.length && Array.isArray(window._rsDiscordEventQueue)) window._rsDiscordEventQueue.unshift(...queuedEvents);
+      if (queuedMarket.length && Array.isArray(window._rsDiscordMarketQueue)) window._rsDiscordMarketQueue.unshift(...queuedMarket);
       window._rsDiscordIngestFails = (window._rsDiscordIngestFails || 0) + 1;
-      window._rsDiscordIngestBackoffUntil = Date.now() + Math.min(120000, 15000 * window._rsDiscordIngestFails);
+      window._rsDiscordIngestBackoffUntil = Date.now() + Math.min(90000, 12000 * window._rsDiscordIngestFails);
     } finally {
       if (timer) clearTimeout(timer);
       window._rsDiscordIngestBusy = false;
@@ -10447,38 +10108,8 @@ async function syncRuneStoneDiscordTelemetry(includeWiki = false) {
   } catch (e) {}
 }
 
-async function askRuneStoneDiscordBridge(promptText, opts = {}) {
-  if (!(typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin())) {
-    return { ok: false, error: 'Local Discord bridge is only available on local dev origins.' };
-  }
-  const scrub = typeof window.scrubInGameHansSecrets === 'function' ? window.scrubInGameHansSecrets : (s => String(s || ''));
-  const senderName = (typeof state !== 'undefined' && state.identity && state.identity.name) ? state.identity.name : ((typeof state !== 'undefined' && state.activeAccountUser) || 'Adventurer');
-  const liveCtx = typeof buildHansLiveEngineContext === 'function' ? buildHansLiveEngineContext(promptText) : '';
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
-  try {
-    const r = await fetch('http://127.0.0.1:18991/discord/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        prompt: scrub(promptText || ''),
-        source: opts.source || 'ingame',
-        player_name: senderName,
-        is_owner: true,
-        live_context: String(liveCtx || '').slice(0, 6500)
-      })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok && d && d.ok && String(d.answer || '').trim()) {
-      return { ok: true, text: scrub(String(d.answer).trim()) };
-    }
-    return { ok: false, error: scrub((d && d.error) || ('Discord bridge HTTP ' + r.status)) };
-  } catch (e) {
-    return { ok: false, error: 'Discord bridge offline (start hans_agy_daemon.py + Wispbyte bot).' };
-  } finally {
-    clearTimeout(timer);
-  }
+async function askRuneStoneDiscordBridge(promptText) {
+  return await callInGameHansGemini(promptText);
 }
 
 function queueRuneStoneDiscordMarketLog(entry) {
@@ -11054,8 +10685,10 @@ function openItemContextMenu(clientX, clientY, src, idx) {
   el.innerHTML = rows;
   el.classList.remove('hidden');
   const vw = window.innerWidth || 800, vh = window.innerHeight || 600, w = el.offsetWidth || 245, h = el.offsetHeight || 275;
-  el.style.left = `${Math.max(8, Math.min(vw - w - 8, clientX))}px`;
-  el.style.top = `${Math.max(8, Math.min(vh - h - 8, clientY))}px`;
+  const cx = Number.isFinite(clientX) ? clientX : (vw * 0.5);
+  const cy = Number.isFinite(clientY) ? clientY : (vh * 0.5);
+  el.style.left = `${Math.max(8, Math.min(vw - w - 8, cx))}px`;
+  el.style.top = `${Math.max(8, Math.min(vh - h - 8, cy))}px`;
 }
 
 function bindUniversalItemContextMenuListeners() {
@@ -11214,7 +10847,7 @@ function renderPetBattleModal() {
   }
   el.classList.remove('hidden');
   if (bs.phase === 'select') {
-    el.innerHTML = `<div class="ink-card w-full max-w-xl border-2 border-emerald-400 bg-[#16130e] p-4 space-y-3 text-xs shadow-[4px_4px_0_#060408]"><div class="flex items-center justify-between border-b border-[#3a3226] pb-2"><div><div class="font-extrabold uppercase text-sm osrs-text-yellow">🐾 Multi-Pet Squad Challenge vs ${bs.partnerName}</div><div class="text-[10.5px] text-[#b8ae9c]">Select 1 to 3 Pet Stones (${bs.selectedIds.length}/3 chosen). Switch freely mid-battle!</div></div><button onclick="handlePetBattleAction('close')" class="ink-btn px-2 py-0.5 font-bold">✕</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">${bs.pool.map(p => {
+    el.innerHTML = `<div class="ink-card w-full max-w-xl border border-emerald-400/60 bg-[#16130e] p-4 space-y-3 text-xs"><div class="flex items-center justify-between border-b border-[#3a3226] pb-2"><div><div class="font-extrabold uppercase text-sm osrs-text-yellow">🐾 Multi-Pet Squad Challenge vs ${bs.partnerName}</div><div class="text-[10.5px] text-[#b8ae9c]">Select 1 to 3 Pet Stones (${bs.selectedIds.length}/3 chosen). Switch freely mid-battle!</div></div><button onclick="handlePetBattleAction('close')" class="ink-btn px-2 py-0.5 font-bold">✕</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">${bs.pool.map(p => {
       const selIdx = bs.selectedIds.indexOf(p.petId), isSel = selIdx !== -1;
       return `<button onclick="handlePetBattleAction('toggle_pick', '${p.petId}')" class="p-2.5 rounded-sm border text-left flex items-center gap-2.5 ${isSel ? 'border-emerald-400 bg-emerald-950/30' : 'border-[#3a3226] bg-[#120f0a]'}"><img src="assets/pets/pet_${p.petId}.png" onerror="this.style.display='none'" class="w-9 h-9 object-contain shrink-0" style="image-rendering:pixelated" /><div class="min-w-0 flex-1"><div class="font-extrabold text-[#f3ead8] truncate">${isSel ? `#${selIdx + 1} ` : ''}${p.name} (+${p.level})</div><div class="text-[9.5px] mono text-emerald-300">T${p.tier} [${p.primaryDoc}] • HP ${p.maxHp} • ATK ${p.atk} • SPD ${p.spd}</div></div></button>`;
     }).join('')}</div><div class="flex justify-end gap-2 pt-2 border-t border-[#2d261c]"><button onclick="handlePetBattleAction('close')" class="ink-btn px-3 py-1.5 font-bold">Cancel</button><button onclick="handlePetBattleAction('start')" class="ink-btn px-4 py-1.5 font-extrabold uppercase tab-active">⚔️ Launch Pet Battle (${bs.selectedIds.length}/3)</button></div></div>`;
@@ -11223,7 +10856,7 @@ function renderPetBattleModal() {
   const me = bs.myTeam[bs.myActiveIdx] || bs.myTeam[0], opp = bs.oppTeam[bs.oppActiveIdx] || bs.oppTeam[0];
   if (!me || !opp) return;
   const hpBar = (cur, mx, col) => `<div class="w-full h-2 bg-black border border-[#3a3226] rounded-sm overflow-hidden"><div class="h-full ${col}" style="width:${Math.max(0, Math.min(100, Math.round((cur / Math.max(1, mx)) * 100)))}%"></div></div>`;
-  el.innerHTML = `<div class="ink-card w-full max-w-xl border-2 border-[#d4af37] bg-[#16130e] p-3.5 space-y-2.5 text-xs shadow-[4px_4px_0_#060408]"><div class="flex items-center justify-between border-b border-[#3a3226] pb-1.5"><span class="font-extrabold uppercase osrs-text-yellow">🐾 Pet Battle — Turn ${bs.turnNum} vs ${bs.partnerName}</span><button onclick="handlePetBattleAction('close')" class="ink-btn px-2 py-0.5 font-bold">✕ Close</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div class="bg-[#120f0a] border border-rose-500/50 p-2.5 rounded-sm space-y-1"><div class="flex items-center justify-between"><span class="font-extrabold text-rose-300 truncate">${opp.name} (+${opp.level})</span><span class="mono text-[9.5px] text-[#b8ae9c]">${bs.oppTeam.map(p => p.hp > 0 ? '🔴' : '⚫').join('')}</span></div><div class="text-[9.5px] mono text-amber-200/80">[${opp.primaryDoc}] • HP ${opp.hp}/${opp.maxHp}${opp.status && opp.statusTurns > 0 ? ' • ' + opp.status.toUpperCase() : ''}</div>${hpBar(opp.hp, opp.maxHp, 'bg-rose-500')}<img src="assets/pets/pet_${opp.petId}.png" onerror="this.style.display='none'" class="w-12 h-12 object-contain mx-auto pt-1" style="image-rendering:pixelated" /></div><div class="bg-[#120f0a] border border-emerald-500/60 p-2.5 rounded-sm space-y-1"><div class="flex items-center justify-between"><span class="font-extrabold text-emerald-300 truncate">${me.name} (+${me.level})</span><span class="mono text-[9.5px] text-[#b8ae9c]">${bs.myTeam.map(p => p.hp > 0 ? '🟢' : '⚫').join('')}</span></div><div class="text-[9.5px] mono text-amber-200/80">[${me.primaryDoc}] • HP ${me.hp}/${me.maxHp}${me.status && me.statusTurns > 0 ? ' • ' + me.status.toUpperCase() : ''}</div>${hpBar(me.hp, me.maxHp, 'bg-emerald-500')}<img src="assets/pets/pet_${me.petId}.png" onerror="this.style.display='none'" class="w-12 h-12 object-contain mx-auto pt-1" style="image-rendering:pixelated" /></div></div>${!bs.winner ? `<div class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">${me.moves.map(mv => {
+  el.innerHTML = `<div class="ink-card w-full max-w-xl border border-[#d4af37]/70 bg-[#16130e] p-3.5 space-y-2.5 text-xs"><div class="flex items-center justify-between border-b border-[#3a3226] pb-1.5"><span class="font-extrabold uppercase osrs-text-yellow">🐾 Pet Battle — Turn ${bs.turnNum} vs ${bs.partnerName}</span><button onclick="handlePetBattleAction('close')" class="ink-btn px-2 py-0.5 font-bold">✕ Close</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div class="bg-[#120f0a] border border-rose-500/50 p-2.5 rounded-sm space-y-1"><div class="flex items-center justify-between"><span class="font-extrabold text-rose-300 truncate">${opp.name} (+${opp.level})</span><span class="mono text-[9.5px] text-[#b8ae9c]">${bs.oppTeam.map(p => p.hp > 0 ? '🔴' : '⚫').join('')}</span></div><div class="text-[9.5px] mono text-amber-200/80">[${opp.primaryDoc}] • HP ${opp.hp}/${opp.maxHp}${opp.status && opp.statusTurns > 0 ? ' • ' + opp.status.toUpperCase() : ''}</div>${hpBar(opp.hp, opp.maxHp, 'bg-rose-500')}<img src="assets/pets/pet_${opp.petId}.png" onerror="this.style.display='none'" class="w-12 h-12 object-contain mx-auto pt-1" style="image-rendering:pixelated" /></div><div class="bg-[#120f0a] border border-emerald-500/60 p-2.5 rounded-sm space-y-1"><div class="flex items-center justify-between"><span class="font-extrabold text-emerald-300 truncate">${me.name} (+${me.level})</span><span class="mono text-[9.5px] text-[#b8ae9c]">${bs.myTeam.map(p => p.hp > 0 ? '🟢' : '⚫').join('')}</span></div><div class="text-[9.5px] mono text-amber-200/80">[${me.primaryDoc}] • HP ${me.hp}/${me.maxHp}${me.status && me.statusTurns > 0 ? ' • ' + me.status.toUpperCase() : ''}</div>${hpBar(me.hp, me.maxHp, 'bg-emerald-500')}<img src="assets/pets/pet_${me.petId}.png" onerror="this.style.display='none'" class="w-12 h-12 object-contain mx-auto pt-1" style="image-rendering:pixelated" /></div></div>${!bs.winner ? `<div class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">${me.moves.map(mv => {
     const cd = me.cds?.[mv.id] || 0, dis = bs.mustSwitch || cd > 0;
     return `<button ${dis ? 'disabled' : ''} onclick="handlePetBattleAction('move', '${mv.id}')" class="ink-btn p-2 text-left ${dis ? 'opacity-45' : 'hover:border-[#ffff00]'}"><div class="font-extrabold osrs-text-yellow text-[11px]">${mv.name}${cd > 0 ? ` (${cd}t)` : ''}</div><div class="text-[9px] text-[#b8ae9c] leading-tight">${mv.desc}</div></button>`;
   }).join('')}</div><div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#2d261c]"><span class="text-[10px] font-bold text-[#c9bfa9] mr-1">${bs.mustSwitch ? '⚠️ Switch Required:' : '🔄 Switch Pet:'}</span>${bs.myTeam.map((p, idx) => `<button ${idx === bs.myActiveIdx || p.hp <= 0 ? 'disabled' : ''} onclick="handlePetBattleAction('switch', ${idx})" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${idx === bs.myActiveIdx ? 'tab-active' : p.hp <= 0 ? 'opacity-40 line-through' : 'text-emerald-300'}">${p.name} (${p.hp}/${p.maxHp})</button>`).join('')}</div></div>` : `<div class="p-2.5 text-center font-extrabold text-sm ${bs.winner === 'player' ? 'osrs-text-green' : 'text-rose-400'}">${bs.winner === 'player' ? '🏆 Victory! Rewards credited.' : '💀 Defeat — Train your Pet Stones in Bag Artisan Mode!'}</div>`}<div class="bg-[#0e0c09] border border-[#2d261c] p-2 rounded-sm max-h-24 overflow-y-auto space-y-0.5 mono text-[10px] text-[#d8cfc0]">${bs.log.slice(0, 8).map(l => `<div>${l}</div>`).join('')}</div></div>`;
@@ -11250,7 +10883,7 @@ function renderMapWayshrinesSubTab() {
           const isAct = Boolean(isDisc && actWs && actWs.id === ws.id);
           const locName = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(ws, raceId) : ws.name;
           return `
-            <div data-tip-title="${String(locName || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((isDisc ? 'Charted Standing Stone • ' : 'Undiscovered in The Outer Marches • ') + (ws.buff || '')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="relative overflow-hidden ink-card p-3 border-2 border-[#060408] ${isAct ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : (isDisc ? 'bg-[#18140f] shadow-[2px_2px_0_#060408] hover:shadow-[inset_0_0_0_1px_#6e604b,3px_3px_0_#060408]' : 'bg-[#120f0b] opacity-75 shadow-[2px_2px_0_#060408]')} rounded-sm flex flex-col justify-between min-h-[118px] transition">
+            <div data-tip-title="${String(locName || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((isDisc ? 'Charted Standing Stone • ' : 'Undiscovered in The Outer Marches • ') + (ws.buff || '')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="relative overflow-hidden ink-card p-3 ${isAct ? 'border-[#d4af37]/70 bg-[#211b12]' : (isDisc ? 'hover:border-[#6e604b]' : 'opacity-75')} flex flex-col justify-between min-h-[118px] transition">
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-1 text-[9.5px] mono">
                   <span class="${isDisc ? 'text-[#9e927f]' : 'text-zinc-500'} font-bold">${isDisc ? 'CHARTED STANDING STONE' : '🔒 UNDISCOVERED STONE'}</span>
@@ -11260,7 +10893,7 @@ function renderMapWayshrinesSubTab() {
                 <p class="text-[11px] text-[#b8ae9c] leading-relaxed">${ws.buff}</p>
               </div>
               <div class="flex gap-1.5 pt-2 mt-2 border-t border-[#2d261c]">
-                <button onclick="visitStandingStoneWayshrine('${ws.id}')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1 ${isAct ? 'tab-active' : (isDisc ? 'text-[#e6dcc8]' : 'text-zinc-400')}">${isAct ? '✓ Permanently Attuned' : (isDisc ? '🗿 Attune Permanently' : '🔒 Discover in Outer Marches')}</button>
+                <button onclick="visitStandingStoneWayshrine('${ws.id}')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold flex-1 ${isAct ? 'tab-active' : (isDisc ? '' : 'opacity-75')}">${isAct ? '✓ Permanently Attuned' : (isDisc ? '🗿 Attune Permanently' : '🔒 Discover in Outer Marches')}</button>
               </div>
             </div>
           `;
@@ -11297,7 +10930,7 @@ function renderCollapsibleSection(secKey, titleHtml, badgeHtml, bodyHtml, hasDot
   const collapsed = typeof window.isUiSectionCollapsed === 'function' ? window.isUiSectionCollapsed(secKey) : (state.uiCollapsed?.[secKey] !== false);
   const dotHtml = (collapsed && hasDot) ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1.5 align-middle animate-pulse"></span>' : '';
   return `
-    <div class="ink-card border-2 border-[#060408] ${!collapsed ? 'bg-[#18140f] shadow-[inset_0_0_0_1px_#5b5243,3px_3px_0_#060408]' : 'bg-[#15110c] shadow-[2px_2px_0_#060408] hover:shadow-[inset_0_0_0_1px_#6e604b,3px_3px_0_#060408]'} rounded-sm overflow-hidden transition">
+    <div class="ink-card ${!collapsed ? 'border-[#5b5243]' : 'hover:border-[#6e604b]'} overflow-hidden transition">
       <button type="button" onclick="toggleUiCollapsible('${secKey}')" class="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer select-none">
         <div class="flex items-center gap-2 min-w-0">
           <span class="text-[11px] mono text-[#c9bfa9] w-3.5 shrink-0">${collapsed ? '▸' : '▾'}</span>
@@ -11320,10 +10953,10 @@ function renderMapGuildsSubTab() {
   const reqEstId = (g.reachId && BIOMES.some(b => b.id === g.reachId)) ? g.reachId : null;
   const missingReqEst = Boolean(reqEstId && !state.homesteadState?.ownedEstates?.[reqEstId]);
 
-  const trialsDrawer = renderCollapsibleSection('guild_trials_' + g.id, '📜 Trials', `${qDone}/${qTotal} Complete`, `<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2d261c]"><span class="text-[11px] text-[#b8ae9c]">${joined ? `Completed ${qDone}/${qTotal} Guild Trials.` : 'Enlist in this Guild above to begin Guild Trials.'}</span><button onclick="progressGuildTrialOrContract('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold ${joined ? 'tab-active' : 'opacity-45 grayscale'}">${joined ? `⚔️ Complete Next Trial (${qDone}/${qTotal})` : '🔒 Enlist First'}</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${(g.quests || []).map((qObj, idx) => { const done = qDone > idx, current = joined && qDone === idx, locked = !done && !current, qTitle = typeof qObj === 'string' ? qObj : (qObj.title || qObj.name || `Trial #${idx + 1}`), qDesc = typeof qObj === 'object' ? (qObj.desc || qObj.req || '') : ''; return `<div class="ink-card p-3 border-2 border-[#060408] ${done ? 'bg-[#18140f] shadow-[inset_0_0_0_1px_#10b981,2px_2px_0_#060408]' : (current ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : 'bg-[#120f0b] opacity-75 shadow-[2px_2px_0_#060408]')} rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11.5px] font-extrabold text-[#f3ead8]">Trial #${idx + 1}: ${qTitle}</div>${qDesc ? `<div class="text-[10.5px] text-[#b8ae9c] mt-0.5">${qDesc}</div>` : ''}</div><span class="text-[9.5px] mono font-bold shrink-0 ${done ? 'text-emerald-300' : (current ? 'text-[#facc15]' : 'text-zinc-500')}">${done ? '✓ DONE' : (current ? '● ACTIVE' : (locked ? '🔒 LOCKED' : ''))}</span></div>`; }).join('')}</div>`, Boolean(joined && qDone < qTotal && !state.uiSeenUnlocks?.['sec_guild_trials_' + g.id]));
+  const trialsDrawer = renderCollapsibleSection('guild_trials_' + g.id, '📜 Trials', `${qDone}/${qTotal} Complete`, `<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2d261c]"><span class="text-[11px] text-[#b8ae9c]">${joined ? `Completed ${qDone}/${qTotal} Guild Trials.` : 'Enlist in this Guild above to begin Guild Trials.'}</span><button onclick="progressGuildTrialOrContract('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold ${joined ? 'tab-active' : 'opacity-45 grayscale'}">${joined ? `⚔️ Complete Next Trial (${qDone}/${qTotal})` : '🔒 Enlist First'}</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${(g.quests || []).map((qObj, idx) => { const done = qDone > idx, current = joined && qDone === idx, locked = !done && !current, qTitle = typeof qObj === 'string' ? qObj : (qObj.title || qObj.name || `Trial #${idx + 1}`), qDesc = typeof qObj === 'object' ? (qObj.desc || qObj.req || '') : ''; return `<div class="ink-card p-3 ${done ? 'border-emerald-500/60' : (current ? 'border-[#d4af37]/70 bg-[#211b12]' : 'opacity-75')} flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11.5px] font-extrabold text-[#f3ead8]">Trial #${idx + 1}: ${qTitle}</div>${qDesc ? `<div class="text-[10.5px] text-[#b8ae9c] mt-0.5">${qDesc}</div>` : ''}</div><span class="text-[9.5px] mono font-bold shrink-0 ${done ? 'text-emerald-300' : (current ? 'text-[#facc15]' : 'text-zinc-500')}">${done ? '✓ DONE' : (current ? '● ACTIVE' : (locked ? '🔒 LOCKED' : ''))}</span></div>`; }).join('')}</div>`, Boolean(joined && qDone < qTotal && !state.uiSeenUnlocks?.['sec_guild_trials_' + g.id]));
   const indexedShop = (Array.isArray(g.shop) ? g.shop : []).map((it, origIdx) => ({ it, origIdx, cat: it.cat || it.category || (/relic|stone|blade|bow|staff|defender|tome/i.test(it.name) ? 'Gear & Relics' : (/dust/i.test(it.name) ? 'Universal Slot Dust' : 'Provisions & Reagents')) })).sort((a, b) => a.cat.localeCompare(b.cat) || (a.it.cost - b.it.cost));
   const shopGroups = [...new Set(indexedShop.map(x => x.cat))];
-  const baseShopHtml = shopGroups.map(grp => `<div class="space-y-1.5"><div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f] border-b border-[#2d261c] pb-0.5">${grp}</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${indexedShop.filter(x => x.cat === grp).map(({ it, origIdx }) => `<div data-tip-title="${String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((it.desc || 'Guild Requisition') + ' • Cost: ' + it.cost + ' ' + (g.currencyName || 'Marks')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="bg-[#120f0b] border-2 border-[#060408] p-2.5 rounded-sm shadow-[2px_2px_0_#060408] flex items-center justify-between gap-2 ${!joined ? 'opacity-75' : ''}"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${it.name}</div><div class="text-[10px] text-[#b8ae9c] truncate">${it.desc || 'Guild Requisition'}</div></div><button onclick="buyGuildShopItem('${g.id}', ${origIdx})" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold shrink-0 ${joined && curVal >= it.cost ? 'text-emerald-300' : 'text-[#c9bfa9]'}">${it.cost} ${g.currencyName || 'Marks'}</button></div>`).join('')}</div></div>`).join('');
+  const baseShopHtml = shopGroups.map(grp => `<div class="space-y-1.5"><div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f] border-b border-[#2d261c] pb-0.5">${grp}</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${indexedShop.filter(x => x.cat === grp).map(({ it, origIdx }) => `<div data-tip-title="${String(it.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((it.desc || 'Guild Requisition') + ' • Cost: ' + it.cost + ' ' + (g.currencyName || 'Marks')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="ink-card p-2.5 flex items-center justify-between gap-2 ${!joined ? 'opacity-75' : ''}"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${it.name}</div><div class="text-[10px] text-[#b8ae9c] truncate">${it.desc || 'Guild Requisition'}</div></div><button onclick="buyGuildShopItem('${g.id}', ${origIdx})" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold shrink-0 ${joined && curVal >= it.cost ? 'text-emerald-300' : ''}">${it.cost} ${g.currencyName || 'Marks'}</button></div>`).join('')}</div></div>`).join('');
 
   let orderedDrawersHtml = '';
   if (g.id === 'thieves') {
@@ -11335,24 +10968,24 @@ function renderMapGuildsSubTab() {
     orderedDrawersHtml = renderCollapsibleSection('guild_slayers_rites', '🧬 Crucible Rites (120 Dual-Strain Chimeras)', `${mutUnlocked}/16 Unlocked`, renderCrucibleMutationsPanel(false), dots.slyRiteReady) + trialsDrawer + renderCollapsibleSection('guild_shop_slayers', `🏪 ${shopTitle}`, `${curVal.toLocaleString()} Slayer Points`, baseShopHtml, false);
   } else if (g.id === 'dark_brethren') {
     const liveSheo = typeof getSheogorathDualAspect === 'function' ? getSheogorathDualAspect() : null, covDoneCnt = ABYSSAL_COVENANTS_DATA.filter(c => state.abyssalState?.completedQuests?.[c.id]).length;
-    const covBody = `${!joined ? '<div class="bg-[#1a1212] border border-[#6b2d2d] px-3 py-2 rounded-sm text-[11px] text-rose-200">🔒 Enlist in the Dark Brethren (Basilica Crypt) above to verify Trials and bind Covenants.</div>' : `<div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#2d261c]"><span class="text-[11px] text-[#b8ae9c]">Bind 1 Outer-Will Covenant after completing its Trial.</span>${state.abyssalState?.boundId ? `<button onclick="severActiveAbyssalCovenant()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Sever Active</button>` : ''}</div>`}<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${ABYSSAL_COVENANTS_DATA.map(cv => { const qDoneC = !!state.abyssalState?.completedQuests?.[cv.id], agreed = !!state.abyssalState?.agreedPacts?.[cv.id], bound = state.abyssalState?.boundId === cv.id && qDoneC && agreed, locName = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(cv, raceId, true) : cv.name, liveProg = !qDoneC ? evaluateAbyssalTrialProgress(cv.id) : { ready: true, text: 'Verified ✓' }, unavail = !joined || (!qDoneC && !liveProg.ready); return `<div data-tip-title="${String(locName || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((cv.buff || '') + ' • Trial: ' + (cv.trialDesc || 'Fulfill Outer-Will combat trial')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="ink-card p-3 border-2 border-[#060408] ${bound ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : (unavail ? 'bg-[#120f0b] opacity-75 shadow-[2px_2px_0_#060408]' : 'bg-[#18140f] shadow-[2px_2px_0_#060408]')} rounded-sm flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#f3ead8] truncate">${locName}</span><span class="text-[9.5px] mono font-bold ${bound ? 'text-emerald-300' : (liveProg.ready ? 'text-amber-300' : 'text-[#9e927f]')}">${bound ? '● BOUND' : qDoneC ? 'COMPLETE' : liveProg.ready ? '★ READY' : '🔒 LOCKED'}</span></div><div class="text-[10.5px] text-[#b8ae9c]">${cv.trialDesc || 'Fulfill Outer-Will combat trial'}</div><div class="text-[10.5px] text-emerald-300">${cv.buff}</div>${cv.id === 'sheogorath' && liveSheo ? `<div class="text-[9.5px] mono text-sky-300">${liveSheo.icon} ${liveSheo.name}: ${liveSheo.summary}</div>` : ''}</div><div class="flex items-center justify-between gap-2 pt-2 border-t border-[#2d261c]">${!qDoneC ? `<span class="text-[9.5px] mono text-[#c9bfa9] truncate">${liveProg.text}</span><button onclick="verifyAbyssalCovenantTrialFromUi('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold ${liveProg.ready ? 'tab-active' : 'text-zinc-400'}">${liveProg.ready ? '📜 Complete ✓' : 'Check'}</button>` : !agreed ? `<button onclick="agreeAbyssalCovenantContract('${cv.id}')" class="ink-btn py-1.5 px-3 text-[10px] font-bold flex-1 text-amber-200">🩸 Accept Pact &amp; Bind</button>` : `<button onclick="bindAbyssalCovenant('${cv.id}')" class="ink-btn py-1.5 px-3 text-[10px] font-bold flex-1 ${bound ? 'tab-active' : 'text-emerald-300'}">${bound ? '● Bound' : '🔥 Bind Covenant'}</button>`}</div></div>`; }).join('')}</div>`;
+    const covBody = `${!joined ? '<div class="bg-[#1a1212] border border-[#6b2d2d] px-3 py-2 rounded-sm text-[11px] text-rose-200">🔒 Enlist in the Dark Brethren (Basilica Crypt) above to verify Trials and bind Covenants.</div>' : `<div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#2d261c]"><span class="text-[11px] text-[#b8ae9c]">Bind 1 Outer-Will Covenant after completing its Trial.</span>${state.abyssalState?.boundId ? `<button onclick="severActiveAbyssalCovenant()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Sever Active</button>` : ''}</div>`}<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${ABYSSAL_COVENANTS_DATA.map(cv => { const qDoneC = !!state.abyssalState?.completedQuests?.[cv.id], agreed = !!state.abyssalState?.agreedPacts?.[cv.id], bound = state.abyssalState?.boundId === cv.id && qDoneC && agreed, locName = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(cv, raceId, true) : cv.name, liveProg = !qDoneC ? evaluateAbyssalTrialProgress(cv.id) : { ready: true, text: 'Verified ✓' }, unavail = !joined || (!qDoneC && !liveProg.ready); return `<div data-tip-title="${String(locName || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" data-tip-desc="${String((cv.buff || '') + ' • Trial: ' + (cv.trialDesc || 'Fulfill Outer-Will combat trial')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" class="ink-card p-3 ${bound ? 'border-[#d4af37]/70 bg-[#211b12]' : (unavail ? 'opacity-75' : '')} flex flex-col justify-between gap-2"><div class="space-y-1"><div class="flex items-center justify-between gap-2"><span class="text-[12px] font-extrabold text-[#f3ead8] truncate">${locName}</span><span class="text-[9.5px] mono font-bold ${bound ? 'text-emerald-300' : (liveProg.ready ? 'text-amber-300' : 'text-[#9e927f]')}">${bound ? '● BOUND' : qDoneC ? 'COMPLETE' : liveProg.ready ? '★ READY' : '🔒 LOCKED'}</span></div><div class="text-[10.5px] text-[#b8ae9c]">${cv.trialDesc || 'Fulfill Outer-Will combat trial'}</div><div class="text-[10.5px] text-emerald-300">${cv.buff}</div>${cv.id === 'sheogorath' && liveSheo ? `<div class="text-[9.5px] mono text-sky-300">${liveSheo.icon} ${liveSheo.name}: ${liveSheo.summary}</div>` : ''}</div><div class="flex items-center justify-between gap-2 pt-2 border-t border-[#2d261c]">${!qDoneC ? `<span class="text-[9.5px] mono text-[#c9bfa9] truncate">${liveProg.text}</span><button onclick="verifyAbyssalCovenantTrialFromUi('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold ${liveProg.ready ? 'tab-active' : 'opacity-75'}">${liveProg.ready ? '📜 Complete ✓' : 'Check'}</button>` : !agreed ? `<button onclick="agreeAbyssalCovenantContract('${cv.id}')" class="ink-btn py-1.5 px-3 text-[10px] font-bold flex-1 text-amber-200">🩸 Accept Pact &amp; Bind</button>` : `<button onclick="bindAbyssalCovenant('${cv.id}')" class="ink-btn py-1.5 px-3 text-[10px] font-bold flex-1 ${bound ? 'tab-active' : 'text-emerald-300'}">${bound ? '● Bound' : '🔥 Bind Covenant'}</button>`}</div></div>`; }).join('')}</div>`;
     const bs = typeof window.ensureLawlessFrontierBountyState === 'function' ? window.ensureLawlessFrontierBountyState() : { radarTargets: [] }, peers = typeof window.refreshFrontierBountyRadar === 'function' ? window.refreshFrontierBountyRadar() : [];
     const activeTask = bs.activeBountyTask || null, safeTaskId = activeTask ? String(activeTask.id || activeTask.name).replace(/[^a-zA-Z0-9_.\- ]/g, '') : '', pBounties = Array.isArray(state.playerBounties) ? state.playerBounties : [];
-    const bountyBody = !joined ? `<div class="text-[11px] text-[#b8ae9c] opacity-65">🔒 Enlist in the Dark Brethren (Basilica Crypt) to post Player Bounties and roll Bounty Hunter contracts.</div>` : `<div class="bg-[#120f0b] border border-[#3d352a] p-3 rounded-sm space-y-2"><div class="text-[11px] font-extrabold uppercase text-[#f3ead8]">📜 Post Player Contract (Escrowed Gold + Blood Marks)</div><div class="flex flex-wrap items-center gap-2"><input id="dbBountyTargetInp" type="text" onkeydown="event.stopPropagation()" placeholder="Target player name..." class="flex-1 min-w-[140px] bg-[#18140f] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] rounded-sm" /><input id="dbBountyGoldInp" type="number" min="5000" step="1000" value="10000" onkeydown="event.stopPropagation()" class="w-28 bg-[#18140f] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] mono rounded-sm" /><button type="button" onclick="postDarkBrethrenPlayerBounty()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold text-rose-200 border-[#8c3838]">🩸 Seal Bounty (Min 5k GP)</button></div><div class="space-y-1.5 pt-1">${pBounties.length === 0 ? '<div class="text-[10.5px] text-[#9e927f]">No active player-posted contracts.</div>' : pBounties.map(b => `<div class="bg-[#18140f] border border-[#6b2d2d] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-2"><span class="font-bold text-rose-200">🎯 ${b.targetName} <span class="text-[10px] text-[#b8ae9c] font-normal">(Posted by ${b.posterName})</span></span><span class="mono text-[10.5px] text-amber-300 font-bold">${Number(b.goldReward || 0).toLocaleString()} GP + ${b.markReward || 5} Marks</span></div>`).join('')}</div></div><div class="bg-[#120f0b] border border-[#3d352a] p-3 rounded-sm space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[11px] font-extrabold uppercase text-[#f3ead8]">🎯 Bounty Hunter &amp; Live Wilderness Peers (Sack: ${(bs.plunderGold || 0).toLocaleString()} GP)</div><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); renderActiveTab();" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">🏛️ Extract Sack</button></div></div>${activeTask ? `<div class="bg-[#211112] border border-rose-500/70 p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div><div class="font-bold text-rose-200">Active Task: ${activeTask.name} (Lvl ${activeTask.lvl || 1})</div><div class="text-[10px] text-[#b8ae9c]">${activeTask.locLabel || 'The Outer Marches'}</div></div><div class="flex gap-1.5"><button onclick="scoreBountyKill('${safeTaskId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">⚔️ Hunt</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : ''}${peers.length === 0 ? '<div class="text-[10.5px] text-[#9e927f]">📡 No live players detected in PvP zones right now.</div>' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${peers.map(tgt => { const sId = String(tgt.id || tgt.name).replace(/[^a-zA-Z0-9_.\- ]/g, ''); return `<div class="bg-[#18140f] border border-[#3d352a] p-2 rounded-sm flex items-center justify-between gap-2"><div><div class="font-bold text-[#f3ead8]">${tgt.name} (Lvl ${tgt.lvl})</div><div class="text-[9.5px] mono text-[#b8ae9c]">${tgt.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (tgt.room ?? 0)}</div></div><button onclick="scoreBountyKill('${sId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">⚔️ Engage</button></div>`; }).join('')}</div>`}</div>`;
+    const bountyBody = !joined ? `<div class="text-[11px] text-[#b8ae9c] opacity-65">🔒 Enlist in the Dark Brethren (Basilica Crypt) to post Player Bounties and roll Bounty Hunter contracts.</div>` : `<div class="bg-[#120f0b] border border-[#3d352a] p-3 rounded-sm space-y-2"><div class="text-[11px] font-extrabold uppercase text-[#f3ead8]">📜 Post Player Contract (Escrowed Gold + Blood Marks)</div><div class="flex flex-wrap items-center gap-2"><input id="dbBountyTargetInp" type="text" onkeydown="event.stopPropagation()" placeholder="Target player name..." class="flex-1 min-w-[140px] bg-[#18140f] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] rounded-sm" /><input id="dbBountyGoldInp" type="number" min="5000" step="1000" value="10000" onkeydown="event.stopPropagation()" class="w-28 bg-[#18140f] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] mono rounded-sm" /><button type="button" onclick="postDarkBrethrenPlayerBounty()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold text-rose-200 border-[#8c3838]">🩸 Seal Bounty (Min 5k GP)</button></div><div class="space-y-1.5 pt-1">${pBounties.length === 0 ? '<div class="text-[10.5px] text-[#9e927f]">No active player-posted contracts.</div>' : pBounties.map(b => `<div class="bg-[#18140f] border border-[#6b2d2d] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-2"><span class="font-bold text-rose-200">🎯 ${b.targetName} <span class="text-[10px] text-[#b8ae9c] font-normal">(Posted by ${b.posterName})</span></span><span class="mono text-[10.5px] text-amber-300 font-bold">${Number(b.goldReward || 0).toLocaleString()} GP + ${b.markReward || 5} Marks</span></div>`).join('')}</div></div><div class="bg-[#120f0b] border border-[#3d352a] p-3 rounded-sm space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[11px] font-extrabold uppercase text-[#f3ead8]">🎯 Bounty Hunter &amp; Live Wilderness Peers (Sack: ${(bs.plunderGold || 0).toLocaleString()} GP)</div><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); renderActiveTab();" class="ink-btn px-2.5 py-1 text-[10px] font-bold">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">🏛️ Extract Sack</button></div></div>${activeTask ? `<div class="bg-[#211112] border border-rose-500/70 p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2"><div><div class="font-bold text-rose-200">Active Task: ${activeTask.name} (Lvl ${activeTask.lvl || 1})</div><div class="text-[10px] text-[#b8ae9c]">${activeTask.locLabel || 'The Outer Marches'}</div></div><div class="flex gap-1.5"><button onclick="scoreBountyKill('${safeTaskId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">⚔️ Hunt</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : ''}${peers.length === 0 ? '<div class="text-[10.5px] text-[#9e927f]">📡 No live players detected in PvP zones right now.</div>' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${peers.map(tgt => { const sId = String(tgt.id || tgt.name).replace(/[^a-zA-Z0-9_.\- ]/g, ''); return `<div class="bg-[#18140f] border border-[#3d352a] p-2 rounded-sm flex items-center justify-between gap-2"><div><div class="font-bold text-[#f3ead8]">${tgt.name} (Lvl ${tgt.lvl})</div><div class="text-[9.5px] mono text-[#b8ae9c]">${tgt.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (tgt.room ?? 0)}</div></div><button onclick="scoreBountyKill('${sId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">⚔️ Engage</button></div>`; }).join('')}</div>`}</div>`;
     orderedDrawersHtml = [renderCollapsibleSection('guild_db_bounties', '🎯 Bounty Request Board', `${pBounties.length} Contracts`, bountyBody, dots.dbBountyOpen), renderCollapsibleSection('guild_db_covenants', '🩸 Abyssal Covenants', `${covDoneCnt}/${ABYSSAL_COVENANTS_DATA.length} Trials`, covBody, dots.dbCovReady), trialsDrawer, renderCollapsibleSection('guild_shop_dark_brethren', `🏪 ${shopTitle}`, `${curVal.toLocaleString()} Blood Marks`, baseShopHtml, false)].join('');
   } else {
     orderedDrawersHtml = trialsDrawer + (indexedShop.length > 0 ? renderCollapsibleSection('guild_shop_' + g.id, `🏪 ${shopTitle}`, `${curVal.toLocaleString()} ${g.currencyName || 'Marks'}`, baseShopHtml, false) : '');
   }
 
   return `<div class="space-y-2.5 text-xs">
-    <div class="ink-card p-2.5 flex flex-wrap items-center gap-1.5">${GUILDS_DATA.map(gd => { const isJ = Boolean(state.guildJoined?.[gd.id]), pr = state.guildQuestProgress?.[gd.id] || 0, tot = (gd.quests || []).length, gDot = dots.guildById?.[gd.id] ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 align-middle animate-pulse"></span>' : ''; return `<button onclick="setMapSubTab('guilds', '${gd.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${g.id === gd.id ? 'tab-active' : 'text-[#d8cfc0]'}">🏛️ ${gd.name} (${isJ ? `${pr}/${tot}` : 'Locked'})${gDot}</button>`; }).join('')}</div>
-    <div class="ink-card p-3 border-2 border-[#060408] ${joined ? 'bg-[#18140f] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : 'bg-[#15110c] shadow-[3px_3px_0_#060408]'} space-y-2">
+    <div class="ink-card p-2.5 flex flex-wrap items-center gap-1.5">${GUILDS_DATA.map(gd => { const isJ = Boolean(state.guildJoined?.[gd.id]), pr = state.guildQuestProgress?.[gd.id] || 0, tot = (gd.quests || []).length, gDot = dots.guildById?.[gd.id] ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 align-middle animate-pulse"></span>' : ''; return `<button onclick="setMapSubTab('guilds', '${gd.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${g.id === gd.id ? 'tab-active' : ''}">🏛️ ${gd.name} (${isJ ? `${pr}/${tot}` : 'Locked'})${gDot}</button>`; }).join('')}</div>
+    <div class="ink-card p-3 ${joined ? 'border-[#d4af37]/60' : ''} space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5"><div class="text-[13px] font-extrabold uppercase text-[#f3ead8]">🏛️ ${g.name} ${joined ? '<span class="text-[10px] mono text-emerald-300 ml-1">● ENLISTED</span>' : '<span class="text-[10px] mono text-amber-300 ml-1">🔒 NOT ENLISTED</span>'}</div><p class="text-[11px] text-[#b8ae9c]">${g.passiveDesc}</p><div class="text-[10.5px] mono text-[#c9bfa9]">Requirement: <strong class="text-[#f3ead8]">${g.reqText || 'Open Enrollment'}</strong> • Balance: <strong class="text-emerald-300">${curVal.toLocaleString()} ${g.currencyName || 'Marks'}</strong></div></div>
         <div class="flex flex-wrap gap-1.5">
           ${!joined && missingReqEst ? `<button onclick="openEstatePurchaseModal('${reqEstId}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold osrs-text-yellow">🏡 Buy Required Estate Deed</button>` : ''}
-          ${!joined ? `<button onclick="joinGuild('${g.id}')" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold ${canJoin ? 'tab-active' : 'opacity-75 text-[#b8ae9c]'}">${canJoin ? '📜 Enlist in Guild' : '🔒 Requirement Unmet'}</button>` : ''}
-          <button onclick="travelMapQuickTarget('guild', '${g.id}')" class="ink-btn px-3 py-1.5 text-[11px] font-bold ${joined ? 'text-[#e6dcc8]' : 'opacity-75 text-[#b8ae9c]'}">${joined ? (g.id === 'dark_brethren' ? '🩸 Enter Basilica Crypt' : g.id === 'slayers' ? '🍺 Travel to Slayer Lodge' : '🏛️ Travel to Precinct') : '🔒 Fast Travel Locked'}</button>
+          ${!joined ? `<button onclick="joinGuild('${g.id}')" class="ink-btn px-3.5 py-1.5 text-[11px] font-extrabold ${canJoin ? 'tab-active' : 'opacity-75'}">${canJoin ? '📜 Enlist in Guild' : '🔒 Requirement Unmet'}</button>` : ''}
+          <button onclick="travelMapQuickTarget('guild', '${g.id}')" class="ink-btn px-3 py-1.5 text-[11px] font-bold ${joined ? '' : 'opacity-75'}">${joined ? (g.id === 'dark_brethren' ? '🩸 Enter Basilica Crypt' : g.id === 'slayers' ? '🍺 Travel to Slayer Lodge' : '🏛️ Travel to Precinct') : '🔒 Fast Travel Locked'}</button>
         </div>
       </div>
     </div>
@@ -11387,21 +11020,21 @@ function openGuildNpcServiceModal(guildId, sectionKey, npcName) {
   const reqEstName = reqEstId ? (BIOMES.find(b => b.id === reqEstId)?.name || reqEstId) : '';
   const missingReqEst = Boolean(reqEstId && !state.homesteadState?.ownedEstates?.[reqEstId]);
 
-  const trialsHtml = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e] space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-2"><span class="font-extrabold uppercase text-[#f3ead8]">📜 ${g.name} Trials (${qDone}/${qTotal})</span><button onclick="progressGuildTrialOrContract('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold ${joined ? 'tab-active' : 'opacity-45 grayscale'}">${joined ? `⚔️ Complete Next Trial (${qDone}/${qTotal})` : '🔒 Enlist First'}</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${(g.quests || []).map((qObj, idx) => { const done = qDone > idx, current = joined && qDone === idx, qTitle = typeof qObj === 'string' ? qObj : (qObj.title || qObj.name || `Trial #${idx + 1}`), qDesc = typeof qObj === 'object' ? (qObj.desc || qObj.req || '') : ''; return `<div class="ink-card p-2.5 border-2 border-[#060408] ${done ? 'bg-[#18140f] shadow-[inset_0_0_0_1px_#10b981]' : (current ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37]' : 'bg-[#120f0b] opacity-75')} rounded-sm flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11px] font-extrabold text-[#f3ead8]">Trial #${idx + 1}: ${qTitle}</div>${qDesc ? `<div class="text-[10px] text-[#b8ae9c] mt-0.5">${qDesc}</div>` : ''}</div><span class="text-[9.5px] mono font-bold shrink-0 ${done ? 'text-emerald-300' : (current ? 'text-[#facc15]' : 'text-zinc-500')}">${done ? '✓ DONE' : (current ? '● ACTIVE' : '🔒 LOCKED')}</span></div>`; }).join('')}</div></div>`;
+  const trialsHtml = `<div class="ink-card p-3 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-2"><span class="font-extrabold uppercase text-[#f3ead8]">📜 ${g.name} Trials (${qDone}/${qTotal})</span><button onclick="progressGuildTrialOrContract('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold ${joined ? 'tab-active' : 'opacity-45 grayscale'}">${joined ? `⚔️ Complete Next Trial (${qDone}/${qTotal})` : '🔒 Enlist First'}</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${(g.quests || []).map((qObj, idx) => { const done = qDone > idx, current = joined && qDone === idx, qTitle = typeof qObj === 'string' ? qObj : (qObj.title || qObj.name || `Trial #${idx + 1}`), qDesc = typeof qObj === 'object' ? (qObj.desc || qObj.req || '') : ''; return `<div class="ink-card p-2.5 ${done ? 'border-emerald-500/60' : (current ? 'border-[#d4af37]/70 bg-[#211b12]' : 'opacity-75')} flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11px] font-extrabold text-[#f3ead8]">Trial #${idx + 1}: ${qTitle}</div>${qDesc ? `<div class="text-[10px] text-[#b8ae9c] mt-0.5">${qDesc}</div>` : ''}</div><span class="text-[9.5px] mono font-bold shrink-0 ${done ? 'text-emerald-300' : (current ? 'text-[#facc15]' : 'text-zinc-500')}">${done ? '✓ DONE' : (current ? '● ACTIVE' : '🔒 LOCKED')}</span></div>`; }).join('')}</div></div>`;
 
   const indexedShop = (Array.isArray(g.shop) ? g.shop : []).map((it, origIdx) => ({ it, origIdx, cat: it.cat || it.category || (/relic|stone|blade|bow|staff|defender|tome/i.test(it.name) ? 'Gear & Relics' : (/dust/i.test(it.name) ? 'Universal Slot Dust' : 'Provisions & Reagents')) })).sort((a, b) => a.cat.localeCompare(b.cat) || (a.it.cost - b.it.cost));
   const shopGroups = [...new Set(indexedShop.map(x => x.cat))];
-  const baseShopHtml = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e] space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><span class="font-extrabold uppercase text-[#f3ead8]">🏪 ${shopTitle}</span><span class="mono text-[10.5px] text-emerald-300 font-bold">${curVal.toLocaleString()} ${g.currencyName || 'Marks'}</span></div>${shopGroups.map(grp => `<div class="space-y-1.5"><div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f]">${grp}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${indexedShop.filter(x => x.cat === grp).map(({ it, origIdx }) => `<div class="bg-[#120f0b] border-2 border-[#060408] p-2.5 rounded-sm flex items-center justify-between gap-2 ${!joined ? 'opacity-75' : ''}"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${it.name}</div><div class="text-[10px] text-[#b8ae9c] truncate">${it.desc || 'Guild Requisition'}</div></div><button onclick="buyGuildShopItem('${g.id}', ${origIdx})" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold shrink-0 ${joined && curVal >= it.cost ? 'text-emerald-300' : 'text-[#c9bfa9]'}">${it.cost} ${g.currencyName || 'Marks'}</button></div>`).join('')}</div></div>`).join('')}</div>`;
+  const baseShopHtml = `<div class="ink-card p-3 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><span class="font-extrabold uppercase text-[#f3ead8]">🏪 ${shopTitle}</span><span class="mono text-[10.5px] text-emerald-300 font-bold">${curVal.toLocaleString()} ${g.currencyName || 'Marks'}</span></div>${shopGroups.map(grp => `<div class="space-y-1.5"><div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f]">${grp}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${indexedShop.filter(x => x.cat === grp).map(({ it, origIdx }) => `<div class="ink-card p-2.5 flex items-center justify-between gap-2 ${!joined ? 'opacity-75' : ''}"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${it.name}</div><div class="text-[10px] text-[#b8ae9c] truncate">${it.desc || 'Guild Requisition'}</div></div><button onclick="buyGuildShopItem('${g.id}', ${origIdx})" class="ink-btn px-2.5 py-1.5 text-[10px] font-bold shrink-0 ${joined && curVal >= it.cost ? 'text-emerald-300' : ''}">${it.cost} ${g.currencyName || 'Marks'}</button></div>`).join('')}</div></div>`).join('')}</div>`;
 
   let bodyHtml = '';
   if (g.id === 'thieves' && sec === 'shipwright_trials') {
-    bodyHtml = `<div class="space-y-3"><div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e]">${renderPrivateerShipwrightCard()}</div>${trialsHtml}</div>`;
+    bodyHtml = `<div class="space-y-3"><div class="ink-card p-3">${renderPrivateerShipwrightCard()}</div>${trialsHtml}</div>`;
   } else if (g.id === 'thieves' && sec === 'fence') {
     const arbLots = typeof window.ensureRiftwayFenceArbitrageState === 'function' ? window.ensureRiftwayFenceArbitrageState() : [];
-    const fenceCard = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e] space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-2"><div class="font-extrabold text-purple-300">🗝️ The Riftway Fence — Arbitrage &amp; Smuggled Bundles</div><button onclick="triggerManualFenceSweep()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-purple-200">🔍 Sweep Market Floor</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2.5 rounded-sm space-y-1.5 ${!joined ? 'opacity-60' : ''}"><div class="text-[10px] font-extrabold uppercase text-purple-300">⚖️ Swept Floor-Price Arbitrage Lots (+24% Markup)</div>${arbLots.length === 0 ? '<div class="text-[10.5px] mono text-zinc-400">No swept lots in stock — click Sweep Market Floor.</div>' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${arbLots.map((lot, lIdx) => `<div class="bg-[#18140f] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${lot.name} <span class="text-[9.5px] mono text-zinc-400">(x${lot.stock})</span></div><div class="text-[9px] mono text-purple-300">Ask ${lot.askPrice.toLocaleString()} GP</div></div><button onclick="buyFenceArbitrageLot(${lIdx})" class="ink-btn px-2 py-1 text-[10px] font-bold osrs-text-yellow shrink-0">${lot.askPrice.toLocaleString()} GP</button></div>`).join('')}</div>`}</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 ${!joined ? 'opacity-60' : ''}"><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">Rare Herblist Secondary Bundle</span><button onclick="buyRiftwayFenceBundle('herb_sec')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">10 Marks</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">4x Wyrm Scale Dust Pack</span><button onclick="buyRiftwayFenceBundle('solvent')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">8 Marks</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">12x Artisan Fish Spice Pouch</span><button onclick="buyRiftwayFenceBundle('flux')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">6 Marks</button></div></div></div>`;
+    const fenceCard = `<div class="ink-card p-3 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-2"><div class="font-extrabold text-purple-300">🗝️ The Riftway Fence — Arbitrage &amp; Smuggled Bundles</div><button onclick="triggerManualFenceSweep()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-purple-200">🔍 Sweep Market Floor</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2.5 rounded-sm space-y-1.5 ${!joined ? 'opacity-60' : ''}"><div class="text-[10px] font-extrabold uppercase text-purple-300">⚖️ Swept Floor-Price Arbitrage Lots (+24% Markup)</div>${arbLots.length === 0 ? '<div class="text-[10.5px] mono text-zinc-400">No swept lots in stock — click Sweep Market Floor.</div>' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${arbLots.map((lot, lIdx) => `<div class="bg-[#18140f] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-[#f3ead8] truncate">${lot.name} <span class="text-[9.5px] mono text-zinc-400">(x${lot.stock})</span></div><div class="text-[9px] mono text-purple-300">Ask ${lot.askPrice.toLocaleString()} GP</div></div><button onclick="buyFenceArbitrageLot(${lIdx})" class="ink-btn px-2 py-1 text-[10px] font-bold osrs-text-yellow shrink-0">${lot.askPrice.toLocaleString()} GP</button></div>`).join('')}</div>`}</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 ${!joined ? 'opacity-60' : ''}"><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">Rare Herblist Secondary Bundle</span><button onclick="buyRiftwayFenceBundle('herb_sec')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">10 Marks</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">4x Wyrm Scale Dust Pack</span><button onclick="buyRiftwayFenceBundle('solvent')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">8 Marks</button></div><div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded flex items-center justify-between gap-1"><span class="font-bold text-[#f3ead8] text-[10.5px]">12x Artisan Fish Spice Pouch</span><button onclick="buyRiftwayFenceBundle('flux')" class="ink-btn px-2 py-1 text-[10px] font-bold text-purple-300 shrink-0">6 Marks</button></div></div></div>`;
     bodyHtml = `<div class="space-y-3">${fenceCard}${baseShopHtml}</div>`;
   } else if (g.id === 'slayers' && sec === 'rites') {
-    bodyHtml = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e]">${renderCrucibleMutationsPanel(false)}</div>`;
+    bodyHtml = `<div class="ink-card p-3">${renderCrucibleMutationsPanel(false)}</div>`;
   } else if (g.id === 'slayers' && sec === 'trials_shop') {
     bodyHtml = `<div class="space-y-3">${trialsHtml}${baseShopHtml}</div>`;
   } else if (g.id === 'dark_brethren' && sec === 'bounties_covenants') {
@@ -11410,8 +11043,8 @@ function openGuildNpcServiceModal(guildId, sectionKey, npcName) {
     const peers = typeof window.refreshFrontierBountyRadar === 'function' ? window.refreshFrontierBountyRadar() : [];
     const activeTask = bs.activeBountyTask || null, safeTaskId = activeTask ? String(activeTask.id || activeTask.name).replace(/[^a-zA-Z0-9_.\- ]/g, '') : '';
     const pBounties = Array.isArray(state.playerBounties) ? state.playerBounties : [];
-    const bountyCard = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e] space-y-2.5"><div class="font-extrabold uppercase text-[#f3ead8] border-b border-[#2d261c] pb-1.5">🎯 Bounty Request Board</div>${!joined ? '<div class="text-[11px] text-[#b8ae9c]">🔒 Enlist in the Dark Brethren above to post Player Bounties and roll Bounty Hunter contracts.</div>' : `<div class="flex flex-wrap items-center gap-2"><input id="dbBountyTargetInp" type="text" onkeydown="event.stopPropagation()" placeholder="Target player name..." class="flex-1 min-w-[140px] bg-[#120f0b] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] rounded-sm" /><input id="dbBountyGoldInp" type="number" min="5000" step="1000" value="10000" onkeydown="event.stopPropagation()" class="w-28 bg-[#120f0b] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] mono rounded-sm" /><button type="button" onclick="postDarkBrethrenPlayerBounty()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold text-rose-200 border-[#8c3838]">🩸 Seal Bounty (5k+ GP)</button></div>${pBounties.map(b => `<div class="bg-[#120f0b] border border-[#6b2d2d] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-2"><span class="font-bold text-rose-200">🎯 ${b.targetName} <span class="text-[10px] text-[#b8ae9c] font-normal">(${b.posterName})</span></span><span class="mono text-[10.5px] text-amber-300 font-bold">${Number(b.goldReward || 0).toLocaleString()} GP + ${b.markReward || 5} Marks</span></div>`).join('')}<div class="flex flex-wrap items-center justify-between gap-2 pt-1"><span class="text-[10.5px] font-bold text-[#f3ead8]">Sack: ${(bs.plunderGold || 0).toLocaleString()} GP</span><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); refreshOpenGuildNpcServiceModal();" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-[#e6dcc8]">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">🏛️ Extract Sack</button></div></div>${activeTask ? `<div class="bg-[#211112] border border-rose-500/70 p-2 rounded-sm flex flex-wrap items-center justify-between gap-2"><div><div class="font-bold text-rose-200">Active Task: ${activeTask.name} (Lvl ${activeTask.lvl || 1})</div><div class="text-[10px] text-[#b8ae9c]">${activeTask.locLabel || 'The Outer Marches'}</div></div><div class="flex gap-1.5"><button onclick="closeGuildNpcServiceModal(); scoreBountyKill('${safeTaskId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">⚔️ Hunt</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : ''}${peers.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${peers.map(tgt => { const sId = String(tgt.id || tgt.name).replace(/[^a-zA-Z0-9_.\- ]/g, ''); return `<div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded-sm flex items-center justify-between gap-2"><div><div class="font-bold text-[#f3ead8]">${tgt.name} (Lvl ${tgt.lvl})</div><div class="text-[9.5px] mono text-[#b8ae9c]">${tgt.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (tgt.room ?? 0)}</div></div><button onclick="closeGuildNpcServiceModal(); scoreBountyKill('${sId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">⚔️ Engage</button></div>`; }).join('')}</div>` : '<div class="text-[10px] text-[#9e927f]">No live players detected in PvP zones right now.</div>'}`}</div>`;
-    const covCard = `<div class="ink-card p-3 border-2 border-[#060408] bg-[#16130e] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><span class="font-extrabold uppercase text-[#f3ead8]">🩸 Abyssal Covenants</span>${state.abyssalState?.boundId ? `<button onclick="severActiveAbyssalCovenant()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Sever Active</button>` : ''}</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${ABYSSAL_COVENANTS_DATA.map(cv => { const qDoneC = !!state.abyssalState?.completedQuests?.[cv.id], agreed = !!state.abyssalState?.agreedPacts?.[cv.id], bound = state.abyssalState?.boundId === cv.id && qDoneC && agreed, locName = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(cv, raceId, true) : cv.name, liveProg = !qDoneC ? evaluateAbyssalTrialProgress(cv.id) : { ready: true, text: 'Verified ✓' }; return `<div class="ink-card p-2.5 border-2 border-[#060408] ${bound ? 'bg-[#211b12] shadow-[inset_0_0_0_1px_#d4af37]' : 'bg-[#120f0b]'} rounded-sm flex flex-col justify-between gap-1.5"><div><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[#f3ead8] truncate">${locName}</span><span class="text-[9.5px] mono font-bold ${bound ? 'text-emerald-300' : (liveProg.ready ? 'text-amber-300' : 'text-[#9e927f]')}">${bound ? '● BOUND' : qDoneC ? 'COMPLETE' : liveProg.ready ? '★ READY' : '🔒 LOCKED'}</span></div><div class="text-[10px] text-[#b8ae9c]">${cv.trialDesc || ''}</div><div class="text-[10px] text-emerald-300">${cv.buff}</div>${cv.id === 'sheogorath' && liveSheo ? `<div class="text-[9.5px] mono text-sky-300">${liveSheo.icon} ${liveSheo.name}: ${liveSheo.summary}</div>` : ''}</div><div class="flex items-center justify-between gap-2 pt-1 border-t border-[#2d261c]">${!qDoneC ? `<span class="text-[9.5px] mono text-[#c9bfa9] truncate">${liveProg.text}</span><button onclick="verifyAbyssalCovenantTrialFromUi('${cv.id}')" class="ink-btn py-1 px-2 text-[10px] font-bold ${liveProg.ready ? 'tab-active' : 'text-zinc-400'}">${liveProg.ready ? '📜 Complete ✓' : 'Check'}</button>` : !agreed ? `<button onclick="agreeAbyssalCovenantContract('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold flex-1 text-amber-200">🩸 Accept Pact &amp; Bind</button>` : `<button onclick="bindAbyssalCovenant('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold flex-1 ${bound ? 'tab-active' : 'text-emerald-300'}">${bound ? '● Bound' : '🔥 Bind Covenant'}</button>`}</div></div>`; }).join('')}</div></div>`;
+    const bountyCard = `<div class="ink-card p-3 space-y-2.5"><div class="font-extrabold uppercase text-[#f3ead8] border-b border-[#2d261c] pb-1.5">🎯 Bounty Request Board</div>${!joined ? '<div class="text-[11px] text-[#b8ae9c]">🔒 Enlist in the Dark Brethren above to post Player Bounties and roll Bounty Hunter contracts.</div>' : `<div class="flex flex-wrap items-center gap-2"><input id="dbBountyTargetInp" type="text" onkeydown="event.stopPropagation()" placeholder="Target player name..." class="flex-1 min-w-[140px] bg-[#120f0b] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] rounded-sm" /><input id="dbBountyGoldInp" type="number" min="5000" step="1000" value="10000" onkeydown="event.stopPropagation()" class="w-28 bg-[#120f0b] border border-[#4a4236] px-2.5 py-1.5 text-[11px] text-[#f3ead8] mono rounded-sm" /><button type="button" onclick="postDarkBrethrenPlayerBounty()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold text-rose-200 border-[#8c3838]">🩸 Seal Bounty (5k+ GP)</button></div>${pBounties.map(b => `<div class="bg-[#120f0b] border border-[#6b2d2d] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-2"><span class="font-bold text-rose-200">🎯 ${b.targetName} <span class="text-[10px] text-[#b8ae9c] font-normal">(${b.posterName})</span></span><span class="mono text-[10.5px] text-amber-300 font-bold">${Number(b.goldReward || 0).toLocaleString()} GP + ${b.markReward || 5} Marks</span></div>`).join('')}<div class="flex flex-wrap items-center justify-between gap-2 pt-1"><span class="text-[10.5px] font-bold text-[#f3ead8]">Sack: ${(bs.plunderGold || 0).toLocaleString()} GP</span><div class="flex flex-wrap gap-1.5"><button onclick="assignPowerMatchedBountyTask()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">🎯 Roll Task</button><button onclick="window.refreshFrontierBountyRadar(); refreshOpenGuildNpcServiceModal();" class="ink-btn px-2.5 py-1 text-[10px] font-bold">🔄 Scan Peers</button><button onclick="extractBountySackToCalderon()" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">🏛️ Extract Sack</button></div></div>${activeTask ? `<div class="bg-[#211112] border border-rose-500/70 p-2 rounded-sm flex flex-wrap items-center justify-between gap-2"><div><div class="font-bold text-rose-200">Active Task: ${activeTask.name} (Lvl ${activeTask.lvl || 1})</div><div class="text-[10px] text-[#b8ae9c]">${activeTask.locLabel || 'The Outer Marches'}</div></div><div class="flex gap-1.5"><button onclick="closeGuildNpcServiceModal(); scoreBountyKill('${safeTaskId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold tab-active">⚔️ Hunt</button><button onclick="abandonActiveBountyTask()" class="ink-btn px-2 py-1 text-[10px] font-bold text-red-300">✕ Drop</button></div></div>` : ''}${peers.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${peers.map(tgt => { const sId = String(tgt.id || tgt.name).replace(/[^a-zA-Z0-9_.\- ]/g, ''); return `<div class="bg-[#120f0b] border border-[#3d352a] p-2 rounded-sm flex items-center justify-between gap-2"><div><div class="font-bold text-[#f3ead8]">${tgt.name} (Lvl ${tgt.lvl})</div><div class="text-[9.5px] mono text-[#b8ae9c]">${tgt.stageMode === 'wilds' ? 'The Outer Marches' : 'Floor ' + (tgt.room ?? 0)}</div></div><button onclick="closeGuildNpcServiceModal(); scoreBountyKill('${sId}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-200">⚔️ Engage</button></div>`; }).join('')}</div>` : '<div class="text-[10px] text-[#9e927f]">No live players detected in PvP zones right now.</div>'}`}</div>`;
+    const covCard = `<div class="ink-card p-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-1.5"><span class="font-extrabold uppercase text-[#f3ead8]">🩸 Abyssal Covenants</span>${state.abyssalState?.boundId ? `<button onclick="severActiveAbyssalCovenant()" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-red-300">✕ Sever Active</button>` : ''}</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${ABYSSAL_COVENANTS_DATA.map(cv => { const qDoneC = !!state.abyssalState?.completedQuests?.[cv.id], agreed = !!state.abyssalState?.agreedPacts?.[cv.id], bound = state.abyssalState?.boundId === cv.id && qDoneC && agreed, locName = typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(cv, raceId, true) : cv.name, liveProg = !qDoneC ? evaluateAbyssalTrialProgress(cv.id) : { ready: true, text: 'Verified ✓' }; return `<div class="ink-card p-2.5 ${bound ? 'border-[#d4af37]/70 bg-[#211b12]' : ''} flex flex-col justify-between gap-1.5"><div><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[#f3ead8] truncate">${locName}</span><span class="text-[9.5px] mono font-bold ${bound ? 'text-emerald-300' : (liveProg.ready ? 'text-amber-300' : 'text-[#9e927f]')}">${bound ? '● BOUND' : qDoneC ? 'COMPLETE' : liveProg.ready ? '★ READY' : '🔒 LOCKED'}</span></div><div class="text-[10px] text-[#b8ae9c]">${cv.trialDesc || ''}</div><div class="text-[10px] text-emerald-300">${cv.buff}</div>${cv.id === 'sheogorath' && liveSheo ? `<div class="text-[9.5px] mono text-sky-300">${liveSheo.icon} ${liveSheo.name}: ${liveSheo.summary}</div>` : ''}</div><div class="flex items-center justify-between gap-2 pt-1 border-t border-[#2d261c]">${!qDoneC ? `<span class="text-[9.5px] mono text-[#c9bfa9] truncate">${liveProg.text}</span><button onclick="verifyAbyssalCovenantTrialFromUi('${cv.id}')" class="ink-btn py-1 px-2 text-[10px] font-bold ${liveProg.ready ? 'tab-active' : 'opacity-75'}">${liveProg.ready ? '📜 Complete ✓' : 'Check'}</button>` : !agreed ? `<button onclick="agreeAbyssalCovenantContract('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold flex-1 text-amber-200">🩸 Accept Pact &amp; Bind</button>` : `<button onclick="bindAbyssalCovenant('${cv.id}')" class="ink-btn py-1 px-2.5 text-[10px] font-bold flex-1 ${bound ? 'tab-active' : 'text-emerald-300'}">${bound ? '● Bound' : '🔥 Bind Covenant'}</button>`}</div></div>`; }).join('')}</div></div>`;
     bodyHtml = `<div class="space-y-3">${bountyCard}${covCard}${trialsHtml}</div>`;
   } else if (sec === 'shop') {
     bodyHtml = baseShopHtml;
@@ -11437,7 +11070,7 @@ function openGuildNpcServiceModal(guildId, sectionKey, npcName) {
     }
   }
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-sm border-[3px] border-[#060408] bg-[#1a171c] shadow-[5px_5px_0_#060408] text-xs text-stone-100 overflow-hidden"><div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#231d15] border-b-2 border-[#060408] shrink-0"><div><div class="text-sm font-extrabold uppercase text-[#f3ead8]">🏛️ ${g.name} — ${npcName || g.name} ${joined ? '<span class="text-[10px] mono text-emerald-300 ml-1">● ENLISTED</span>' : '<span class="text-[10px] mono text-amber-300 ml-1">🔒 NOT ENLISTED</span>'}</div><div class="text-[10.5px] text-[#b8ae9c]">${g.passiveDesc} • Balance: <strong class="text-emerald-300">${curVal.toLocaleString()} ${g.currencyName || 'Marks'}</strong></div></div><div class="flex items-center gap-1.5">${!joined ? `<button onclick="joinGuild('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${canJoin ? 'tab-active' : 'opacity-70 text-[#b8ae9c]'}">${canJoin ? '📜 Enlist in Guild' : '🔒 Requirement Unmet'}</button>` : ''}<button data-close-guild-modal="1" onclick="closeGuildNpcServiceModal()" class="ink-btn px-2.5 py-1 text-xs font-bold text-[#e6dcc8]">✕ Close</button></div></div><div class="p-3 overflow-y-auto space-y-3">${!joined && missingReqEst ? `<div class="bg-[#18140f] border border-amber-500/40 px-3 py-2 rounded-sm text-[11px] text-amber-200">🏡 Requires the <strong>${reqEstName} Estate Deed</strong> — walk up to the estate plot in ${reqEstName} to purchase it.</div>` : (!joined ? `<div class="bg-[#18140f] border border-[#3d352a] px-3 py-1.5 rounded-sm text-[10.5px] text-[#c9bfa9]">Requirement: <strong class="text-[#f3ead8]">${g.reqText || 'Open Enrollment'}</strong></div>` : '')}${bodyHtml}</div></div>`;
+  el.innerHTML = `<div class="ink-card w-full max-w-4xl max-h-[90vh] flex flex-col rounded-sm border border-[#4a4236] bg-[#1a171c] text-xs text-stone-100 overflow-hidden"><div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#231d15] border-b border-[#4a4236] shrink-0"><div><div class="text-sm font-extrabold uppercase text-[#f3ead8]">🏛️ ${g.name} — ${npcName || g.name} ${joined ? '<span class="text-[10px] mono text-emerald-300 ml-1">● ENLISTED</span>' : '<span class="text-[10px] mono text-amber-300 ml-1">🔒 NOT ENLISTED</span>'}</div><div class="text-[10.5px] text-[#b8ae9c]">${g.passiveDesc} • Balance: <strong class="text-emerald-300">${curVal.toLocaleString()} ${g.currencyName || 'Marks'}</strong></div></div><div class="flex items-center gap-1.5">${!joined ? `<button onclick="joinGuild('${g.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${canJoin ? 'tab-active' : 'opacity-70'}">${canJoin ? '📜 Enlist in Guild' : '🔒 Requirement Unmet'}</button>` : ''}<button data-close-guild-modal="1" onclick="closeGuildNpcServiceModal()" class="ink-btn px-2.5 py-1 text-xs font-bold">✕ Close</button></div></div><div class="p-3 overflow-y-auto space-y-3">${!joined && missingReqEst ? `<div class="bg-[#18140f] border border-amber-500/40 px-3 py-2 rounded-sm text-[11px] text-amber-200">🏡 Requires the <strong>${reqEstName} Estate Deed</strong> — walk up to the estate plot in ${reqEstName} to purchase it.</div>` : (!joined ? `<div class="bg-[#18140f] border border-[#3d352a] px-3 py-1.5 rounded-sm text-[10.5px] text-[#c9bfa9]">Requirement: <strong class="text-[#f3ead8]">${g.reqText || 'Open Enrollment'}</strong></div>` : '')}${bodyHtml}</div></div>`;
 }
 window.openGuildNpcServiceModal = openGuildNpcServiceModal;
 window.closeGuildNpcServiceModal = closeGuildNpcServiceModal;
@@ -11445,7 +11078,27 @@ window.refreshOpenGuildNpcServiceModal = refreshOpenGuildNpcServiceModal;
 
 function setHiscoresCategory(catId) {
   if (catId === 'REFRESH') {
-    if (typeof window.syncGlobalHiscoresLedger === 'function') window.syncGlobalHiscoresLedger(true);
+    const refreshTabIfOpen = () => {
+      if (typeof state !== 'undefined' && state && state.activeTab === 'hiscores' && typeof renderActiveTab === 'function') {
+        try { renderActiveTab(); } catch (_tErr) {}
+      }
+    };
+    window._rsHiscoresRefreshing = true;
+    if (typeof saveGameStateToStorage === 'function') {
+      try { saveGameStateToStorage(true); } catch (_sErr) {}
+    }
+    const p2 = (typeof window.syncCloudProfileToWorker === 'function')
+      ? Promise.resolve().then(() => window.syncCloudProfileToWorker({ isLogout: false })).catch(() => null)
+      : Promise.resolve(null);
+    const p1 = p2.then(() => (
+      (typeof window.syncGlobalHiscoresLedger === 'function')
+        ? Promise.resolve().then(() => window.syncGlobalHiscoresLedger(true)).catch(() => null)
+        : Promise.resolve(null)
+    ));
+    Promise.all([p1, p2]).finally(() => {
+      window._rsHiscoresRefreshing = false;
+      refreshTabIfOpen();
+    });
     renderActiveTab();
     return;
   }
@@ -11456,10 +11109,26 @@ function setHiscoresCategory(catId) {
 function renderHiscoresTab() {
   if (typeof ensureSocialHiscoresAndUiState === 'function') ensureSocialHiscoresAndUiState();
   const boardObj = (typeof window.syncGlobalHiscoresLedger === 'function' ? window.syncGlobalHiscoresLedger(false) : state.hiscoresBoard) || {};
-  const cats = window.HISCORES_CATEGORIES_CATALOG || [
-    { id: 'overall', group: 'Core & PvP', icon: '👑', name: 'Overall Total Level' },
-    { id: 'pvp_pickpockets', group: 'Core & PvP', icon: '🗝️', name: 'PvP Pickpockets' }
-  ];
+  const cats = (Array.isArray(window.HISCORES_CATEGORIES_CATALOG) && window.HISCORES_CATEGORIES_CATALOG.length > 0)
+    ? window.HISCORES_CATEGORIES_CATALOG
+    : [
+      { id: 'overall', group: 'Core & PvP', icon: '👑', name: 'Overall Total Level' },
+      { id: 'total_kills', group: 'Combat & PvP', icon: '⚔️', name: 'Total Kills' },
+      { id: 'gambling_winnings', group: 'Gambling', icon: '🎰', name: 'Total Gambling Winnings' },
+      { id: 'poker_winnings', group: 'Gambling', icon: '🃏', name: 'Poker Winnings' },
+      { id: 'blackjack_winnings', group: 'Gambling', icon: '🂡', name: 'Blackjack Winnings' },
+      { id: 'roulette_winnings', group: 'Gambling', icon: '🎡', name: 'Roulette Winnings' },
+      { id: 'pvp_pickpockets', group: 'Core & PvP', icon: '🗝️', name: 'PvP Pickpockets' },
+      { id: 'boss_floors', group: 'Combat & PvP', icon: '🐉', name: 'Boss Floors Unlocked' },
+      { id: 'rebirths', group: 'Account', icon: '🔥', name: 'Rebirths' },
+      { id: 'outer_kills', group: 'Combat & PvP', icon: '🗡️', name: 'Outer Marches Kills' },
+      { id: 'bounties_claimed', group: 'Combat & PvP', icon: '🎯', name: 'Bounties Claimed' },
+      { id: 'duels_won', group: 'Combat & PvP', icon: '🤺', name: 'Duels Won' },
+      { id: 'pet_battles_won', group: 'Combat & PvP', icon: '🐾', name: 'Pet Battles Won' },
+      { id: 'abyssal_gates', group: 'World', icon: '🌀', name: 'Abyssal Gates Closed' },
+      { id: 'collections', group: 'Account', icon: '📖', name: 'Collections Discovered' },
+      { id: 'shipwright', group: 'World', icon: '⛵', name: 'Shipwright Levels' }
+    ];
   const selCatId = cats.some(c => c.id === state.hiscoresCat) ? state.hiscoresCat : 'overall';
   const selCat = cats.find(c => c.id === selCatId) || cats[0];
   const qStr = String(state.hiscoresSearch || '').trim().toLowerCase();
@@ -11479,6 +11148,14 @@ function renderHiscoresTab() {
       const oxp = safeNum(entry.overallXp, 0);
       return { val: safeNum(entry.overall, 21), tie: oxp, sub: `${oxp.toLocaleString()} Total XP` };
     }
+    if (cId === 'total_kills' || cId === 'boss_kills' || cId === 'pvp_kills') {
+      const kv = safeNum(entry[cId], 0);
+      return { val: kv, tie: safeNum(entry.overallXp, 0), sub: `${kv.toLocaleString()} ${selCat.name}` };
+    }
+    if (cId === 'gambling_winnings' || cId === 'poker_winnings' || cId === 'blackjack_winnings' || cId === 'roulette_winnings') {
+      const gpWon = safeNum(entry[cId], 0);
+      return { val: gpWon, tie: safeNum(entry.gambling_winnings, gpWon), sub: `${gpWon.toLocaleString()} GP Won` };
+    }
     if (cId === 'pvp_pickpockets') {
       const pg = safeNum(entry.pvpPickpocketGold, 0);
       return { val: safeNum(entry.pvp_pickpockets, 0), tie: pg, sub: `${pg.toLocaleString()} GP Pilfered` };
@@ -11496,28 +11173,28 @@ function renderHiscoresTab() {
 
   return `
     <div class="space-y-3 text-xs select-none">
-      <div class="ink-card p-3 border-2 border-[#060408] bg-[#18140f] shadow-[inset_0_1px_0_#3d352a,3px_3px_0_#060408] flex flex-wrap items-center justify-between gap-2">
+      <div class="ink-card p-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-[13px] font-extrabold uppercase osrs-text-yellow">🏆 Crucible Global &amp; Relay Hiscores — ${selCat.icon} ${escHtml(selCat.name)}</div>
-          <p class="text-[11px] text-[#b8ae9c]">Tracks live Cloud Relay &amp; local accounts across PvP Pickpockets, Outer Marches Kills, Bounties, Duels, Pet Battles, Bosses &amp; all 21 Skills.</p>
+          <div class="text-[13px] font-extrabold uppercase osrs-text-yellow">🏆 Crucible Global &amp; Supabase Hiscores — ${selCat.icon} ${escHtml(selCat.name)}</div>
+          <p class="text-[11px] text-[#b8ae9c]">Persists player data &amp; hiscores to Supabase cloud (with local quick-login accounts) across PvP Pickpockets, Outer Marches Kills, Bounties, Duels, Pet Battles, Bosses &amp; all 21 Skills.</p>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <input id="hiscoresSearchInp" type="text" onkeydown="event.stopPropagation()" value="${escHtml(state.hiscoresSearch || '')}" oninput="state.hiscoresSearch=this.value; renderActiveTab(); const _hi=document.getElementById('hiscoresSearchInp'); if(_hi){_hi.focus(); _hi.setSelectionRange(_hi.value.length,_hi.value.length);}" placeholder="🔍 Search player..." class="bg-[#100d09] border-2 border-[#060408] shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] px-2.5 py-1 text-[11px] text-[#f3ead8] w-40 rounded-sm outline-none focus:border-[#facc15]" />
+          <input id="hiscoresSearchInp" type="text" onkeydown="event.stopPropagation()" value="${escHtml(state.hiscoresSearch || '')}" oninput="state.hiscoresSearch=this.value; renderActiveTab(); const _hi=document.getElementById('hiscoresSearchInp'); if(_hi){_hi.focus(); _hi.setSelectionRange(_hi.value.length,_hi.value.length);}" placeholder="🔍 Search player..." class="px-2.5 py-1 text-[11px] text-[#f3ead8] w-40 rounded-sm" />
           <button type="button" onclick="setHiscoresCategory('REFRESH')" class="ink-btn px-2.5 py-1 text-[10.5px] font-bold text-emerald-300">🔄 Sync Ledger</button>
         </div>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <div class="lg:col-span-4 ink-card p-2.5 border-2 border-[#060408] bg-[#18140f] shadow-[3px_3px_0_#060408] space-y-2 max-h-[470px] overflow-y-auto">
+        <div class="lg:col-span-4 ink-card p-2.5 space-y-2 max-h-[470px] overflow-y-auto">
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f] border-b border-[#2d261c] pb-1">PvP, Social &amp; Account (${coreCats.length})</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1">
-            ${coreCats.map(c => `<button type="button" onclick="setHiscoresCategory('${escId(c.id)}')" class="ink-btn px-2.5 py-1.5 text-left text-[10.5px] font-bold flex items-center justify-between ${selCat.id === c.id ? 'tab-active' : 'text-[#d8cfc0]'}"><span class="truncate">${c.icon} ${escHtml(c.name)}</span>${c.id === 'pvp_pickpockets' ? '<span class="text-[9px] mono text-amber-300 ml-1">ROGUE</span>' : ''}</button>`).join('')}
+            ${coreCats.map(c => `<button type="button" onclick="setHiscoresCategory('${escId(c.id)}')" class="ink-btn px-2.5 py-1.5 text-left text-[10.5px] font-bold flex items-center justify-between ${selCat.id === c.id ? 'tab-active' : ''}"><span class="truncate">${c.icon} ${escHtml(c.name)}</span>${c.id === 'pvp_pickpockets' ? '<span class="text-[9px] mono text-amber-300 ml-1">ROGUE</span>' : ''}</button>`).join('')}
           </div>
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9e927f] border-b border-[#2d261c] pt-1 pb-1">All 21 Skills</div>
           <div class="grid grid-cols-2 gap-1">
-            ${skillCats.map(c => `<button type="button" onclick="setHiscoresCategory('${escId(c.id)}')" class="ink-btn px-2 py-1 text-left text-[10px] font-bold truncate ${selCat.id === c.id ? 'tab-active' : 'text-[#d8cfc0]'}">${c.icon} ${escHtml(c.name)}</button>`).join('')}
+            ${skillCats.map(c => `<button type="button" onclick="setHiscoresCategory('${escId(c.id)}')" class="ink-btn px-2 py-1 text-left text-[10px] font-bold truncate ${selCat.id === c.id ? 'tab-active' : ''}">${c.icon} ${escHtml(c.name)}</button>`).join('')}
           </div>
         </div>
-        <div class="lg:col-span-8 ink-card p-3 border-2 border-[#060408] bg-[#18140f] shadow-[3px_3px_0_#060408] space-y-2">
+        <div class="lg:col-span-8 ink-card p-3 space-y-2">
           <div class="flex items-center justify-between border-b border-[#2d261c] pb-1.5">
             <span class="text-[12px] font-extrabold uppercase text-[#f3ead8]">${selCat.icon} ${escHtml(selCat.name)} Rankings</span>
             <span class="text-[10px] mono text-[#9e927f]">${rows.length} Ranked Adventurer${rows.length === 1 ? '' : 's'}</span>
@@ -11530,7 +11207,7 @@ function renderHiscoresTab() {
               const safeSub = escHtml(r.score.sub || '');
               const cmbLvl = safeNum(r.entry.combatLevel, 3);
               const ovTot = safeNum(r.entry.overall, 21);
-              return `<div data-tip-title="${medal} ${safeNm}" data-tip-desc="Combat Lvl ${cmbLvl} • Overall Total ${ovTot} • ${safeNum(r.score.val, 0).toLocaleString()} (${safeSub})" class="border-2 border-[#060408] ${isMe ? 'bg-[#241d13] shadow-[inset_0_0_0_1px_#facc15,2px_2px_0_#060408]' : 'bg-[#14110c] shadow-[inset_0_1px_0_#383127,2px_2px_0_#060408]'} px-3 py-2 rounded-sm flex items-center justify-between gap-2"><div class="flex items-center gap-2.5 min-w-0"><span class="w-8 text-center font-extrabold mono text-[11px] ${idx < 3 ? 'text-amber-300' : 'text-[#9e927f]'}">${medal}</span><div class="min-w-0"><div class="font-extrabold text-[11.5px] ${isMe ? 'text-[#facc15]' : 'text-[#f3ead8]'} truncate">${safeNm}${isMe ? ' (You)' : ''}</div><div class="text-[9.5px] mono text-[#9e927f]">Cmb ${cmbLvl} • Total ${ovTot}</div></div></div><div class="text-right shrink-0"><div class="text-[12px] font-extrabold mono text-emerald-300">${safeNum(r.score.val, 0).toLocaleString()}</div><div class="text-[9.5px] mono text-[#b8ae9c]">${safeSub}</div></div></div>`;
+              return `<div data-tip-title="${medal} ${safeNm}" data-tip-desc="Combat Lvl ${cmbLvl} • Overall Total ${ovTot} • ${safeNum(r.score.val, 0).toLocaleString()} (${safeSub})" class="ink-card ${isMe ? 'border-[#d4af37]/70 bg-[#241d13]' : ''} px-3 py-2 flex items-center justify-between gap-2"><div class="flex items-center gap-2.5 min-w-0"><span class="w-8 text-center font-extrabold mono text-[11px] ${idx < 3 ? 'text-amber-300' : 'text-[#9e927f]'}">${medal}</span><div class="min-w-0"><div class="font-extrabold text-[11.5px] ${isMe ? 'text-[#facc15]' : 'text-[#f3ead8]'} truncate">${safeNm}${isMe ? ' (You)' : ''}</div><div class="text-[9.5px] mono text-[#9e927f]">Cmb ${cmbLvl} • Total ${ovTot}</div></div></div><div class="text-right shrink-0"><div class="text-[12px] font-extrabold mono text-emerald-300">${safeNum(r.score.val, 0).toLocaleString()}</div><div class="text-[9.5px] mono text-[#b8ae9c]">${safeSub}</div></div></div>`;
             }).join('')}
           </div>
         </div>
@@ -11561,14 +11238,14 @@ function renderMapEstatesSubTab() {
   const canBuyNow = !isOwned && (state.gold || 0) >= nextReq.goldCost && hstLvl >= nextReq.hstLvl;
 
   return `<div class="space-y-2.5 text-xs">
-    <div class="ink-card p-2.5 border-2 border-[#060408] bg-[#16130e] shadow-[3px_3px_0_#060408] flex flex-wrap items-center justify-between gap-2">
+    <div class="ink-card p-2.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">${estates.map(e => {
         const own = Boolean(ownedMap[e.id]), cCnt = (state.homesteadState?.estateCrates?.[e.id]?.items || []).reduce((a, x) => a + (x.count || 1), 0);
-        return `<button onclick="setMapSubTab('estates', '${e.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${est.id === e.id ? 'tab-active' : (own ? 'text-[#e6dcc8]' : 'opacity-75 text-[#b8ae9c]')}">${e.icon} ${e.name}${own ? (cCnt > 0 ? ` (${cCnt} ●)` : ' ✓') : ' 🔒'}</button>`;
+        return `<button onclick="setMapSubTab('estates', '${e.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${est.id === e.id ? 'tab-active' : (own ? '' : 'opacity-75')}">${e.icon} ${e.name}${own ? (cCnt > 0 ? ` (${cCnt} ●)` : ' ✓') : ' 🔒'}</button>`;
       }).join('')}</div>
       <span class="mono text-[10.5px] text-[#c9bfa9]">Owned Deeds: <strong class="osrs-text-yellow">${ownedCount}/5</strong> • Homesteading: <strong class="osrs-text-green">Lvl ${hstLvl}</strong></span>
     </div>
-    <div class="ink-card p-3 border-2 border-[#060408] ${isOwned ? 'bg-[#18140f] shadow-[inset_0_0_0_1px_#d4af37,3px_3px_0_#060408]' : 'bg-[#15110c] shadow-[3px_3px_0_#060408]'} space-y-2.5">
+    <div class="ink-card p-3 ${isOwned ? 'border-[#d4af37]/60' : ''} space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2d261c] pb-2">
         <div class="space-y-0.5">
           <div class="text-[13px] font-extrabold uppercase text-[#f3ead8]">${est.icon} ${est.name} ${isOwned ? '<span class="text-[10px] mono text-emerald-300 ml-1">● OWNED DEED</span>' : `<span class="text-[10px] mono text-amber-300 ml-1">🔒 UNPURCHASED (DEED #${nextReq.estateNum})</span>`}</div>
@@ -11576,17 +11253,17 @@ function renderMapEstatesSubTab() {
           <div class="text-[10.5px] text-[#b8ae9c]">📦 4m Harvest Crate: <strong class="text-[#f3ead8]">${est.yieldDesc}</strong> • 🏛️ Unlocks <strong class="text-[#f3ead8]">${est.guildName}</strong> Enlistment &amp; Walk-In Cabin</div>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          ${isOwned ? `<button onclick="travelMapQuickTarget('cabin', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">🏡 Enter Cabin (T${hTier}/4)</button><button onclick="travelMapQuickTarget('cabin_edit', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold text-[#e6dcc8]">🛠️ Decorate</button>` : ''}
-          <button onclick="travelMapQuickTarget('reach', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold text-[#c9bfa9]">🏘️ Travel to ${est.reachName}</button>
+          ${isOwned ? `<button onclick="travelMapQuickTarget('cabin', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold tab-active">🏡 Enter Cabin (T${hTier}/4)</button><button onclick="travelMapQuickTarget('cabin_edit', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold">🛠️ Decorate</button>` : ''}
+          <button onclick="travelMapQuickTarget('reach', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold">🏘️ Travel to ${est.reachName}</button>
         </div>
       </div>
       ${isOwned ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-        <div class="bg-[#120f0b] border-2 border-[#060408] p-2.5 rounded-sm space-y-2 shadow-[2px_2px_0_#060408]">
+        <div class="ink-card p-2.5 space-y-2">
           <div class="flex items-center justify-between"><span class="font-extrabold uppercase text-[#f3ead8]">📦 Estate Harvest Crate (${crateTotal}/60)</span><button onclick="collectEstateCrateToBank('${est.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${crateTotal > 0 ? 'tab-active osrs-text-green' : 'opacity-50'}">🏦 Deposit All to Bank</button></div>
-          <div class="w-full h-2 bg-black border-2 border-[#060408] rounded-sm overflow-hidden"><div class="h-full bg-emerald-500" style="width:${cratePct}%"></div></div>
+          <div class="w-full h-2 bg-black border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-emerald-500" style="width:${cratePct}%"></div></div>
           <div class="space-y-1 max-h-36 overflow-y-auto">${crateItems.length === 0 ? '<div class="text-[10.5px] text-[#9e927f]">Harvesting next yield cycle (every 4m)...</div>' : crateItems.map((it, idx) => `<div class="bg-[#18140f] border border-[#2d261c] px-2 py-1 rounded-sm flex items-center justify-between"><span class="font-bold text-[#f3ead8]">${it.icon || '📦'} ${it.name} <span class="mono text-amber-300">x${it.count || 1}</span></span><button onclick="withdrawEstateCrateItemToBag('${est.id}', ${idx}, 'all')" class="ink-btn px-2 py-0.5 text-[9.5px] font-bold">🎒 To Bag</button></div>`).join('')}</div>
         </div>
-        <div class="bg-[#120f0b] border-2 border-[#060408] p-2.5 rounded-sm space-y-2 shadow-[2px_2px_0_#060408] flex flex-col justify-between">
+        <div class="ink-card p-2.5 space-y-2 flex flex-col justify-between">
           <div class="space-y-1"><div class="font-extrabold uppercase text-[#f3ead8]">🏡 Personal Cabin Architecture (Tier ${hTier}/4)</div><div class="text-[10.5px] text-[#b8ae9c]">Expanding your Cabin increases walkable interior size and decoration capacity (${6 + hTier * 6} slots across all owned Reaches).</div></div>
           <div class="flex flex-wrap gap-1.5 pt-1">${hTier < 4 ? `<button onclick="upgradePersonalEstateHouse()" class="ink-btn px-3 py-1.5 text-[10.5px] font-extrabold ${(state.gold || 0) >= nextHouseCost ? 'tab-active osrs-text-yellow' : 'opacity-55'}">🔨 Upgrade Cabin Tier ${hTier + 1}/4 (${nextHouseCost.toLocaleString()} GP)</button>` : '<span class="text-emerald-300 font-bold text-[10.5px]">✓ Max Tier 4/4 Grand Lodge Unlocked</span>'}</div>
         </div>
@@ -11818,22 +11495,22 @@ function resolveStageInteractiveEntity(clientX, clientY) {
   const mx = canvas.width * 0.50 + (cMx - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (cMy - canvas.height * 0.54) / zoom;
   const api3d = window.RS25D, ptRef = state.stage?.playerTile || { x: 18, y: 10 };
   const hit = (gx, gy, pxR = 46, gR = 1.65, yOff = 14, yTop = 1.6) => {
-    const hw = pxR <= 40 ? 0.56 : pxR <= 44 ? 0.68 : pxR <= 48 ? 0.85 : 1.12;
+    const hw = pxR <= 40 ? 0.44 : pxR <= 44 ? 0.56 : pxR <= 48 ? 0.72 : 0.96;
     return typeof window.hitTestStageEntity3D === 'function'
-      ? window.hitTestStageEntity3D(clientX, clientY, gx, gy, hw, yTop, 3)
+      ? window.hitTestStageEntity3D(clientX, clientY, gx, gy, hw, yTop, 0)
       : false;
   };
   const m = state.stage.mode;
   if (typeof window.getStageBuildingSignposts === 'function') {
     const sg = window.getStageBuildingSignposts().find(s => hit(s.gx, s.gy, 44, 1.15, 12, 2.4));
-    if (sg) return { title: `🪧 Read ${sg.shortLbl} Signpost`, desc: '', run: () => window.openBuildingSignpostModal(sg.id) };
+    if (sg) return { title: `🪧 Read ${sg.shortLbl} Signpost`, desc: '', run: () => window.queueWalkToOverworldInteractive(sg.gx, +(sg.gy + 0.9).toFixed(2), 'open_signpost', sg.id) };
   }
   const peer = (typeof getRoomOtherPlayers === 'function' ? getRoomOtherPlayers() : []).find(p => p && hit(p.gx, p.gy, 38, 1.05, 12, 1.6));
   if (peer && peer.isNpc) {
     const nKey = peer.npcId || peer.name;
     if (peer.isBanker) return { title: `Bank • ${peer.name}`, desc: 'Unified Bank Vault', npcId: nKey, run: () => window.clickBankerNpcDirect?.(nKey) };
     const hasMajorSvc = Boolean(peer.svcAct && peer.svcAct !== 'talk' && peer.svcAct !== 'gates');
-    return { title: `Talk-to ${peer.name}`, desc: hasMajorSvc ? (peer.svcLbl || peer.role || '') : '', npcId: nKey, run: () => { state.stage.playerTile.tx = peer.gx; state.stage.playerTile.ty = +(peer.gy + 1.1).toFixed(2); window.openTownNpcDialogueModal?.(nKey, 0); } };
+    return { title: `Talk-to ${peer.name}`, desc: hasMajorSvc ? (peer.svcLbl || peer.role || '') : '', npcId: nKey, run: () => window.openTownNpcDialogueModal?.(nKey, 0, false) };
   }
   if (m === 'calderon' || ((m === 'town' || m === 'town_idle_skip') && state.stage.kingdomId === 'calderon')) {
     const agi = window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles || [], allowIdx = state.stage.onRooftop ? Math.max(0, Math.min(agi.length - 1, state.stage.rooftopStep || 0)) : 0;
@@ -11843,7 +11520,7 @@ function resolveStageInteractiveEntity(clientX, clientY) {
     }
     const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [];
     const rt = lms.find(l => l.kind === 'roulette_table' && hit(l.gx, l.gy, 42, 1.25, 12, 1.3));
-    if (rt) return { title: `🎡 Play ${rt.shortLbl || rt.lbl}`, desc: '', run: () => { state.stage.playerTile.tx = rt.gx; state.stage.playerTile.ty = +(rt.gy + 1.1).toFixed(2); window.openVelvetRouletteModal?.(rt.tableId || 1); } };
+    if (rt) return { title: `🎡 Play ${rt.shortLbl || rt.lbl}`, desc: '', run: () => window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1) };
     const cryptLm = lms.find(l => l.kind === 'crypt_stairs' && hit(l.gx, l.gy, 44, 1.35, 12, 2.0));
     if (cryptLm) return { title: 'Descend Basilica Crypt Stairs', desc: 'Dark Brethren Sanctuary & 16 Prince Shrines', run: () => window.queueWalkToOverworldInteractive(cryptLm.gx, cryptLm.gy + 1.0, 'enter_basilica_crypt', 'dark_brethren', {}) };
     const lm = lms.find(l => !l.walkIn && l.kind !== 'roulette_table' && hit(l.gx, l.gy, l.kind === 'reach_gate' ? 54 : 46, l.kind === 'reach_gate' ? 2.3 : 1.65, 14, l.kind === 'sewer_grate' ? 0.35 : 2.2));
@@ -12250,17 +11927,26 @@ function renderStandardSuperTabs(effTab) {
     return;
   }
   if (hdr) {
-    const isCol = Boolean(state.stdMenuCollapsed);
-    hdr.classList.toggle('hidden', isCol);
-    hdr.style.display = isCol ? 'none' : 'flex';
+    hdr.classList.remove('hidden');
+    hdr.style.display = 'flex';
+  }
+  bar.style.display = '';
+  if (typeof applyStandardPopupGeometry === 'function') {
+    applyStandardPopupGeometry(effTab);
+  }
+  if (typeof window.syncStandardNavBarSizing === 'function') {
+    window.syncStandardNavBarSizing();
   }
   const tabTitles = {
-    map: '🗺️ Map', bank: '🏦 Bank', bag: '🎒 Bag', skills: '📊 Skills',
+    map: '🗺️ Map', bank: '🏦 Bank', bag: '🎒 Inventory', skills: '📊 Skills',
     quests: '📜 Quests', market: '⚖️ Market', clan: '🏰 Clan',
     wiki: '📖 Wiki', hiscores: '🏆 Hiscores', chat: '💬 Chat', settings: '⚙️ Settings'
   };
   if (titleEl) titleEl.textContent = tabTitles[effTab] || '🗺️ Map';
 
+  const paneSz = document.getElementById('stdPopupPanel')?.dataset?.paneSize || (window.innerWidth < 460 ? 'compact' : (window.innerWidth < 768 ? 'narrow' : 'wide'));
+  bar.dataset.paneSize = paneSz;
+  const compactBar = paneSz === 'compact' || paneSz === 'narrow';
   const dots = typeof evaluateUiNotificationDots === 'function' ? evaluateUiNotificationDots() : {};
   const dotHtml = (on) => on ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 ml-1 align-middle animate-pulse"></span>' : '';
   let items = [];
@@ -12274,19 +11960,19 @@ function renderStandardSuperTabs(effTab) {
     items = [
       { lbl: '🗺️ World', active: mapSub === 'map' && state.mapViewMode !== 'atlas', onClick: "setMapSubTab('map');setStandardMapView('buttons')" },
       { lbl: '🧭 Atlas', active: mapSub === 'map' && state.mapViewMode === 'atlas', onClick: "switchMainTab('map_atlas')" },
-      { lbl: `⚔️ Activities${dotHtml(dots.mapActivities)}`, active: mapSub === 'activities', onClick: "setMapSubTab('activities')" },
-      { lbl: `🏡 Estates (${ownedEstatesCount}/5)${dotHtml(estDot)}`, active: mapSub === 'estates', onClick: "setMapSubTab('estates')" },
-      { lbl: `🗿 Wayshrines${dotHtml(dots.mapWayshrines)}`, active: mapSub === 'wayshrines', onClick: "setMapSubTab('wayshrines')" }
+      { lbl: `${compactBar ? '⚔️ Acts' : '⚔️ Activities'}${dotHtml(dots.mapActivities)}`, active: mapSub === 'activities', onClick: "setMapSubTab('activities')" },
+      { lbl: `${compactBar ? '🏡' : '🏡 Estates'} (${ownedEstatesCount}/5)${dotHtml(estDot)}`, active: mapSub === 'estates', onClick: "setMapSubTab('estates')" },
+      { lbl: `${compactBar ? '🗿 Shrines' : '🗿 Wayshrines'}${dotHtml(dots.mapWayshrines)}`, active: mapSub === 'wayshrines', onClick: "setMapSubTab('wayshrines')" }
     ];
   } else if (effTab === 'bag') {
     const usedSlots = (state.bagSlots || []).filter(Boolean).length;
     const activePrayers = Object.values(state.prayers?.active || {}).filter(Boolean).length;
-    const isNarrow = window.innerWidth < 1024;
+    const isNarrow = compactBar || window.innerWidth < 1024;
     const mobPane = ['bag', 'gear', 'prayers'].includes(state.bagMobileSubView) ? state.bagMobileSubView : 'bag';
     const rightPane = state.bagEquipPane === 'prayers' ? 'prayers' : 'gear';
     items = isNarrow ? [
       { lbl: `🎒 Bag (${usedSlots}/28)`, active: mobPane === 'bag', onClick: "setBagEquipSubView('bag')" },
-      { lbl: '⚔️ Gear & Belt', active: mobPane === 'gear', onClick: "setBagEquipSubView('gear')" },
+      { lbl: compactBar ? '⚔️ Gear' : '⚔️ Gear & Belt', active: mobPane === 'gear', onClick: "setBagEquipSubView('gear')" },
       { lbl: `🙏 Prayers${activePrayers > 0 ? ` (${activePrayers})` : ''}`, active: mobPane === 'prayers', onClick: "setBagEquipSubView('prayers')" }
     ] : [
       { lbl: '⚔️ Equipment, Relics & Belt', active: rightPane === 'gear', onClick: "setBagEquipSubView('gear')" },
@@ -12296,7 +11982,7 @@ function renderStandardSuperTabs(effTab) {
     const skSub = ['skills', 'gold_buffs', 'vocations'].includes(state.skillsSubView) ? state.skillsSubView : 'skills';
     items = [
       { lbl: '📊 Skills', active: skSub === 'skills', onClick: "setSkillsSubView('skills')" },
-      { lbl: '🪙 Gold Buffs', active: skSub === 'gold_buffs', onClick: "setSkillsSubView('gold_buffs')" },
+      { lbl: compactBar ? '🪙 Buffs' : '🪙 Gold Buffs', active: skSub === 'gold_buffs', onClick: "setSkillsSubView('gold_buffs')" },
       { lbl: '⚜️ Vocations', active: skSub === 'vocations', onClick: "setSkillsSubView('vocations')" }
     ];
   } else if (effTab === 'quests') {
@@ -12306,16 +11992,16 @@ function renderStandardSuperTabs(effTab) {
     const activeMini = state.questMiniTab === 'collections' ? 'collections' : (state.questMiniTab === 'rites' ? 'rites' : 'milestones');
     items = [
       { lbl: `📜 Milestones (${claimedMqCount}/${mqList.length})${dotHtml(dots.questsMilestones)}`, active: activeMini === 'milestones', onClick: "setQuestMiniTab('milestones')" },
-      { lbl: '🔥 Crucible Rites', active: activeMini === 'rites', onClick: "setQuestMiniTab('rites')" },
+      { lbl: compactBar ? '🔥 Rites' : '🔥 Crucible Rites', active: activeMini === 'rites', onClick: "setQuestMiniTab('rites')" },
       { lbl: `📖 Collections (${colSummary.discoveredCount}/${colSummary.totalCount})`, active: activeMini === 'collections', onClick: "setQuestMiniTab('collections')" }
     ];
   } else if (effTab === 'clan') {
     const sub = ['roster', 'upgrades', 'boss', 'wars'].includes(state.clanSubTab) ? state.clanSubTab : 'roster';
     items = [
       { lbl: '👥 Roster', active: sub === 'roster', onClick: "state.clanSubTab='roster'; renderActiveTab();" },
-      { lbl: '🧱 Fort Upgrades', active: sub === 'upgrades', onClick: "state.clanSubTab='upgrades'; renderActiveTab();" },
-      { lbl: '🐉 Clan Boss', active: sub === 'boss', onClick: "state.clanSubTab='boss'; renderActiveTab();" },
-      { lbl: '⚔️ Clan Wars', active: sub === 'wars', onClick: "state.clanSubTab='wars'; renderActiveTab();" }
+      { lbl: compactBar ? '🧱 Fort' : '🧱 Fort Upgrades', active: sub === 'upgrades', onClick: "state.clanSubTab='upgrades'; renderActiveTab();" },
+      { lbl: compactBar ? '🐉 Boss' : '🐉 Clan Boss', active: sub === 'boss', onClick: "state.clanSubTab='boss'; renderActiveTab();" },
+      { lbl: compactBar ? '⚔️ Wars' : '⚔️ Clan Wars', active: sub === 'wars', onClick: "state.clanSubTab='wars'; renderActiveTab();" }
     ];
   } else if (effTab === 'chat') {
     const curCh = typeof window.normalizeChatChanId === 'function' ? window.normalizeChatChanId(state.chatChannel) : (state.chatChannel || 'public');
@@ -12329,5 +12015,43 @@ function renderStandardSuperTabs(effTab) {
     ];
   }
 
-  bar.innerHTML = items.map(it => `<button type="button" onclick="${it.onClick}" class="ink-btn px-2 py-0.5 text-[10px] font-extrabold uppercase whitespace-nowrap shrink-0 ${it.active ? 'tab-active' : 'text-[#d8cfc0]'}">${it.lbl}</button>`).join('');
+  const tabCount = Math.max(1, items.length);
+  const barW = bar.clientWidth || bar.getBoundingClientRect?.().width || (window.innerWidth || 960);
+  const perTabBudget = barW / tabCount;
+  const fitRatio = Math.max(0.76, Math.min(1, perTabBudget / 128));
+  const padXPx = Math.max(4, Math.min(10, Math.round((paneSz === 'compact' ? 6 : (paneSz === 'narrow' ? 8 : 10)) * fitRatio)));
+  const padYPx = Math.max(2, Math.min(4, Math.round((paneSz === 'compact' ? 2 : 3) * (0.85 + fitRatio * 0.15))));
+  const fontPx = Math.max(8.5, Math.min(11, Number(((paneSz === 'compact' ? 9.5 : (paneSz === 'narrow' ? 10 : 10.5)) * fitRatio).toFixed(2))));
+  const btnSizeCls = paneSz === 'compact' ? 'px-1.5 py-0.5 text-[9.5px]' : (paneSz === 'narrow' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[10.5px]');
+  const btnStyle = `padding:${padYPx}px ${padXPx}px;font-size:${fontPx}px;line-height:1.15;`;
+  const flexShrinkCls = (paneSz === 'compact' && tabCount >= 4) ? 'min-w-0 shrink' : 'shrink-0';
+  bar.style.gap = barW < 360 || tabCount >= 5 ? '3px' : '4px';
+  bar.style.flexWrap = barW < 250 && tabCount >= 4 ? 'wrap' : 'nowrap';
+  bar.innerHTML = items.map(it => `<button type="button" onclick="${it.onClick}" style="${btnStyle}" class="ink-btn ${btnSizeCls} font-extrabold uppercase whitespace-nowrap ${flexShrinkCls} ${it.active ? 'tab-active' : ''}">${it.lbl}</button>`).join('');
 }
+
+function syncStandardNavBarSizing(navEl) {
+  const stdNav = navEl || document.getElementById('stdNavBar');
+  if (!stdNav) return;
+  const navW = stdNav.clientWidth || window.innerWidth || 1024;
+  const navScale = navW < 960 ? Math.max(0, Math.min(1, (960 - navW) / 400)) : 0;
+  stdNav.style.gap = navScale > 0 ? `${(5 - navScale * 3).toFixed(1)}px` : '5px';
+  const compactPadX = `${(8 - navScale * 5).toFixed(1)}px`;
+  const compactPadY = `${(6 - navScale * 1.5).toFixed(1)}px`;
+  const compactFont = `${(11.5 - navScale * 1.5).toFixed(2)}px`;
+  const ultraNarrow = navW < 520;
+  stdNav.dataset.paneSize = ultraNarrow ? 'compact' : (navW < 768 ? 'narrow' : 'wide');
+  stdNav.style.flexWrap = ultraNarrow ? 'wrap' : 'nowrap';
+  stdNav.querySelectorAll('.main-tab-btn').forEach((btn) => {
+    if (btn.style.display === 'none') return;
+    btn.style.letterSpacing = ultraNarrow ? '-0.02em' : '';
+    if (navScale > 0) {
+      btn.style.padding = `${compactPadY} ${compactPadX}`;
+      btn.style.fontSize = compactFont;
+    } else {
+      btn.style.padding = '';
+      btn.style.fontSize = '';
+    }
+  });
+}
+window.syncStandardNavBarSizing = syncStandardNavBarSizing;

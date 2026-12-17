@@ -504,8 +504,9 @@
       state.prompt = $f('fgPrompt').value.trim() || state.cat;
       $f('fgStatus').textContent = '✨ Generating AI Ink candidates for ' + catMetaOf(state.cat).label + '...';
       try {
-        const cfgKey = window.HansIdeCore && window.HansIdeCore.state && window.HansIdeCore.state.cfg && window.HansIdeCore.state.cfg.apiKey;
-        const apiKey = cfgKey || localStorage.getItem('rs_gemini_api_key') || '';
+        const apCfg = (window.HansIdeAutopilot && typeof window.HansIdeAutopilot.getConfig === 'function') ? window.HansIdeAutopilot.getConfig() : null;
+        const cfgKey = (apCfg && apCfg.apiKey) || (window.HansIdeCore && window.HansIdeCore.state && window.HansIdeCore.state.cfg && window.HansIdeCore.state.cfg.apiKey) || '';
+        const apiKey = String(cfgKey || localStorage.getItem('rs_hans_api_key_v1') || localStorage.getItem('rs_gemini_api_key') || '').trim();
         const isFl = Boolean(catMetaOf(state.cat).isFloor || String(state.cat).startsWith('floor'));
         const aiCat = isFl ? 'floor' : state.cat;
         const guideBase64 = isFl ? '' : buildSlotGuideBase64(aiCat);

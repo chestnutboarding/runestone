@@ -329,13 +329,6 @@ function renderCreatorPedestal(st) {
   }
 }
 
-  window.setRs25dCreatorStyle = function (field, val) {
-    if (typeof state === 'undefined' || !state.identity) return;
-    state.identity[field] = Number(val);
-    if (window.RS25D_RIG) window.RS25D_RIG._lastSig = '';
-    if (typeof renderCharCreationModal === 'function') renderCharCreationModal();
-  };
-
 function injectCreatorStyleControls() {
   if (typeof state === 'undefined' || state.charCreated || (state.charCreationStep || 1) !== 1) return;
   const host = document.getElementById('charCreationAccordionBody') || document.getElementById('charCreationBody') || document.getElementById('charCreationModal');
@@ -379,10 +372,12 @@ function injectCreatorStyleControls() {
     else if (field === 'eyeStyle' || field === 'eyeColor' || field === 'hairColor') state.identity[field] = String(val);
     else {
       if (field === 'hairStyle') window.RS25D_HAIR_STUDIO?.clearCustomBlueprint?.();
-      state.identity[field] = Number(val);
+      const numVal = Number(val);
+      state.identity[field] = Number.isFinite(numVal) ? numVal : String(val);
     }
     if (window.RS25D_RIG) window.RS25D_RIG._lastSig = '';
     injectCreatorStyleControls();
+    if (typeof renderCharCreationModal === 'function') renderCharCreationModal();
   };
   const id = state.identity || {}, race = id.race || 'nord', curHair = Number(id.hairStyle || 0), curHorn = Number(id.hornStyle ?? -1);
   const curEye = String(id.eyeStyle || 'B3'), curECol = String(id.eyeColor || 'race'), curHCol = String(id.hairColor || 'race');
@@ -401,11 +396,15 @@ function injectCreatorStyleControls() {
   const hairNames = ['Auto', 'Hiro', 'Ninja', 'Pony', 'Braid', 'Twin', 'Bun', 'Bob', 'None', 'Mohawk', 'Long', 'Wolf', 'Pomp', 'Locs', 'Afro', 'Crown'], inkEyes = ['B1','B2','B3','B4','B5','B6','B7','B8'], whtEyes = ['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10'], colEyes = ['C1','C2','C3','C4','C5','C6','C7','C8','C9','C10','C11','C12','C13','C14','C15','C16'];
   const activeCustomBp = window.RS25D_HAIR_STUDIO?.getActiveBlueprint?.() || null;
   const customBpBadge = activeCustomBp ? mkBtn('clearCustomHair', 1, '✕ ' + String(activeCustomBp.name || 'Custom').slice(0, 12), true) : '';
-  const traitRow = traitCat ? `<div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">${traitCat}</span>${traitOpts.map(([v, n]) => mkBtn('hornStyle', v, n, curHorn === v)).join('')}</div>` : '';
-  const hairRow = race === 'redcap' ? '' : `<div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Hair</span>${mkWheel('hairColor', curHCol, 'Hair Color')}${customBpBadge}${hairNames.map((n, i) => mkBtn('hairStyle', i, n, !activeCustomBp && curHair === i)).join('')}</div>`;
-  const inner = `<div class="space-y-1.5">${hairRow}${traitRow}<div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Gear</span>${[['melee','Melee'],['ranged','Bow'],['magic','Magic']].map(([v, l]) => mkBtn('previewStyle', v, l, curStyle === v)).join('')}${[0,1,2,3,4,5,6,7].map((t) => mkBtn('previewTier', t, t === 0 ? 'Base' : 'T'+t, curTier === t)).join('')}</div><div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">View</span>${mkBtn('stopMotion', 1, '12 FPS', curSM)}${mkBtn('artLook', 1, curLook === 'ink' ? 'Ink' : 'PBR', curLook === 'ink')}${mkBtn('showAura', 1, 'Aura', curAura)}</div></div><div class="space-y-1"><div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Ink</span>${inkEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div><div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">White</span>${whtEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div><div class="flex flex-wrap items-center gap-1"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Color</span>${mkWheel('eyeColor', curECol, 'Eye Color')}${colEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div></div>`;
+  if (modalEl && typeof state !== 'undefined' && !state.charCreated) {
+    modalEl.style.zIndex = '60';
+    modalEl.style.backgroundColor = '#14110c';
+  }
+  const traitRow = traitCat ? `<div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">${traitCat}</span>${traitOpts.map(([v, n]) => mkBtn('hornStyle', v, n, curHorn === v)).join('')}</div>` : '';
+  const hairRow = race === 'redcap' ? '' : `<div class="flex flex-wrap items-center gap-1 min-w-0 pb-0.5"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Hair</span>${mkWheel('hairColor', curHCol, 'Hair Color')}${customBpBadge}${hairNames.map((n, i) => mkBtn('hairStyle', i, n, !activeCustomBp && curHair === i)).join('')}</div>`;
+  const inner = `<div class="space-y-1.5 min-w-0">${hairRow}${traitRow}<div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Gear</span>${[['melee','Melee'],['ranged','Bow'],['magic','Magic']].map(([v, l]) => mkBtn('previewStyle', v, l, curStyle === v)).join('')}${[0,1,2,3,4,5,6,7].map((t) => mkBtn('previewTier', t, t === 0 ? 'Base' : 'T'+t, curTier === t)).join('')}</div><div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">View</span>${mkBtn('stopMotion', 1, '12 FPS', curSM)}${mkBtn('artLook', 1, curLook === 'ink' ? 'Ink' : 'PBR', curLook === 'ink')}${mkBtn('showAura', 1, 'Aura', curAura)}</div></div><div class="space-y-1 min-w-0"><div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Ink</span>${inkEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div><div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">White</span>${whtEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div><div class="flex flex-wrap items-center gap-1 min-w-0"><span class="w-11 shrink-0 text-[#b8ab99] font-bold uppercase">Color</span>${mkWheel('eyeColor', curECol, 'Eye Color')}${colEyes.map((e) => mkBtn('eyeStyle', e, e, curEye === e)).join('')}</div></div>`;
   let bar = document.getElementById('rs25dCreatorStyleBar');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'rs25dCreatorStyleBar'; bar.className = 'w-full mt-2 p-2.5 rounded-sm border-2 border-[#060408] shadow-[inset_0_0_0_1px_#3d352a,3px_3px_0_#060408] bg-[#14110c] grid grid-cols-1 md:grid-cols-2 gap-2 text-[9.5px] mono'; host.appendChild(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'rs25dCreatorStyleBar'; bar.className = 'w-full mt-2 p-2.5 rounded-sm border-2 border-[#060408] shadow-[inset_0_0_0_1px_#3d352a,3px_3px_0_#060408] bg-[#14110c] grid grid-cols-1 gap-2 text-[9.5px] mono'; host.appendChild(bar); }
   bar.innerHTML = inner; if (rgEl) rgEl.scrollTop = savedR; if (modalEl) modalEl.scrollTop = savedM;
 }
 

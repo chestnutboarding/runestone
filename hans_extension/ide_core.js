@@ -1,6 +1,6 @@
 (function initHansIdeCore() {
   const DAEMON_BASES = ['http://127.0.0.1:18991', 'http://localhost:18991', 'http://penguin.linux.test:18991', 'http://127.0.0.1:8085', 'http://penguin.linux.test:8085', 'http://127.0.0.1:8888', 'http://penguin.linux.test:8888'];
-  const SKIP_DIRS = new Set(['.git', 'node_modules', 'assets', '__pycache__', '.ide_backups', '.hans_ipc', 'discord_bot']);
+  const SKIP_DIRS = new Set(['.git', 'node_modules', 'assets', '__pycache__', '.ide_backups', '.hans_ipc', 'hans_backup', 'venv', '.venv']);
   const SYNC_EXT_RE = /\.(js|html|css|json|py|mjs|md|txt)$/i;
   const IDB_NAME = 'rs_hans_ext_idb_v1', IDB_STORE = 'handles';
   const _live = (window.__hansLiveCoreState && typeof window.__hansLiveCoreState === 'object') ? window.__hansLiveCoreState : (window.__hansLiveCoreState = {});
@@ -226,7 +226,8 @@ async function restartAgyDaemon(opts) {
   let res = { ok: false, error: 'runtime_unavailable' };
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
     try {
-      res = await chrome.runtime.sendMessage({ type: 'HANS_RESTART_AGY', force: Boolean(o.force), coldOnly: Boolean(o.coldOnly), reason: String(o.reason || 'hans_restart') });
+      const msgType = o.startAgy ? 'HANS_START_AGY' : 'HANS_RESTART_AGY';
+      res = await chrome.runtime.sendMessage({ type: msgType, action: o.startAgy ? 'start_agy' : 'restart_agy', force: Boolean(o.force), coldOnly: Boolean(o.coldOnly), reason: String(o.reason || (o.startAgy ? 'hans_start_agy' : 'hans_restart')) });
     } catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
   }
   if (res && res.ok) {
@@ -244,7 +245,7 @@ window._hansRestartAgy = restartAgyDaemon;
 
 function scheduleAgyAutoHeal(delayMs) {
   if (_agyHealTimer || state.agyOnline) return;
-  const wait = Math.max(1200, Number(delayMs) || [1800, 4000, 8000, 15000][Math.min(_agyHealStep, 3)]);
+  const wait = Math.max(1200, Number(delayMs) || [1800, 4000, 8000, 15000, 30000, 60000][Math.min(_agyHealStep, 5)]);
   _agyHealTimer = setTimeout(async () => {
     _agyHealTimer = null;
     if (state.agyOnline) { _agyHealStep = 0; return; }
@@ -263,10 +264,10 @@ function scheduleAgyAutoHeal(delayMs) {
       if (pr && pr.ok) { _agyHealStep = 0; return; }
       if (_agyHealStep === 1 || _agyHealStep === 3) {
         const rr = await restartAgyDaemon({ reason: 'auto_heal_step_' + _agyHealStep });
-        if (rr && rr.online) return;
+        if (rr && rr.online) { _agyHealStep = 0; return; }
       }
     } catch (e) {}
-    if (!state.agyOnline && _agyHealStep <= 6) scheduleAgyAutoHeal();
+    if (!state.agyOnline) scheduleAgyAutoHeal();
   }, wait);
 }
 if (typeof window !== 'undefined' && !window.__hansPassiveReconnectBound) {
@@ -335,8 +336,8 @@ function setAgyState(online, reason) {
         ipcErr = fastIpc.error || '';
       }
     }
-    const isLong = endpoint === '/ask' || endpoint === '/gemini_proxy' || endpoint === '/git/sync' || endpoint === '/write' || endpoint === '/files' || endpoint === '/assets_inventory';
-    const isOptionalTelemetry = endpoint === '/assets_inventory' || endpoint === '/receipt' || endpoint === '/knowledge';
+    const isLong = endpoint === '/ask' || endpoint === '/gemini_proxy' || endpoint === '/git/sync' || endpoint === '/write' || endpoint === '/files' || endpoint === '/assets_inventory' || (endpoint === '/knowledge' && m === 'POST');
+    const isOptionalTelemetry = endpoint === '/assets_inventory' || endpoint === '/receipt' || (endpoint === '/knowledge' && m === 'GET');
     if (ipcSawAlive && isOptionalTelemetry && ipcErr !== 'ipc_readonly_handle') {
       return { ok: false, agyAlive: true, error: ipcErr || ('optional_telemetry_ipc:' + endpoint) };
     }
@@ -596,9 +597,15 @@ async function tryAutoRestoreSavedFolder() {
     _agyKeepaliveBusy = false;
   }, 6000);
 
-  async function hotReloadSidePanelModules(changedPaths) {
+  async function hotReloadSidePanelModules(changedPaths, opts) {
     if (window.__hansHmrRunning) return;
     window.__hansHmrRunning = true;
+    const isRollback = Boolean(opts && opts.isRollback);
+    const runtimeErrors = [];
+    const onHmrErr = (ev) => {
+      const msg = (ev && (ev.message || (ev.error && ev.error.message))) ? String(ev.message || ev.error.message) : 'HMR runtime error';
+      runtimeErrors.push(msg.slice(0, 160));
+    };
     try {
       syncLiveCoreState();
       const paths = (Array.isArray(changedPaths) ? changedPaths : []).map(p => String(p || '').replace(/\\/g, '/'));
@@ -609,27 +616,59 @@ async function tryAutoRestoreSavedFolder() {
       const savedAutoHmr = (targets.includes('ide_autopilot.js') && window.HansIdeAutopilot && typeof window.HansIdeAutopilot._exportHmrState === 'function')
         ? window.HansIdeAutopilot._exportHmrState() : null;
       const failed = [];
-      for (const mod of targets) {
-        const ok = await new Promise((resolve) => {
-          let done = false;
-          const s = document.createElement('script');
-          const finish = (v) => { if (done) return; done = true; clearTimeout(tid); s.remove(); resolve(v); };
-          const tid = setTimeout(() => finish(false), 8000);
-          s.src = mod + '?hmr=' + Date.now();
-          s.onload = () => finish(true);
-          s.onerror = () => finish(false);
-          document.head.appendChild(s);
-        });
-        if (!ok) failed.push(mod);
+      const exportCheck = {
+        'ide_core.js': () => Boolean(window.HansIdeCore && typeof window.HansIdeCore.applySmartPatch === 'function' && typeof window.HansIdeCore.recordHealth === 'function'),
+        'ide_diagnostics.js': () => Boolean(window.HansIdeDiag && typeof window.HansIdeDiag.runHansSelfTest === 'function' && typeof window.HansIdeDiag.verifyStaticWorkspaceGates === 'function'),
+        'ide_autopilot.js': () => Boolean(window.HansIdeAutopilot && typeof window.HansIdeAutopilot.handleAutopilotTurn === 'function')
+      };
+      window.addEventListener('error', onHmrErr);
+      try {
+        for (const mod of targets) {
+          const prevErrCount = runtimeErrors.length;
+          const ok = await new Promise((resolve) => {
+            let done = false;
+            const s = document.createElement('script');
+            const finish = (v) => { if (done) return; done = true; clearTimeout(tid); s.remove(); resolve(v); };
+            const tid = setTimeout(() => finish(false), 8000);
+            s.src = mod + '?hmr=' + Date.now();
+            s.onload = () => finish(true);
+            s.onerror = () => finish(false);
+            document.head.appendChild(s);
+          });
+          const expOk = !exportCheck[mod] || exportCheck[mod]();
+          if (!ok || !expOk || runtimeErrors.length > prevErrCount) {
+            failed.push(mod + (!ok ? '(load)' : (!expOk ? '(export)' : '(runtime)')));
+          }
+        }
+      } finally {
+        window.removeEventListener('error', onHmrErr);
       }
       if (savedAutoHmr && window.HansIdeAutopilot && typeof window.HansIdeAutopilot._importHmrState === 'function') {
-        window.HansIdeAutopilot._importHmrState(savedAutoHmr);
+        try { window.HansIdeAutopilot._importHmrState(savedAutoHmr); } catch (e) { runtimeErrors.push('hmr_import:' + (e && e.message || e)); }
+      }
+      if (targets.includes('ide_core.js') && window.HansIdeCore && typeof window.HansIdeCore.ensureFilesLoaded === 'function') {
+        await window.HansIdeCore.ensureFilesLoaded(true).catch(() => null);
+      }
+      let postSt = null;
+      if (!failed.length && !runtimeErrors.length && window.HansIdeDiag && typeof window.HansIdeDiag.runHansSelfTest === 'function') {
+        try { postSt = window.HansIdeDiag.runHansSelfTest(); } catch (e) { runtimeErrors.push('post_selftest:' + (e && e.message || e)); }
       }
       const _logFn = (window.HansIdeCore && typeof window.HansIdeCore.logPatch === 'function') ? window.HansIdeCore.logPatch : logPatch;
-      if (failed.length) {
-        _logFn('⚠️ In-place HMR failed to load: ' + failed.join(', ') + ' (loaded: ' + targets.filter(m => !failed.includes(m)).join(', ') + ')');
+      const hmrBroken = failed.length > 0 || runtimeErrors.length > 0 || Boolean(postSt && !postSt.ok);
+      if (hmrBroken) {
+        const why = [failed.length ? ('mods=' + failed.join(',')) : '', runtimeErrors.length ? ('err=' + runtimeErrors[0]) : '', (postSt && !postSt.ok) ? ('selftest=' + postSt.summary) : ''].filter(Boolean).join(' | ');
+        recordHealth('rollbacks', 'hmr_guard:' + why.slice(0, 80));
+        _logFn('🛑 In-place HMR guard tripped (' + why + ')' + (isRollback ? '.' : ' — auto-rolling back to last verified module!'));
+        if (!isRollback) {
+          const uRes = await undo().catch(() => null);
+          window.__hansHmrRunning = false;
+          if (uRes && uRes.ok) {
+            await hotReloadSidePanelModules(targets.map(m => 'hans_extension/' + m), { isRollback: true });
+          }
+          return;
+        }
       } else {
-        _logFn('⚡ In-place HMR reloaded (' + targets.join(', ') + ') — dirHandle, autopilot & AGY preserved.');
+        _logFn('⚡ In-place HMR reloaded & verified (' + targets.join(', ') + ') — dirHandle, autopilot & AGY preserved.');
       }
     } finally {
       window.__hansHmrRunning = false;
@@ -767,8 +806,15 @@ async function tryAutoRestoreSavedFolder() {
         }
       } catch (e) {}
     }
+    if (!force) {
+      const auto = await tryAutoRestoreSavedFolder();
+      if (auto && auto.ok) return auto;
+    } else if (state.agyOnline) {
+      const dSync = await syncFilesFromDaemon();
+      if (dSync && dSync.ok) return dSync;
+    }
     const auto = await tryAutoRestoreSavedFolder();
-    if (auto && auto.ok) return auto;
+    if (auto && auto.ok && !auto.cached) return auto;
     if (force || Object.keys(state.files).length === 0 || (Date.now() - state.lastSyncAt) > 15000) {
       return await syncFilesFromDaemon();
     }
@@ -1077,10 +1123,17 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
         const lineStarts = [];
         let pos = 0;
         for (let i = 0; i < curLines.length; i++) { lineStarts.push(pos); pos += curLines[i].length + 1; }
+        const lineEq = (diskLn, patLn) => {
+          const d = diskLn.trim();
+          if (d === patLn) return true;
+          if (!patLn.includes('[REDACTED') && !patLn.includes('[BLOCKED_WEBHOOK]')) return false;
+          const esc = patLn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\[(?:REDACTED_[A-Z0-9_]+|REDACTED|BLOCKED_WEBHOOK)\\\]/g, '[^"\\n]+');
+          return new RegExp('^' + esc + '$').test(d);
+        };
         const hits = [];
         for (let k = 0; k <= curLines.length - oldLines.length; k++) {
           let ok = true;
-          for (let j = 0; j < oldLines.length; j++) { if (curLines[k + j].trim() !== oldLines[j]) { ok = false; break; } }
+          for (let j = 0; j < oldLines.length; j++) { if (!lineEq(curLines[k + j], oldLines[j])) { ok = false; break; } }
           if (ok) hits.push(k);
           if (hits.length > 1) break;
         }
@@ -1179,10 +1232,34 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
         continue;
       }
       if (/\.py$/i.test(fname)) {
+        let pyCheckedByDaemon = false;
         if (state.agyOnline || dirHandle || cachedHandle) {
           const pyRes = await daemonCall('/validate_py', 'POST', { files: { [fname]: src } }, 3500);
-          if (pyRes && !pyRes.ok && /PYTHON SYNTAX ERROR/i.test(String(pyRes.error || ''))) {
+          if (pyRes && pyRes.ok) { pyCheckedByDaemon = true; }
+          else if (pyRes && !pyRes.ok && /PYTHON SYNTAX ERROR/i.test(String(pyRes.error || ''))) {
             return { ok: false, error: String(pyRes.error).replace(/^HTTP \d+:\s*/i, '') };
+          }
+        }
+        if (!pyCheckedByDaemon) {
+          if (/^[ \t]*\/\/[ \t]*(?:<<<OLD|>>>NEW)[ \t]*$/m.test(src)) {
+            return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + '): Stray patch marker found.' };
+          }
+          let depthP = 0, depthB = 0, depthC = 0, q = '', triple = '', esc = false, inCom = false;
+          for (let pi = 0; pi < src.length; pi++) {
+            const ch = src[pi], nx = src[pi + 1], n2 = src[pi + 2];
+            if (inCom) { if (ch === '\n') inCom = false; continue; }
+            if (triple) { if (ch === triple[0] && nx === triple[0] && n2 === triple[0]) { triple = ''; pi += 2; } continue; }
+            if (q) { if (esc) { esc = false; } else if (ch === '\\') { esc = true; } else if (ch === q) { q = ''; } else if (ch === '\n') { q = ''; } continue; }
+            if (ch === '#') { inCom = true; continue; }
+            if ((ch === '"' || ch === "'") && nx === ch && n2 === ch) { triple = ch + ch + ch; pi += 2; continue; }
+            if (ch === '"' || ch === "'") { q = ch; continue; }
+            if (ch === '(') depthP++; else if (ch === ')') depthP--;
+            else if (ch === '[') depthB++; else if (ch === ']') depthB--;
+            else if (ch === '{') depthC++; else if (ch === '}') depthC--;
+            if (depthP < 0 || depthB < 0 || depthC < 0) return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + '): Unmatched closing delimiter.' };
+          }
+          if (triple || depthP !== 0 || depthB !== 0 || depthC !== 0) {
+            return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + '): Unclosed delimiter or triple-quoted string (p=' + depthP + ',b=' + depthB + ',c=' + depthC + ').' };
           }
         }
         continue;
@@ -1371,9 +1448,69 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
     return { ok: true, changedFiles: allChanged, diffAudit: audits };
   }
 
+  const isHansBackupTargetPath = (p) => /^(?:hans_extension\/|(?:hans_agy_daemon|hans_native_host|install_hans_native_host)\.py$|runestone_ide\.html$|rs_hans_ui_rules\.json$)/i.test(String(p || '').replace(/\\/g, '/'));
+  async function syncHansBackup(action) {
+    const act = String(action || 'status').trim().toLowerCase();
+    const dRes = await daemonCall('/hans_backup', 'POST', { action: act }, 20000);
+    if (dRes && dRes.ok) {
+      if (act === 'restore') await ensureFilesLoaded(true).catch(() => {});
+      return dRes;
+    }
+    if (!dirHandle) return dRes || { ok: false, error: 'Daemon offline and folder not mounted.' };
+    if (act === 'update' || act === 'seed') {
+      await ensureFilesLoaded(false);
+      if (act === 'seed') {
+        try {
+          const bDir = await dirHandle.getDirectoryHandle('hans_backup');
+          await bDir.getFileHandle('BACKUP_MANIFEST.json');
+          return { ok: true, seeded: false, already_exists: true, dir: 'hans_backup' };
+        } catch (e) {}
+      }
+      const writeMap = {}, manifestFiles = {}, copied = [];
+      for (const [rel, content] of Object.entries(state.files || {})) {
+        if (!isHansBackupTargetPath(rel)) continue;
+        writeMap['hans_backup/' + rel] = String(content ?? '');
+        manifestFiles[rel] = { bytes: String(content ?? '').length, hash: fnv1aHash(String(content ?? '')) };
+        copied.push(rel);
+      }
+      if (!copied.length) return { ok: false, error: 'No Hans files loaded in workspace.' };
+      const tsNow = new Date().toISOString();
+      writeMap['hans_backup/BACKUP_MANIFEST.json'] = JSON.stringify({ updated_at: tsNow, count: copied.length, files: manifestFiles }, null, 2);
+      const wRes = await writeFilesToDisk(writeMap);
+      return wRes && wRes.ok ? { ok: true, action: act, dir: 'hans_backup', count: copied.length, files: copied, updated_at: tsNow } : (wRes || { ok: false, error: 'Backup write failed.' });
+    }
+    if (act === 'restore') {
+      const bOut = {};
+      try {
+        const bDir = await dirHandle.getDirectoryHandle('hans_backup');
+        await walkDirHandle(bDir, '', bOut);
+      } catch (e) {
+        return { ok: false, error: 'hans_backup/ folder not found. Run /backup-hans first.' };
+      }
+      delete bOut['BACKUP_MANIFEST.json'];
+      const keys = Object.keys(bOut);
+      if (!keys.length) return { ok: false, error: 'hans_backup/ is empty.' };
+      const wRes = await writeFilesToDisk(bOut);
+      if (wRes && wRes.ok) await ensureFilesLoaded(true).catch(() => {});
+      return wRes && wRes.ok ? { ok: true, action: 'restore', dir: 'hans_backup', count: keys.length, files: keys } : (wRes || { ok: false, error: 'Restore write failed.' });
+    }
+    try {
+      const bDir = await dirHandle.getDirectoryHandle('hans_backup');
+      const bOut = {};
+      await walkDirHandle(bDir, '', bOut);
+      let updatedAt = '';
+      if (bOut['BACKUP_MANIFEST.json']) { try { updatedAt = JSON.parse(bOut['BACKUP_MANIFEST.json']).updated_at || ''; } catch (e) {} delete bOut['BACKUP_MANIFEST.json']; }
+      const files = Object.keys(bOut);
+      return { ok: true, exists: true, dir: 'hans_backup', count: files.length, files, updated_at: updatedAt };
+    } catch (e) {
+      return { ok: true, exists: false, dir: 'hans_backup', count: 0, files: [], updated_at: '' };
+    }
+  }
+  setTimeout(() => { syncHansBackup('seed').catch(() => {}); }, 450);
+
   window.HansIdeCore = {
     state, fnv1aHash, scrubSecrets, recordHealth, logPatch, daemonCall, mountFolderPicker, reconnectSavedFolder, tryGestureReconnect, needsHardExtReload, isHansProtectedPath, hotReloadSidePanelModules,
-    markSessionRead, clearSessionReadFiles, getSessionReadFiles, rollbackLastExtPatch,
+    markSessionRead, clearSessionReadFiles, getSessionReadFiles, rollbackLastExtPatch, syncHansBackup,
     canReconnect: () => Boolean(!dirHandle && cachedHandle),
     writeFilesToDisk, syncFilesFromDaemon, ensureFilesLoaded,
     validateSyntax, validateStagedSyntax, findMatchingCloseBrace, applyStepToVirtualWorkspace,

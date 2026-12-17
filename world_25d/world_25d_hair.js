@@ -142,56 +142,68 @@ function makeBorderlandsHairAtlas(topHex, midHex, rootHex, isBeard) {
 function sweepRibbon(pts, widths, thicks, mat, refC, opts = {}) {
   if (!Array.isArray(pts) || pts.length < 2) return new THREE.Group();
   const api = window.RS25D;
-  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
   const segs = Math.max(4, opts.segs || 12), roll = opts.roll || 0, nBlend = opts.normalBlend ?? 0.78, outW = opts.outline ?? 0.0045;
-  const prof = [[-1.00,0.06,0],[-0.62,0.80,0.22],[0,1.00,0.48],[0.62,0.80,0.74],[1.00,0.06,0.92],[0.58,-0.44,0.94],[0,-0.56,0.96],[-0.58,-0.44,0.98],[-1.00,0.06,1]];
-  const S = prof.length, pos = [], uvs = [], idx = [];
   const wArr = (Array.isArray(widths) && widths.length) ? widths : [0.06, 0.01];
   const tArr = (Array.isArray(thicks) && thicks.length) ? thicks : [0.035, 0.008];
-  const sA = (arr, u) => { const f = u * (arr.length - 1), i0 = Math.floor(f), i1 = Math.min(arr.length - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
-  const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Vector3();
-  for (let i = 0; i <= segs; i++) {
-    const v = i / segs; curve.getPointAt(v, P); curve.getTangentAt(v, T);
-    if (T.lengthSq() < 1e-8) T.set(0, 1, 0); else T.normalize();
-    N.copy(P).sub(refC); N.addScaledVector(T, -N.dot(T));
-    if (N.lengthSq() < 1e-6) N.set(0, 1, 0).addScaledVector(T, -T.y);
-    if (N.lengthSq() < 1e-6) N.set(1, 0, 0).addScaledVector(T, -T.x);
-    N.normalize(); R.crossVectors(N, T);
-    if (R.lengthSq() < 1e-8) R.set(1, 0, 0); else R.normalize();
-    if (roll) {
-      const ang = roll * v, ca = Math.cos(ang), sa = Math.sin(ang);
-      const rx0 = R.x, ry0 = R.y, rz0 = R.z;
-      R.set(rx0 * ca + N.x * sa, ry0 * ca + N.y * sa, rz0 * ca + N.z * sa).normalize();
-      N.crossVectors(T, R).normalize();
+  const gCache = sweepRibbon._geoCache || (sweepRibbon._geoCache = new Map());
+  const q = n => Math.round((Number(n) || 0) * 1000);
+  const gKey = pts.map(p => q(p[0]) + ',' + q(p[1]) + ',' + q(p[2])).join(';') + '|' + wArr.map(q).join(',') + '|' + tArr.map(q).join(',') + '|' + q(refC.x) + ',' + q(refC.y) + ',' + q(refC.z) + '|' + segs + '|' + q(roll) + '|' + q(nBlend);
+  let geo = gCache.get(gKey);
+  if (geo) {
+    gCache.delete(gKey);
+    gCache.set(gKey, geo);
+  } else {
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    const prof = [[-1.00,0.06,0],[-0.62,0.80,0.22],[0,1.00,0.48],[0.62,0.80,0.74],[1.00,0.06,0.92],[0.58,-0.44,0.94],[0,-0.56,0.96],[-0.58,-0.44,0.98],[-1.00,0.06,1]];
+    const S = prof.length, pos = [], uvs = [], idx = [];
+    const sA = (arr, u) => { const f = u * (arr.length - 1), i0 = Math.floor(f), i1 = Math.min(arr.length - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
+    const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Vector3();
+    for (let i = 0; i <= segs; i++) {
+      const v = i / segs; curve.getPointAt(v, P); curve.getTangentAt(v, T);
+      if (T.lengthSq() < 1e-8) T.set(0, 1, 0); else T.normalize();
+      N.copy(P).sub(refC); N.addScaledVector(T, -N.dot(T));
+      if (N.lengthSq() < 1e-6) N.set(0, 1, 0).addScaledVector(T, -T.y);
+      if (N.lengthSq() < 1e-6) N.set(1, 0, 0).addScaledVector(T, -T.x);
+      N.normalize(); R.crossVectors(N, T);
+      if (R.lengthSq() < 1e-8) R.set(1, 0, 0); else R.normalize();
+      if (roll) {
+        const ang = roll * v, ca = Math.cos(ang), sa = Math.sin(ang);
+        const rx0 = R.x, ry0 = R.y, rz0 = R.z;
+        R.set(rx0 * ca + N.x * sa, ry0 * ca + N.y * sa, rz0 * ca + N.z * sa).normalize();
+        N.crossVectors(T, R).normalize();
+      }
+      const tipFade = i === segs ? 0.12 : 1.0;
+      const w = sA(wArr, v) * tipFade, th = sA(tArr, v) * tipFade;
+      for (let j = 0; j < S; j++) {
+        const pr = prof[j];
+        pos.push(P.x + R.x * pr[0] * w + N.x * pr[1] * th, P.y + R.y * pr[0] * w + N.y * pr[1] * th, P.z + R.z * pr[0] * w + N.z * pr[1] * th);
+        uvs.push(pr[2], 1.0 - v);
+      }
     }
-    const tipFade = i === segs ? 0.12 : 1.0;
-    const w = sA(wArr, v) * tipFade, th = sA(tArr, v) * tipFade;
-    for (let j = 0; j < S; j++) {
-      const pr = prof[j];
-      pos.push(P.x + R.x * pr[0] * w + N.x * pr[1] * th, P.y + R.y * pr[0] * w + N.y * pr[1] * th, P.z + R.z * pr[0] * w + N.z * pr[1] * th);
-      uvs.push(pr[2], 1.0 - v);
+    for (let i = 0; i < segs; i++) {
+      const b0 = i * S, b1 = (i + 1) * S;
+      for (let j = 0; j < S - 1; j++) { const a = b0 + j, b = b0 + j + 1, c = b1 + j + 1, d = b1 + j; idx.push(a, d, c, a, c, b); }
     }
+    const tipCenter = pos.length / 3;
+    curve.getPointAt(1, P); pos.push(P.x, P.y, P.z); uvs.push(0.5, 0.0);
+    const lastB = segs * S;
+    for (let j = 0; j < S - 1; j++) idx.push(lastB + j, tipCenter, lastB + j + 1);
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const nAttr = geo.attributes.normal, pAttr = geo.attributes.position, tmp = new THREE.Vector3();
+    for (let k = 0; k < pAttr.count; k++) {
+      tmp.set(pAttr.getX(k) - refC.x, pAttr.getY(k) - refC.y, pAttr.getZ(k) - refC.z);
+      if (tmp.lengthSq() > 1e-8) tmp.normalize(); else tmp.set(0, 1, 0);
+      const nx = nAttr.getX(k) * (1 - nBlend) + tmp.x * nBlend, ny = nAttr.getY(k) * (1 - nBlend) + tmp.y * nBlend, nz = nAttr.getZ(k) * (1 - nBlend) + tmp.z * nBlend;
+      const len = Math.hypot(nx, ny, nz) || 1; nAttr.setXYZ(k, nx / len, ny / len, nz / len);
+    }
+    nAttr.needsUpdate = true;
+    geo.userData._rsShared = true;
+    if (gCache.size >= 256) gCache.delete(gCache.keys().next().value);
+    gCache.set(gKey, geo);
   }
-  for (let i = 0; i < segs; i++) {
-    const b0 = i * S, b1 = (i + 1) * S;
-    for (let j = 0; j < S - 1; j++) { const a = b0 + j, b = b0 + j + 1, c = b1 + j + 1, d = b1 + j; idx.push(a, d, c, a, c, b); }
-  }
-  const tipCenter = pos.length / 3;
-  curve.getPointAt(1, P); pos.push(P.x, P.y, P.z); uvs.push(0.5, 0.0);
-  const lastB = segs * S;
-  for (let j = 0; j < S - 1; j++) idx.push(lastB + j, tipCenter, lastB + j + 1);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  const nAttr = geo.attributes.normal, pAttr = geo.attributes.position, tmp = new THREE.Vector3();
-  for (let k = 0; k < pAttr.count; k++) {
-    tmp.set(pAttr.getX(k) - refC.x, pAttr.getY(k) - refC.y, pAttr.getZ(k) - refC.z);
-    if (tmp.lengthSq() > 1e-8) tmp.normalize(); else tmp.set(0, 1, 0);
-    const nx = nAttr.getX(k) * (1 - nBlend) + tmp.x * nBlend, ny = nAttr.getY(k) * (1 - nBlend) + tmp.y * nBlend, nz = nAttr.getZ(k) * (1 - nBlend) + tmp.z * nBlend;
-    const len = Math.hypot(nx, ny, nz) || 1; nAttr.setXYZ(k, nx / len, ny / len, nz / len);
-  }
-  nAttr.needsUpdate = true;
   const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
   if (api && api.curLook === 'ink' && outW > 0 && typeof api.makeSmoothOutlineMesh === 'function') m.add(api.makeSmoothOutlineMesh(geo, outW));
   return m;
@@ -395,6 +407,7 @@ function buildBorderlandsHairHook(h, r, t, rawWH, isFem, hasBeard) {
       rig.addG(headGroup, new THREE.TorusGeometry(0.318, 0.046, 8, 24), hairMat, 0, 0.480, -0.005, Math.PI * 0.5, 0, 0, wH * 1.01, 0.91, 0.92, 0.009);
       rig.addG(headGroup, new THREE.TorusGeometry(0.326, 0.016, 6, 24), mTrim, 0, 0.504, -0.005, Math.PI * 0.5, 0, 0, wH * 1.01, 0.91, 0.92, 0.006);
       addSymLock([[0.08 * wH, 0.48, 0.17], [0.23 * wH, 0.36, 0.240], [0.315 * wH, 0.15, 0.15]], [0.094, 0.084, 0.024], [0.040, 0.034, 0.012]);
+      [-1, 1].forEach(s => rig.addG(headGroup, new THREE.TorusGeometry(0.036, 0.010, 6, 10), mTrim, s * 0.305 * wH, 0.16, 0.15, Math.PI * 0.45, 0, 0, 1, 1, 1, 0.006));
       addNapeLayers(-0.06, 1.04);
     } else {
       addLock([[0.08 * wH, 0.53, 0.16], [-0.08 * wH, 0.44, 0.282], [-0.22 * wH, 0.36, 0.258], [-0.30 * wH, 0.28, 0.17]], [0.116, 0.102, 0.072, 0.016], [0.048, 0.042, 0.030, 0.010]);
@@ -464,7 +477,7 @@ function applyRaceTraitsHook(hero, r, t, rawWH, isFem) {
     };
     const mat = curLook === 'ink'
       ? new THREE.MeshLambertMaterial(cfg)
-      : new THREE.MeshStandardMaterial(Object.assign(cfg, { roughness: Math.max(0.94, o.rough ?? 0.96), metalness: 0.0 }));
+      : new THREE.MeshStandardMaterial(Object.assign(cfg, { roughness: Math.max(0.96, o.rough ?? 0.97), metalness: 0.0 }));
     return api.applyBorderlandsShader(mat, o);
   };
   const addP = (par, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, outW = 0.009) => {
@@ -586,7 +599,7 @@ function applyRaceTraitsHook(hero, r, t, rawWH, isFem) {
   } else if (tr === 'firbolg') {
     [-1, 1].forEach(s => addP(hero.head, new THREE.ConeGeometry(0.064, 0.26, 6), mSkin, s * 0.41 * wH, 0.20, -0.01, 0.12, 0, -s * 1.95, 1, 1, 0.65, 0.009));
   } else if (tr === 'cherufe') {
-    const mMag = mkM('#f97316', { emit: '#ea580c', emitI: 0.95 });
+    const mMag = mkM('#f97316', { rough: 0.96, metal: 0.0, emit: '#ea580c', emitI: 0.95 });
     [-1, 1].forEach(s => addP(hero.torso, new THREE.OctahedronGeometry(0.070, 0), mMag, s * 0.26 * bk, 0.33, -0.02, 0, 0, -s * 0.4, 0.8, 1.30, 0.8, 0.007));
     addP(hero.head, new THREE.OctahedronGeometry(0.046, 0), mMag, 0, 0.45, 0.295, 0, 0, 0, 1.1, 0.7, 0.6, 0.005);
   }

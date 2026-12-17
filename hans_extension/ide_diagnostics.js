@@ -375,6 +375,12 @@
           : '[HANS COMPOUNDING KNOWLEDGE] (ready)';
         extSections.push(ks);
         included.push('knowledge [memory]');
+      } else if (/^(?:self_audit|opportunities):?$/i.test(cl)) {
+        const sa = (window.HansIdeAutopilot && typeof window.HansIdeAutopilot.buildSelfAuditReport === 'function')
+          ? window.HansIdeAutopilot.buildSelfAuditReport()
+          : '[HANS SELF-AUDIT] Efficiency & opportunity analyzer ready.';
+        extSections.push(sa);
+        included.push('self_audit [intelligence]');
       } else if (/^deps\s*:\s*(.+)$/i.test(cl)) {
         const targetF = cl.replace(/^deps\s*:\s*/i, '').trim().toLowerCase();
         const matchF = idx.loadedFiles.find(f => f.toLowerCase() === targetF || f.toLowerCase().endsWith('/' + targetF));
@@ -537,12 +543,13 @@
     const tabs = (tabRes && Array.isArray(tabRes.tabs)) ? tabRes.tabs : [];
     const hasGameTab = tabs.some(t => t && t.isRuneStone && !/runestone_ide\.html/i.test(String(t.url || '')));
     if (!hasGameTab) return { hasGameTab: false, ready: false, hungOrCrashed: false, tele: null };
-    const budget = Math.max(1800, Math.min(12000, Number(maxWaitMs) || 5500));
+    const budget = Math.max(2400, Math.min(16000, Number(maxWaitMs) || 7500));
     const deadline = Date.now() + budget;
-    await new Promise(r => setTimeout(r, 380));
+    await new Promise(r => setTimeout(r, 550));
     let lastTele = null;
     while (Date.now() < deadline) {
-      const tele = await probeLiveGameTab(1800);
+      const remMs = Math.max(1800, Math.min(3200, deadline - Date.now()));
+      const tele = await probeLiveGameTab(remMs);
       if (tele && tele.ok) {
         lastTele = tele;
         const errs = Array.isArray(tele.errors) ? tele.errors : [];
@@ -554,7 +561,7 @@
           return { hasGameTab: true, ready: true, hungOrCrashed: false, tele };
         }
       }
-      await new Promise(r => setTimeout(r, 320));
+      await new Promise(r => setTimeout(r, 500));
     }
     return { hasGameTab: true, ready: Boolean(lastTele && lastTele.ok), hungOrCrashed: !(lastTele && lastTele.ok), tele: lastTele };
   }
@@ -605,8 +612,11 @@
     const wantCapture = !/\bno[_-]?snap\b/.test(spec);
     const tabM = /\btab\s*:\s*([a-z0-9_]+)\b/.exec(spec);
     const switchTab = tabM ? tabM[1] : '';
+    const featM = /\b(?:features?|checks?)\s*:\s*([a-z0-9_,|+-]+)\b/.exec(spec);
+    const featureSpec = featM ? featM[1].trim() : '';
+    const noTabs = /\b(?:no[_-]?tabs?|silent|background|in[_-]?place)\b/.test(spec);
     const classicMode = /\bclassic\b/.test(spec);
-    const runQa = /\b(?:qa|ux|full|tabs)\b/.test(spec);
+    const runQa = /\b(?:qa|ux|full|tabs|feature|check)\b/.test(spec) || Boolean(featureSpec);
     const creatorOpts = isCreator ? { race: raceM ? raceM[1] : '', yaw: yawM ? Number(yawM[1]) : null, fullSweep: /\bfull\b/.test(spec) || !hairListM && !eyeListM } : null;
     const timeoutMs = Math.min(115000, (runQa || isCreator ? 30000 : 12000) + Math.max(1, stops.length) * 12000);
     let gameTabId = 0, gameTabUrl = '', preUiSnap = null, userExternalTabId = 0;
@@ -636,10 +646,11 @@
         }
       } catch (_) {}
     }
-    if (userExternalTabId && gameTabId && !isCreator && (!wantCapture || stops.every(s => s === 'current'))) {
+    const canRunDirectInPlaceQa = Boolean(gameTabId && !isCreator && stops.every(s => s === 'current') && (!wantCapture || Boolean(userExternalTabId) || runQa || Boolean(switchTab)));
+    if (canRunDirectInPlaceQa) {
       const bgEx = await chrome.scripting.executeScript({
-        target: { tabId: gameTabId }, world: 'MAIN', args: [Boolean(runQa), preUiSnap, Boolean(classicMode), String(switchTab || '')],
-        func: (doQa, snap, forceClassicTest, explicitTab) => {
+        target: { tabId: gameTabId }, world: 'MAIN', args: [Boolean(runQa), preUiSnap, Boolean(classicMode), String(switchTab || ''), String(spec || ''), String(featureSpec || ''), Boolean(noTabs)],
+        func: (doQa, snap, forceClassicTest, explicitTab, rawSpec, featSpecStr, skipTabSweep) => {
           const st = window.state;
           if (!st || !st.stage) return { ok: false, error: 'Game state not initialized.' };
           const tel = typeof window.computeTelemetry === 'function' ? window.computeTelemetry() : {};
@@ -647,18 +658,23 @@
           const calls = Math.max(Number(rInfo?.render?.calls ?? 0), window.RS25D?.isReady?.() ? 12 : 0);
           const tris = Number(rInfo?.render?.triangles ?? 0);
           const pt = st.stage.playerTile || { x: 0, y: 0 };
-          const mode = st.stage.mode, rId = st.stage.estateBiome || st.stage.kingdomId || 'riftway';
+          const mode = st.stage.mode, rId = st.stage.estateBiome || st.stage.kingdomId || st.identity?.biome || 'whitecrag';
           const mapId = mode === 'calderon' ? 'calderon' : (mode === 'wilds' ? 'wilds' : (mode === 'monster' ? ('floor_' + (st.stage.tier ?? 0)) : (mode === 'guild' ? (st.stage.guildId || 'guild') : rId)));
           const signs = typeof window.getStageBuildingSignposts === 'function' ? window.getStageBuildingSignposts() : [];
           const blockedSigns = signs.filter(sg => typeof window.isStageTileBlocked === 'function' && window.isStageTileBlocked(sg.gx, sg.gy, 0.2)).map(s => s.id);
           let qa = null;
           if (doQa) {
-            const issues = [], checked = [];
+            const issues = [], checked = [], testedFeatures = [];
+            const reqFeats = featSpecStr ? featSpecStr.split(/[,\s|]+/).map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+            const hasFeat = (pats) => reqFeats.some(f => pats.some(p => f.includes(p)));
+            const allTabs = ['map', 'bag', 'bank', 'loadout', 'skills', 'quests', 'market', 'clan', 'wiki', 'chat', 'settings'];
+            const reqTabs = reqFeats.filter(f => allTabs.includes(f));
             const savedTab = st.activeTab || 'map', tabArea = document.getElementById('tabContentArea');
-            const tabList = ['map', 'bag', 'bank', 'loadout', 'skills', 'quests', 'market', 'clan', 'wiki', 'chat', 'settings'];
+            const tabList = explicitTab ? [explicitTab] : (skipTabSweep ? [] : (reqTabs.length ? reqTabs : (reqFeats.length ? [] : allTabs)));
             for (const tid of tabList) {
               if (typeof window.switchMainTab !== 'function') break;
               window.switchMainTab(tid);
+              testedFeatures.push('tab:' + tid);
               if (!tabArea) continue;
               const txt = String(tabArea.textContent || '').trim();
               if (txt.length < 30) issues.push('Tab [' + tid + '] rendered empty/minimal content (' + txt.length + ' chars)');
@@ -675,6 +691,21 @@
               if (tid === 'bag' && !st.classicUiMode && tabArea.querySelectorAll('.osrs-slot').length < 28) issues.push('Tab [bag] rendered fewer than 28 .osrs-slot cells');
               if (tid === 'loadout' && !st.classicUiMode && tabArea.querySelectorAll('[onclick*="switchStyleLoadoutSlot"], [onclick*="switchBaseWeaponStyle"]').length < 3) issues.push('Tab [loadout] missing 3 Style-Locked preset slot buttons');
             }
+            if (hasFeat(['lodge', 'slayer', 'roulette', 'blackjack', 'poker', 'casino', 'seating', 'seat']) || /\blodge|slayer|roulette|blackjack|poker|casino|seating\b/i.test(rawSpec)) {
+              const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [];
+              const lodgeLms = lms.filter(l => l && /^(?:velvet_roulette|lodge_|calderon_slayer_hall)/.test(String(l.id || '')));
+              const seated = Boolean(st.stage && st.stage.seatedAt);
+              const casinoGames = ['openVelvetRouletteModal', 'openLodgeBlackjackModal', 'openLodgePokerModal'].filter(fn => typeof window[fn] === 'function').length;
+              testedFeatures.push('slayer_lodge_and_seating(landmarks=' + lodgeLms.length + ',casino=' + casinoGames + '/3,seated=' + seated + ')');
+              if (lodgeLms.length < 6) issues.push('Slayer Lodge landmark set incomplete (' + lodgeLms.length + ')');
+            }
+            if (hasFeat(['25d', '2.5d', 'props', 'signpost', 'render', 'map']) || /\b2\.?5d|world_25d|props|signpost\b/i.test(rawSpec)) {
+              testedFeatures.push('rs25d_renderer(calls=' + calls + ',tris=' + tris + ',signposts=' + signs.length + ',blockedSigns=' + blockedSigns.length + ')');
+            }
+            if (hasFeat(['agility', 'rooftop']) || /\bagility|rooftop\b/i.test(rawSpec)) {
+              const ob0 = window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles?.[0];
+              testedFeatures.push('agility_course(ob0=' + (ob0 ? (ob0.gx + ',' + ob0.gy) : 'none') + ')');
+            }
             let tempClassic = false;
             if ((st.classicUiMode || forceClassicTest) && tabArea && typeof window.switchMainTab === 'function') {
               if (!st.classicUiMode && forceClassicTest && typeof window.syncClassicUiLayout === 'function') {
@@ -689,6 +720,7 @@
                 window.switchMainTab('loadout');
                 const clsPresetBtns = tabArea.querySelectorAll('[onclick*="switchStyleLoadoutSlot"], [onclick*="switchBaseWeaponStyle"], [onclick*="switchClassicalBaseStyle"]').length;
                 if (clsPresetBtns < 3) issues.push('Tab [loadout] missing 3 Classical Style-Locked preset slot buttons (' + clsPresetBtns + ')');
+                testedFeatures.push('classic_ui_parity');
               }
               if (tempClassic && st.classicUiMode && typeof window.syncClassicUiLayout === 'function') {
                 window.syncClassicUiLayout('CLOSE_VIEWPORT');
@@ -714,19 +746,21 @@
             } else if (typeof window.switchMainTab === 'function') {
               window.switchMainTab(explicitTab || savedTab);
             }
-            checked.push('11_tab_ux_sweep');
+            checked.push(tabList.length === 11 ? '11_tab_ux_sweep' : (tabList.length ? ('targeted_tabs(' + tabList.join(',') + ')') : 'in_place_feature_qa'));
             if (typeof window.pushOverheadChat === 'function') {
               window.pushOverheadChat('self', 'Hans QA overhead test', 1200);
               const ov = window._rsOverheadChats && window._rsOverheadChats.get('self');
               if (!ov || ov.text !== 'Hans QA overhead test') issues.push('Overhead chat failed to register for self');
               if (window._rsOverheadChats) window._rsOverheadChats.delete('self');
               checked.push('overhead_chat_hook');
+              testedFeatures.push('overhead_chat');
             } else issues.push('window.pushOverheadChat is missing');
             if (tel && (!Number.isFinite(Number(tel.maxHit || 0)) || !Number.isFinite(Number(tel.effectiveInterval || 1.8)))) issues.push('computeTelemetry returned NaN combat values');
             const sl = st.loadout && st.loadout.styleLoadouts;
             if (!sl || !sl.melee || !sl.ranged || !sl.magic) issues.push('Missing 3 style-locked loadout presets');
             checked.push('core_systems_invariants');
-            qa = { checked, issues };
+            testedFeatures.push('telemetry_and_3style_loadouts');
+            qa = { checked, testedFeatures, issues };
           }
           const errs = Array.isArray(window._rsRuntimeErrors) ? window._rsRuntimeErrors.slice(-10) : [];
           return {
@@ -740,19 +774,23 @@
       }).catch(() => null);
       const r = bgEx && bgEx[0] && bgEx[0].result;
       if (r && r.ok) {
+        if (userExternalTabId) { try { await chrome.tabs.update(userExternalTabId, { active: true }); } catch (_) {} }
         const lines = [
-          '[HANS LIVE PLAYTEST & TELEMETRY REPORT — ' + new Date().toISOString() + ' (Background Zero-Focus-Steal)]',
+          '[HANS LIVE PLAYTEST & TELEMETRY REPORT — ' + new Date().toISOString() + ' (Non-Blocking In-Place QA)]',
           '- Zone [' + r.mapId + ' (' + r.zoneMode + ') @ ' + r.pos.join(',') + ']: FPS=BG | WebGL=' + r.calls + ' calls, ' + r.tris + ' tris | Minimap=BG',
           '  Speeds/Rates: WepStep=' + r.wepStep + 's | DPS=' + r.dps + ' (Max ' + r.maxHit + ') | Bag=' + r.bagUsed + '/28 | GP=' + r.gold.toLocaleString() + ' | Signposts=' + r.signpostsCount + (r.blockedSigns.length ? (' (BLOCKED:' + r.blockedSigns.join(',') + ')') : '')
         ];
-        if (r.qa) lines.push('  Interactive QA [' + r.qa.checked.join(', ') + ']: ' + (r.qa.issues.length ? ('FAIL (' + r.qa.issues.length + ' issues) -> ' + r.qa.issues.join(' | ')) : 'PASS (0 issues)'));
+        if (r.qa) {
+          lines.push('  Tested Features: ' + ((r.qa.testedFeatures && r.qa.testedFeatures.length) ? r.qa.testedFeatures.join(', ') : r.qa.checked.join(', ')));
+          lines.push('  Interactive QA [' + r.qa.checked.join(', ') + ']: ' + (r.qa.issues.length ? ('FAIL (' + r.qa.issues.length + ' issues) -> ' + r.qa.issues.join(' | ')) : 'PASS (0 issues)'));
+        }
         if (r.errors.length) lines.push('  Runtime Errors: ' + r.errors.join(' ;; '));
         return { ok: true, tabUrl: gameTabUrl, stops: [r], images: [], formatted: lines.join('\n') };
       }
     }
     const res = await withTimeout(chrome.runtime.sendMessage({
       type: 'HANS_RUN_GAME_PLAYTEST',
-      options: { mode: isCreator ? 'creator' : (isExplore ? 'explore' : (isTour ? 'tour' : 'single')), stops, capture: wantCapture, switchTab, classicMode, runQa, creatorOpts, maxImages: Math.min(5, Math.max(1, stops.length)) }
+      options: { mode: isCreator ? 'creator' : (isExplore ? 'explore' : (isTour ? 'tour' : 'single')), stops, capture: wantCapture, noTabs, silent: noTabs, featureSpec, switchTab, classicMode, runQa, creatorOpts, maxImages: Math.min(5, Math.max(1, stops.length)) }
     }).catch(e => ({ ok: false, error: String(e && e.message || e) })), timeoutMs, { ok: false, error: 'Playtest timed out.' });
     if (userExternalTabId) { try { await chrome.tabs.update(userExternalTabId, { active: true }); } catch (_) {} }
     if (runQa && !isCreator && res && res.ok && Array.isArray(res.stops) && typeof chrome !== 'undefined' && chrome.tabs && chrome.scripting) {
@@ -1097,7 +1135,7 @@
       buildAuditPacket(rec).catch(e => 'TPL_HANDLERS: ERROR(' + String(e && e.message || e) + ')'),
       buildCleanupPacket(rec).catch(e => 'DEBT_MARKERS: ERROR(' + String(e && e.message || e) + ')'),
       buildGameBalanceAudit().catch(e => 'BALANCE_FINDINGS: ERROR(' + String(e && e.message || e) + ')'),
-      runLivePlaytest('current qa').catch(e => ({ ok: false, error: String(e && e.message || e) }))
+      runLivePlaytest('current qa no_snap').catch(e => ({ ok: false, error: String(e && e.message || e) }))
     ]);
     const sav = buildSaveCompatAudit();
     const dom = buildDomainAudit();
@@ -1144,16 +1182,17 @@
 
   async function updateAndComparePerfBaselines(formattedReport) {
     const txt = String(formattedReport || '');
-    const re = /- Zone \[([a-z0-9_]+)\s*\([^)]+\)[^\]]*\]:\s*FPS=([\d.]+)\s*\(avg\s*([\d.]+)ms,\s*p95\s*([\d.]+)ms[^)]*\)\s*\|\s*WebGL=(\d+)\s*calls,\s*(\d+)\s*tris/gi;
+    const re = /- Zone \[([a-z0-9_]+)\s*\([^)]+\)[^\]]*\]:\s*FPS=(?:([\d.]+)\s*\(avg\s*([\d.]+)ms,\s*p95\s*([\d.]+)ms[^)]*\)|BG)\s*\|\s*WebGL=(\d+)\s*calls,\s*(\d+)\s*tris/gi;
     const base = await loadPerfBaselines();
     const isQaSweep = /Interactive QA\b/i.test(txt);
     const notes = [];
     let m, dirty = false;
     while ((m = re.exec(txt)) !== null) {
-      const zone = m[1], fps = Number(m[2]), avgMs = Number(m[3]), p95Ms = Number(m[4]), dc = Number(m[5]), tri = Number(m[6]);
+      const zone = m[1], isBgFps = !m[2], skipFps = isQaSweep || isBgFps;
+      const fps = isBgFps ? 0 : Number(m[2]), avgMs = isBgFps ? 0 : Number(m[3]), p95Ms = isBgFps ? 0 : Number(m[4]), dc = Number(m[5]), tri = Number(m[6]);
       const prev = base[zone];
       if (!prev) {
-        if (!isQaSweep) {
+        if (!skipFps) {
           base[zone] = { fps, avgMs, p95Ms, dc, tri, ts: new Date().toISOString().slice(0, 16) };
           dirty = true;
           notes.push(zone + ':NEW_BASE(' + fps + 'fps,DC=' + dc + ')');
@@ -1164,24 +1203,24 @@
         } else {
           notes.push(zone + ':QA_OK(DC=' + dc + ')');
         }
-      } else if (prev.qaOnly && !isQaSweep) {
+      } else if (prev.qaOnly && !skipFps) {
         base[zone] = { fps, avgMs, p95Ms, dc, tri, ts: new Date().toISOString().slice(0, 16) };
         dirty = true;
         notes.push(zone + ':NEW_BASE(' + fps + 'fps,DC=' + dc + ')');
       } else {
         const dcSpike = prev.dc > 0 && dc > Math.ceil(prev.dc * 1.25);
         const triSpike = prev.tri > 0 && tri > Math.ceil(prev.tri * 1.30);
-        const fpsDrop = !isQaSweep && !prev.qaOnly && prev.fps >= 12 && fps < +(prev.fps * 0.65).toFixed(1);
-        const improved = !isQaSweep && !prev.qaOnly && fps > +(prev.fps * 1.15).toFixed(1) && dc <= prev.dc && (!prev.tri || tri <= Math.ceil(prev.tri * 1.05));
+        const fpsDrop = !skipFps && !prev.qaOnly && prev.fps >= 12 && fps < +(prev.fps * 0.65).toFixed(1);
+        const improved = !skipFps && !prev.qaOnly && fps > +(prev.fps * 1.15).toFixed(1) && dc <= prev.dc && (!prev.tri || tri <= Math.ceil(prev.tri * 1.05));
         if (improved) {
           base[zone] = { fps, avgMs, p95Ms, dc, tri, ts: new Date().toISOString().slice(0, 16) };
           dirty = true;
           notes.push(zone + ':IMPROVED(' + prev.fps + '->' + fps + 'fps)');
         } else if (dcSpike || triSpike || fpsDrop) {
-          const fpsPart = (isQaSweep || prev.qaOnly) ? '' : ('fps ' + fps + ' vs ' + prev.fps + ', ');
+          const fpsPart = (skipFps || prev.qaOnly) ? '' : ('fps ' + fps + ' vs ' + prev.fps + ', ');
           notes.push(zone + ':PERF_WARN(' + fpsPart + 'DC ' + dc + ' vs ' + prev.dc + (triSpike ? ', TRI ' + tri + ' vs ' + prev.tri : '') + ')');
         } else {
-          notes.push(zone + (isQaSweep ? ':QA_OK(DC=' + dc + ')' : ':OK(' + fps + 'fps/DC=' + dc + ')'));
+          notes.push(zone + (skipFps ? ':QA_OK(DC=' + dc + ')' : ':OK(' + fps + 'fps/DC=' + dc + ')'));
         }
       }
     }
@@ -1215,6 +1254,10 @@
     }
     if (dprOverrides > 0) issues.push('WEBGL_RAW_DPR:' + dprOverrides);
     if (shadowOn > 0) issues.push('WEBGL_SHADOWS_ON:' + shadowOn);
+    const rigSrc = files['world_25d/world_25d_rig.js'] || '';
+    if (rigSrc && (!/\bfunction\s+buildHeroRig\b/.test(rigSrc) || !/\bfunction\s+updateHeroFrame\b/.test(rigSrc) || !/\bfunction\s+initRig\b/.test(rigSrc))) {
+      issues.push('RIG_CORE_FNS_MISSING');
+    }
     const relaySrc = files['cloudflare_worker/worker.mjs'] || '';
     const hasRelay = Boolean(relaySrc);
     const hasRelayDo = !hasRelay || /export\s+class\s+RoomSimulatorDO\b/.test(relaySrc);
@@ -1435,6 +1478,14 @@
       }
     }
     const idx = buildWorkspaceIndex();
+    const extFnsByFile = new Map();
+    for (const s of idx.symbols) {
+      if (s.kind !== 'function' || !changed.includes(s.file) || !/^hans_extension\/.*\.js$/i.test(s.file)) continue;
+      const bag = extFnsByFile.get(s.file) || new Set();
+      if (bag.has(s.name)) reasons.push('EXT_DUPLICATE_DECLS[' + s.file + ':' + s.name + ']');
+      bag.add(s.name);
+      extFnsByFile.set(s.file, bag);
+    }
     const postFns = new Set(idx.symbols.filter(s => s.kind === 'function').map(s => s.name + '@' + s.file));
     if (o.preFns instanceof Set) {
       const allowRm = o.allowRm instanceof Set ? o.allowRm : new Set();
@@ -1521,7 +1572,10 @@
       { name: 'AllPathsUnified7GateAndQa', ok: (ap.match(/await\s+runUnifiedPostApplyVerification\(/g) || []).length === 3 && /current qa no_snap/.test(ap) && /GAME_TAB_CRASH_OR_HANG/.test(ap), detail: '3-paths-unified-7gate+qa+crash-guard' },
       { name: 'ZeroInnerTextReflowInBridge', ok: !/lastUserEl\.innerText|box\.innerText/.test(cb) && /FENCE_RE/.test(cb), detail: 'zero-reflow-packet-reads' },
       { name: 'TaskModeRolloverAndVisualStudio', ok: /isTaskModeActive/.test(cb) && /isUiControl/.test(cb) && /isConversationNavItem/.test(cb) && /rotateGeminiToFreshTaskChat/.test(ap) && /evaluateConversationLength/.test(ap) && /critiqueCharacterVisualSheet/.test(ap) && /captureCharacterVisualSheet/.test(dg) && (!ag || /"planState"/.test(ag)), detail: 'task-mode-rollover+sidenav-guard+planState+visual-sheet' },
-      { name: 'AdaptiveSituationAndRefreshRecovery', ok: /unansweredUserTail/.test(cb) && /errorBanner/.test(cb) && /inspectGeminiTabVisualHealth/.test(ap) && /diagnoseAndAdaptGeminiSituation/.test(ap) && /inspectAndResumeHydratedTab/.test(ap) && /narrateHansSituation/.test(ap) && /isRotStopped/.test(ap) && /hardReloadingTabId/.test(ap), detail: 'black-screen+refresh+stop-guard+narration' }
+      { name: 'AdaptiveSituationAndRefreshRecovery', ok: /unansweredUserTail/.test(cb) && /errorBanner/.test(cb) && /inspectGeminiTabVisualHealth/.test(ap) && /diagnoseAndAdaptGeminiSituation/.test(ap) && /inspectAndResumeHydratedTab/.test(ap) && /narrateHansSituation/.test(ap) && /isRotStopped/.test(ap) && /hardReloadingTabId/.test(ap), detail: 'black-screen+refresh+stop-guard+narration' },
+      { name: 'VisualPerceptionSurfaceResetAndStepBoundary', ok: /pContrastRatio/.test(ap) && /pDarkRatio/.test(ap) && /executeVerifiedGeminiTabRecovery/.test(ap) && /raceTabOp/.test(ap) && /stepJustCompleted/.test(ap) && /eternal_watchdog_guard/.test(ap) && !/!\s*domAlive\s*&&\s*\(\s*vis\.visualBlack/.test(ap) && /HANS_CHAT_RECOVER_UI_ANOMALY/.test(cb) && /screenAnomaly/.test(cb), detail: '9zone-vision+surface-reset+step-boundary+ui-healer' },
+      { name: 'HmrAutoRollbackAndOfflinePyGuard', ok: /onHmrErr/.test(co) && /exportCheck/.test(co) && /PYTHON STRUCTURAL GUARD/.test(co) && /EXT_DUPLICATE_DECLS/.test(dg), detail: 'hmr-rollback+py-offline-guard+ext-dup-check' },
+      { name: 'PerpetualSelfAnalysisAndCrossChatContinuity', ok: /analyzeHansOpportunities/.test(ap) && /buildSelfAuditReport/.test(ap) && /verifiedFindings/.test(ap) && /passNumber/.test(ap) && /self_audit/.test(dg) && (!ag || /"verifiedFindings"/.test(ag)), detail: 'self-audit+opportunities+cross-chat-findings+pass-counter' }
     ];
     const passed = checks.filter(c => c.ok).length;
     const failed = checks.filter(c => !c.ok).map(c => c.name + '(' + c.detail + ')');

@@ -4602,6 +4602,13 @@ function syncSovereignVocationWeaponsWiki() {
   window.HISCORES_CATEGORIES_CATALOG = [
     { id: 'overall', group: 'progression', icon: '👑', name: 'Overall Total Level', unit: 'Total Lvl' },
     { id: 'power_rating', group: 'progression', icon: '⚡', name: 'Power Rating (CP)', unit: 'CP' },
+    { id: 'total_kills', group: 'progression', icon: '⚔️', name: 'Total Kills', unit: 'Kills' },
+    { id: 'boss_kills', group: 'progression', icon: '👑', name: 'Boss Kills', unit: 'Kills' },
+    { id: 'pvp_kills', group: 'pvp', icon: '🗡️', name: 'PvP & Duel Kills', unit: 'Kills' },
+    { id: 'gambling_winnings', group: 'economy', icon: '🎰', name: 'Total Gambling Winnings', unit: 'GP Won' },
+    { id: 'poker_winnings', group: 'economy', icon: '🃏', name: 'Poker Winnings', unit: 'GP Won' },
+    { id: 'blackjack_winnings', group: 'economy', icon: '🂡', name: 'Blackjack Winnings', unit: 'GP Won' },
+    { id: 'roulette_winnings', group: 'economy', icon: '🎡', name: 'Roulette Winnings', unit: 'GP Won' },
     { id: 'pvp_pickpockets', group: 'pvp', icon: '🗝️', name: 'PvP Pickpockets', unit: 'Steals' },
     { id: 'outer_kills', group: 'pvp', icon: '💀', name: 'Outer Marches Kills', unit: 'Kills' },
     { id: 'bounties_claimed', group: 'pvp', icon: '🩸', name: 'Bounties Claimed', unit: 'Bounties' },
@@ -6122,6 +6129,7 @@ function processIncomingRelayEnvelope(raw) {
       if (state.bountyState && typeof window.refreshFrontierBountyRadar === 'function') window.refreshFrontierBountyRadar();
     }
   } else if (msg.evtType === 'CHAT' && msg.payload?.text && typeof state !== 'undefined' && Array.isArray(state.logs)) {
+    if (msg.payload.source === 'discord' && Number(msg.ts || 0) > (window._rsLastDiscordChatTs || 0)) window._rsLastDiscordChatTs = Number(msg.ts);
     state.logs.push({ time: new Date().toTimeString().split(' ')[0], chan: msg.payload.chan || 'general', text: msg.payload.text });
     if (state.logs.length > 80) state.logs.shift();
     if (state.activeTab === 'chat' && typeof renderActiveTab === 'function') renderActiveTab();
@@ -6176,8 +6184,9 @@ if (typeof window !== 'undefined') window.isRuneStoneLocalDevOrigin = isRuneSton
 function connectCloudRelay(urlOverride) {
   clearTimeout(window._rsWsReconnectTimer);
   const cfg = window.getCloudRelayConfig();
+  const isFileProtocol = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
   const rawUrl = (urlOverride !== undefined ? urlOverride : cfg.url || '').trim();
-  if (!rawUrl) { window.disconnectCloudRelay(false); return false; }
+  if (!rawUrl || isFileProtocol || /^file:/i.test(rawUrl)) { window.disconnectCloudRelay(false); return false; }
   const lowUrl = rawUrl.toLowerCase();
   if (!lowUrl.startsWith('wss://') && !lowUrl.startsWith('ws://')) {
     window._rsRelayMeta.lastErr = 'Relay URL must start with wss:// or ws://';
@@ -6258,28 +6267,97 @@ function initLiveMultiplayerSyncEngine() {
   }
   window.broadcastWorldEvent = broadcastWorldEvent;
   const getWorkerHttpBase = () => {
-    const u = String(window.getCloudRelayConfig().url || '').trim();
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return '';
+    const isNonWorkerScheme = (val) => /^(?:file|about|blob|data|chrome|chrome-extension|javascript):/i.test(String(val || '').trim());
+    let raw = '';
+    try {
+      raw = String(localStorage.getItem('runestone_worker_http_url_v1') || '').trim();
+      if (isNonWorkerScheme(raw)) {
+        raw = '';
+        try { localStorage.removeItem('runestone_worker_http_url_v1'); } catch (_rmErr) {}
+      }
+    } catch (e) {}
+    const relayUrl = String((typeof window.getCloudRelayConfig === 'function' ? window.getCloudRelayConfig()?.url : '') || '').trim();
+    const digestUrl = String(window._rsDigestWorkerUrl || '').trim();
+    const candidates = [raw, relayUrl, digestUrl];
+    const u = candidates.find((item) => item && !isNonWorkerScheme(item) && /^(?:https?:\/\/|wss?:\/\/)/i.test(item)) || '';
+    if (!u) return '';
     const isHttpsPage = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
+    if (/^https?:\/\//i.test(u)) {
+      if (isHttpsPage && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(u)) return '';
+      return u.replace(/\/(?:ws|party\/[^?]*|api\/.*)$/i, '').replace(/\/+$/, '');
+    }
     if (!/^wss?:\/\//i.test(u)) return '';
     if (isHttpsPage && /^ws:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(u)) return '';
-    return u.replace(/^wss:/i, 'https:').replace(/^ws:/i, isHttpsPage ? 'https:' : 'http:').replace(/\/(?:ws|party\/[^?]*).*$/i, '');
+    return u.replace(/^wss:/i, 'https:').replace(/^ws:/i, isHttpsPage ? 'https:' : 'http:').replace(/\/(?:ws|party\/[^?]*).*$/i, '').replace(/\/+$/, '');
   };
-  window.cloudAuthLoginOrRegister = async function (username, password, mode = 'login') {
+  window.getRuneStoneWorkerHttpBase = getWorkerHttpBase;
+  window.cloudAuthLoginOrRegister = async function (username, password, mode = 'login', extraOpts = {}) {
     const httpBase = getWorkerHttpBase(); if (!httpBase) return { ok: false, unconfigured: true };
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const tid = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
     try {
       let saveObj = {};
       try { const rawS = JSON.parse(localStorage.getItem('runestone_save_v2') || '{}'); if (rawS && typeof rawS === 'object' && !Array.isArray(rawS)) saveObj = rawS; } catch (e) {}
-      const res = await fetch(`${httpBase}/api/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, mode, saveData: saveObj }), ...(ctrl ? { signal: ctrl.signal } : {}) });
+      const opts = (extraOpts && typeof extraOpts === 'object') ? extraOpts : {};
+      const recoveryEmail = String(opts.recoveryEmail || opts.recovery_email || opts.email || '').trim().slice(0, 120);
+      const authPayload = { username, password, mode, saveData: saveObj };
+      if (recoveryEmail) authPayload.recoveryEmail = recoveryEmail;
+      const res = await fetch(`${httpBase}/api/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(authPayload), ...(ctrl ? { signal: ctrl.signal } : {}) });
       const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
       if (data?.ok && data.sessionToken) {
         window._rsCloudSessionToken = data.sessionToken;
         try { localStorage.setItem('runestone_cloud_session_token_v1', data.sessionToken); } catch (e) {}
       }
+      if (data?.ok && data.hiscore && typeof data.hiscore === 'object' && typeof state !== 'undefined' && state) {
+        const hsKey = String(data.hiscore.username_key || data.username || username || '').trim().toLowerCase();
+        if (hsKey) {
+          if (!state.hiscoresBoard || typeof state.hiscoresBoard !== 'object') state.hiscoresBoard = {};
+          const prevHs = state.hiscoresBoard[hsKey] || {};
+          const rawSkills = (data.hiscore.skills_json && typeof data.hiscore.skills_json === 'object') ? data.hiscore.skills_json : {};
+          const ext = (rawSkills._rs_metrics && typeof rawSkills._rs_metrics === 'object') ? rawSkills._rs_metrics : {};
+          const cleanSkills = Object.assign({}, rawSkills);
+          delete cleanSkills._rs_metrics;
+          state.hiscoresBoard[hsKey] = Object.assign({}, prevHs, {
+            name: data.hiscore.display_name || data.username || username || prevHs.name || hsKey,
+            race: ext.race || prevHs.race || 'nord',
+            combatLevel: Number(data.hiscore.combat_level ?? prevHs.combatLevel ?? 3),
+            overall: Number(data.hiscore.total_level ?? prevHs.overall ?? 21),
+            overallXp: Number(data.hiscore.total_xp ?? prevHs.overallXp ?? 0),
+            power_rating: Number(ext.power_rating ?? prevHs.power_rating ?? 0),
+            pvp_pickpockets: Number(ext.pvp_pickpockets ?? prevHs.pvp_pickpockets ?? 0),
+            pvpPickpocketGold: Number(ext.pvpPickpocketGold ?? prevHs.pvpPickpocketGold ?? 0),
+            outer_kills: Number(ext.outer_kills ?? prevHs.outer_kills ?? 0),
+            duels_won: Number(ext.duels_won ?? prevHs.duels_won ?? 0),
+            pet_battles_won: Number(ext.pet_battles_won ?? prevHs.pet_battles_won ?? 0),
+            boss_floors: Number(ext.boss_floors ?? prevHs.boss_floors ?? 0),
+            rebirths: Number(ext.rebirths ?? prevHs.rebirths ?? 0),
+            abyssal_gates: Number(ext.abyssal_gates ?? prevHs.abyssal_gates ?? 0),
+            collections: Number(ext.collections ?? prevHs.collections ?? 0),
+            shipwright: Number(ext.shipwright ?? prevHs.shipwright ?? 0),
+            boss_kills: Number(data.hiscore.boss_kills ?? prevHs.boss_kills ?? 0),
+            bounties_claimed: Number(data.hiscore.bounty_kills ?? prevHs.bounties_claimed ?? 0),
+            pvp_kills: Number(data.hiscore.pvp_kills ?? prevHs.pvp_kills ?? 0),
+            skills: Object.keys(cleanSkills).length > 0 ? cleanSkills : (prevHs.skills || {}),
+            updatedAt: Date.now()
+          });
+          try { localStorage.setItem('runestone_hiscores_v1', JSON.stringify(state.hiscoresBoard)); } catch (e) {}
+        }
+      }
       if (data?.ok && data.profile?.save_json && typeof data.profile.save_json === 'object' && !Array.isArray(data.profile.save_json) && Object.keys(data.profile.save_json).length > 0) {
         const merged = Object.assign({}, data.profile.save_json, { stageMode: data.profile.stage_mode || data.profile.save_json.stageMode, playerTileX: data.profile.gx ?? data.profile.save_json.playerTileX, playerTileY: data.profile.gy ?? data.profile.save_json.playerTileY });
         try { localStorage.setItem('runestone_save_v2', JSON.stringify(merged)); } catch (e) {}
+        try {
+          const accKey = String(data.username || username || '').trim().toLowerCase();
+          if (accKey) {
+            const rawAccs = JSON.parse(localStorage.getItem('runestone_accounts_v2') || '{}');
+            if (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs)) {
+              const prevAcc = rawAccs[accKey] || { username: data.username || username || accKey, password: '' };
+              rawAccs[accKey] = Object.assign({}, prevAcc, { username: data.username || prevAcc.username, saveData: merged, _fromCloud: true });
+              localStorage.setItem('runestone_accounts_v2', JSON.stringify(rawAccs));
+            }
+          }
+        } catch (e) {}
         if (typeof loadGameStateFromStorage === 'function') loadGameStateFromStorage();
         if (data.claimedDelta?.ticks > 0) processIncomingRelayEnvelope({ type: 'OFFLINE_SIM_FLUSH', delta: data.claimedDelta });
       }
@@ -6293,18 +6371,71 @@ function initLiveMultiplayerSyncEngine() {
     const cmb = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3 };
     const uName = String(state.activeAccountUser || state.identity?.name || '').trim();
     if (!uName) return null;
-    let saveObj = {}; try { saveObj = JSON.parse(localStorage.getItem('runestone_save_v2') || '{}'); } catch (e) {}
+    let saveObj = {};
+    try {
+      saveObj = JSON.parse(localStorage.getItem('runestone_save_v2') || '{}');
+    } catch (e) { saveObj = {}; }
+    if ((!saveObj || typeof saveObj !== 'object' || Array.isArray(saveObj) || Object.keys(saveObj).length === 0) && typeof saveGameStateToStorage === 'function') {
+      try {
+        saveGameStateToStorage(true);
+        saveObj = JSON.parse(localStorage.getItem('runestone_save_v2') || '{}');
+      } catch (_sErr) {}
+    }
+    if (typeof syncGlobalHiscoresLedger === 'function') {
+      try { syncGlobalHiscoresLedger(false); } catch (e) {}
+    }
+    let hiscoreObj = (window._rsPendingHiscorePayload && typeof window._rsPendingHiscorePayload === 'object' && !Array.isArray(window._rsPendingHiscorePayload))
+      ? Object.assign({}, window._rsPendingHiscorePayload)
+      : null;
+    if (!hiscoreObj && state.skills && typeof state.skills === 'object') {
+      let totLvl = 0, totXp = 0;
+      const skillMap = {};
+      (typeof SKILLS_LIST !== 'undefined' ? SKILLS_LIST : []).forEach((s) => {
+        const lv = state.skills[s.id]?.level || 1;
+        const xp = Math.floor(state.skills[s.id]?.xp || 0);
+        totLvl += lv;
+        totXp += xp;
+        skillMap[s.id] = { level: lv, xp };
+      });
+      const pStats = state.pvpStats || {};
+      const bossTotal = state.bossKills ? Object.values(state.bossKills).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+      hiscoreObj = {
+        combat_level: cmb.combatLevel || 3,
+        total_level: totLvl > 0 ? totLvl : 21,
+        total_xp: totXp,
+        boss_kills: Number(bossTotal) || 0,
+        bounty_kills: Math.max(Number(pStats.bountiesClaimed) || 0, Number(state.stage?.bountyKills) || 0),
+        pvp_kills: (Number(pStats.outerMarchesKills) || 0) + (Number(pStats.duelsWon) || 0),
+        skills_json: Object.assign({}, skillMap, { _rs_metrics: { race: state.identity?.race || 'nord' } })
+      };
+    }
+    const boardEntry = state.hiscoresBoard?.[uName.toLowerCase()];
+    const fallbackTotalLevel = Number.isFinite(Number(boardEntry?.overall)) ? Number(boardEntry.overall) : 21;
+    const fallbackTotalXp = Number.isFinite(Number(boardEntry?.overallXp)) ? Number(boardEntry.overallXp) : 0;
+    const resolvedPartyId = state.partyId || state.party?.id || null;
+    const resolvedClanName = state.clan?.name || state.identity?.clan || null;
+    const normalizedSave = (saveObj && typeof saveObj === 'object' && !Array.isArray(saveObj) && Object.keys(saveObj).length > 0)
+      ? Object.assign({}, saveObj, { savedAt: Number.isFinite(Number(saveObj.savedAt)) ? Number(saveObj.savedAt) : Date.now() })
+      : saveObj;
+    const isLogoutFlag = Boolean(opts.isLogout);
+    const keepaliveFlag = Boolean(opts.keepalive || isLogoutFlag);
     const body = {
       username: uName,
       roomKey, prevRoomKey: window._rsLastCloudSavedRoom || roomKey, stageMode: state.stage?.mode || 'calderon',
       gx: state.stage?.playerTile?.x ?? 66, gy: state.stage?.playerTile?.y ?? 66,
-      combatLevel: cmb.combatLevel || 3, autoActionMode: state.autoActionMode || 0,
-      isLogout: Boolean(opts.isLogout), simActive: Boolean((state.autoActionMode || 0) > 0 || ['monster', 'boss', 'dungeon_contract', 'abyssal_gate'].includes(state.stage?.mode)),
-      actor: { race: state.identity?.race || 'nord', gender: state.identity?.gender || 'male', style: state.loadout?.style || 'melee', weaponTier: state.loadout?.weapon?.tier || 1, armorTier: state.loadout?.armor?.tier || 1, hp: state.combat?.hp || 1000, maxHp: state.combat?.maxHp || 1000, maxHit: tel.maxHit || 18, atkIntervalMs: Math.round((tel.atkSpeedSec || 2.2) * 1000), activeSkill: state.loadout?.style || 'melee' },
-      saveData: saveObj
+      combatLevel: cmb.combatLevel || 3,
+      totalLevel: hiscoreObj?.total_level ?? fallbackTotalLevel,
+      totalXp: hiscoreObj?.total_xp ?? fallbackTotalXp,
+      autoActionMode: state.autoActionMode || 0,
+      partyId: resolvedPartyId,
+      clanName: resolvedClanName,
+      isLogout: isLogoutFlag, simActive: Boolean(!isLogoutFlag && ((state.autoActionMode || 0) > 0 || ['monster', 'boss', 'dungeon_contract', 'abyssal_gate'].includes(state.stage?.mode))),
+      actor: { race: state.identity?.race || 'nord', gender: state.identity?.gender || 'male', style: state.loadout?.style || 'melee', weaponTier: state.loadout?.weapon?.tier || 1, armorTier: state.loadout?.armor?.tier || 1, hp: state.combat?.hp || 1000, maxHp: state.combat?.maxHp || 1000, maxHit: tel.maxHit || 18, atkIntervalMs: Math.round((tel.atkSpeedSec || 2.2) * 1000), activeSkill: state.loadout?.style || 'melee', partyId: resolvedPartyId },
+      saveData: normalizedSave,
+      ...(hiscoreObj ? { hiscore: hiscoreObj } : {})
     };
     window._rsLastCloudSavedRoom = roomKey;
-    const useAbort = !opts.keepalive && typeof AbortController !== 'undefined';
+    const useAbort = !keepaliveFlag && typeof AbortController !== 'undefined';
     const ctrl = useAbort ? new AbortController() : null;
     const tid = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
     try {
@@ -6313,9 +6444,25 @@ function initLiveMultiplayerSyncEngine() {
       const authTok = window._rsCloudSessionToken || storedTok;
       const saveHeaders = { 'Content-Type': 'application/json' };
       if (authTok) { saveHeaders['X-RS-Token'] = authTok; body.sessionToken = authTok; }
-      const res = await fetch(`${httpBase}/api/save`, { method: 'POST', headers: saveHeaders, body: JSON.stringify(body), keepalive: Boolean(opts.keepalive), ...(ctrl ? { signal: ctrl.signal } : {}) });
+      const res = await fetch(`${httpBase}/api/save`, { method: 'POST', headers: saveHeaders, body: JSON.stringify(body), keepalive: keepaliveFlag, ...(ctrl ? { signal: ctrl.signal } : {}) });
       if (res.status === 401) { window._rsCloudSessionToken = ''; try { localStorage.removeItem('runestone_cloud_session_token_v1'); } catch (e) {} }
-      return await res.json().catch(() => null);
+      const parsed = await res.json().catch(() => null);
+      if (res.ok && parsed?.ok) {
+        if (hiscoreObj) window._rsPendingHiscorePayload = null;
+        try {
+          const accKey = uName.toLowerCase();
+          const parsedAccs = JSON.parse(localStorage.getItem('runestone_accounts_v2') || '{}');
+          const rawAccs = (parsedAccs && typeof parsedAccs === 'object' && !Array.isArray(parsedAccs)) ? parsedAccs : {};
+          if (accKey) {
+            const existingAcc = (rawAccs[accKey] && typeof rawAccs[accKey] === 'object' && !Array.isArray(rawAccs[accKey]))
+              ? rawAccs[accKey]
+              : { username: uName, password: '' };
+            rawAccs[accKey] = Object.assign({}, existingAcc, { username: existingAcc.username || uName, saveData: normalizedSave, updatedAt: Date.now(), _fromCloud: true });
+            localStorage.setItem('runestone_accounts_v2', JSON.stringify(rawAccs));
+          }
+        } catch (_qErr) {}
+      }
+      return parsed;
     } catch (e) { return null; } finally { if (tid) clearTimeout(tid); }
   };
   if (!window._rsCloudUnloadBound && typeof window.addEventListener === 'function') {
@@ -6328,7 +6475,8 @@ function initLiveMultiplayerSyncEngine() {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushHandoff(); });
   }
   const cfg = window.getCloudRelayConfig();
-  if (cfg.autoConnect && cfg.url && !window._rsWsRelay) window.connectCloudRelay(cfg.url);
+  const isFileOrigin = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+  if (!isFileOrigin && cfg.autoConnect && cfg.url && !/^file:/i.test(String(cfg.url).trim()) && !window._rsWsRelay) window.connectCloudRelay(cfg.url);
   if (!window._rsPresenceHeartbeatTimer) {
     window._rsPresenceHeartbeatTimer = setInterval(() => {
       if (typeof state === 'undefined' || !state.charCreated) return;

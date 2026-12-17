@@ -75,8 +75,8 @@
     if (el.id && /^[a-zA-Z][\w-]*$/.test(el.id)) return '#' + el.id;
     const escAttr = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     const role = el.getAttribute('role'), aria = el.getAttribute('aria-label');
+    if (el.getAttribute('contenteditable') === 'true') return el.tagName.toLowerCase() + '[contenteditable="true"]' + (role ? ('[role="' + escAttr(role) + '"]') : '') + (aria ? ('[aria-label="' + escAttr(aria) + '"]') : '');
     if (role && aria) return el.tagName.toLowerCase() + '[role="' + escAttr(role) + '"][aria-label="' + escAttr(aria) + '"]';
-    if (el.getAttribute('contenteditable') === 'true') return el.tagName.toLowerCase() + '[contenteditable="true"]' + (role ? ('[role="' + escAttr(role) + '"]') : '');
     const parts = [];
     let cur = el;
     for (let d = 0; cur && cur.nodeType === 1 && d < 4; d++, cur = cur.parentElement) {
@@ -141,6 +141,113 @@
 
   let _chatCacheDirty = true, _cachedChatState = null, _lastDomMutAt = 0;
   const FENCE_RE = new RegExp('\x60\x60\x60', 'g');
+  const GEMINI_VALID_ROUTE_RE = /^\/(?:u\/\d+\/)?(?:app|agents?)(?:\/|$)/i;
+  const GEMINI_SLUG_PATH_RE = /\/(?:app|agents?)\/[a-z0-9_-]{6,}/i;
+  const isGeminiAgentRoute = () => /^(?:\/u\/\d+)?\/agents?(?:\/|$)/i.test(location.pathname || '') || /[?&](?:mode|tab)=agents?\b/i.test(location.search || '');
+  const isSavedChatHistoryEl = (el) => Boolean(el && el.closest('conversations-list, recent-conversations, [class*="conversations-list" i], [class*="conversation-items" i], [class*="chat-history" i], [data-test-id*="conversation" i], [data-test-id*="history" i], [data-test-id*="recent" i], model-response, user-query, agent-response, agent-user-query, pre, code-block'));
+  const findGeminiAgentNavTab = (requireVisible) => {
+    const cands = Array.from(document.querySelectorAll('side-nav-action-button a, side-nav-action-button button, side-nav-action-button [role="button"], a[href*="/agent" i], [data-test-id*="agent" i], mat-sidenav a, mat-sidenav button, bard-sidenav a, bard-sidenav button, side-nav a, side-nav button, nav a, nav button, aside a, aside button, [role="navigation"] a, [role="navigation"] button'));
+    for (const rawEl of cands) {
+      const el = (rawEl.tagName === 'A' || rawEl.tagName === 'BUTTON') ? rawEl : (rawEl.querySelector('a, button') || rawEl);
+      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true' || isSavedChatHistoryEl(el)) continue;
+      const href = String(el.getAttribute('href') || '').trim();
+      if (/\/app\/[a-z0-9_-]{6,}/i.test(href) || /^https?:\/\/(?!gemini\.google\.com\b)/i.test(href)) continue;
+      const testId = String(el.getAttribute('data-test-id') || rawEl.getAttribute('data-test-id') || el.closest('[data-test-id]')?.getAttribute('data-test-id') || '').trim();
+      const aria = String(el.getAttribute('aria-label') || el.getAttribute('mattooltip') || '').replace(/\s+/g, ' ').trim();
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      const hitHref = Boolean(href && /^(?:https:\/\/gemini\.google\.com)?(?:\/u\/\d+)?\/agents?(?:\/|[?#]|$)/i.test(href));
+      const hitTestId = Boolean(testId && /\bagents?\b/i.test(testId) && !/conversation|history|recent/i.test(testId));
+      const hitTxt = /^(?:gemini\s+)?agents?(?:\s+(?:new|beta|preview|experimental))?$/i.test(txt);
+      const hitAria = /^(?:open\s+|switch\s+to\s+)?(?:gemini\s+)?agents?(?:\s+(?:new|beta|preview|tab|mode))?$/i.test(aria);
+      if (!hitHref && !hitTestId && !hitTxt && !hitAria) continue;
+      if (requireVisible && !document.hidden) {
+        const st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (st && (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+      }
+      return el;
+    }
+    return null;
+  };
+  const isGeminiAgentNavSelected = () => {
+    const navEl = findGeminiAgentNavTab(false);
+    if (!navEl) return false;
+    const host = navEl.closest('side-nav-action-button, mat-list-item, li') || navEl;
+    return [navEl, host].some(n => Boolean(n && (
+      n.getAttribute('aria-current') === 'page' ||
+      n.getAttribute('aria-current') === 'true' ||
+      n.getAttribute('aria-selected') === 'true' ||
+      n.getAttribute('aria-pressed') === 'true' ||
+      n.getAttribute('data-selected') === 'true' ||
+      n.hasAttribute('selected') ||
+      /\b(?:selected|active|is-active|activated|current|mat-mdc-list-item--activated)\b/i.test(String(n.className || ''))
+    )));
+  };
+  const findGeminiComposerInput = (inputSelector) => {
+    const isGoodInput = (el) => {
+      if (!el || el.disabled || el.readOnly || el.getAttribute('aria-disabled') === 'true') return false;
+      if (el.closest('mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"], pre, code-block')) return false;
+      if (!document.hidden && el.getBoundingClientRect) {
+        const st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (st && (st.display === 'none' || st.visibility === 'hidden')) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return false;
+      }
+      return true;
+    };
+    if (inputSelector) {
+      try {
+        const direct = document.querySelector(inputSelector);
+        if (isGoodInput(direct)) return direct;
+      } catch (e) {}
+    }
+    const pool = document.querySelectorAll('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], input-area-v2 textarea, rich-textarea textarea, [class*="agent" i] [contenteditable="true"], [class*="agent" i] textarea, [class*="composer" i] textarea, [class*="input-area" i] textarea, main textarea, [role="main"] textarea, chat-window textarea');
+    for (const c of pool) { if (isGoodInput(c)) return c; }
+    const near = findChatInputNear(document.activeElement);
+    return isGoodInput(near) ? near : null;
+  };
+  const readGeminiComposerText = (el) => {
+    if (!el) return '';
+    return String(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '')).trim();
+  };
+  const findGeminiSendButton = (el) => {
+    const okBtn = (b) => {
+      if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+      if (b.classList.contains('stop') || /stop/i.test(b.getAttribute('aria-label') || '')) return false;
+      if (b.closest('mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"], model-response, user-query, pre, code-block')) return false;
+      if (document.hidden) return true;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const std = Array.from(document.querySelectorAll('button[aria-label*="Send message" i], button.send-button:not(.stop), button[aria-label="Send" i], [data-test-id="send-button"]')).find(okBtn);
+    if (std) return std;
+    const scope = (el && el.closest && el.closest('input-area-v2, rich-textarea, form, [class*="input-area" i], [class*="composer" i], [class*="prompt" i], [class*="agent" i]')) || el?.parentElement?.parentElement?.parentElement || document;
+    return Array.from(scope.querySelectorAll('button, [role="button"]')).find(b => {
+      if (!okBtn(b) || b.getAttribute('aria-haspopup')) return false;
+      const lbl = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('mattooltip') || '') + ' ' + (b.getAttribute('data-test-id') || '')).replace(/\s+/g, ' ').trim();
+      if (/\b(?:stop|cancel|mic|voice|speech|listen|attach|upload|file|image|add|plus|tools|mode|model|close|clear|menu|history|new)\b/i.test(lbl)) return false;
+      const txt = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+      const iconEl = b.querySelector && b.querySelector('mat-icon, [data-mat-icon-name]');
+      const icon = iconEl ? String(iconEl.getAttribute('data-mat-icon-name') || iconEl.getAttribute('fonticon') || iconEl.textContent || '').trim().toLowerCase() : '';
+      return b.getAttribute('type') === 'submit'
+        || /^(?:send(?:\s+message)?|submit|start(?:\s+(?:agent|task|run))?|run(?:\s+(?:agent|task))?|assign|create\s+task)$/i.test(txt)
+        || /\b(?:send|submit|start\s+(?:agent|task)|run\s+agent)\b/i.test(lbl)
+        || ['send', 'arrow_upward', 'north'].includes(icon);
+    }) || null;
+  };
+  const queryGeminiModelEls = () => {
+    const std = Array.from(document.querySelectorAll('model-response'));
+    if (std.length > 0) return std;
+    return Array.from(document.querySelectorAll('agent-response, agent-turn, [data-test-id*="agent-response" i], [data-test-id*="model-response" i], [data-message-author-role="assistant"], message-content'))
+      .filter(el => !el.parentElement || !el.parentElement.closest('model-response, agent-response, agent-turn, [data-message-author-role="assistant"]'));
+  };
+  const queryGeminiUserEls = () => {
+    const std = Array.from(document.querySelectorAll('user-query'));
+    if (std.length > 0) return std;
+    return Array.from(document.querySelectorAll('agent-user-query, [data-test-id*="user-query" i], [data-test-id*="user-prompt" i], [data-message-author-role="user"]'))
+      .filter(el => !el.closest('mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"]'));
+  };
 
   const isRemoteGeminiStreaming = (scopeModel, scopeHasFooter) => {
     const isVisEl = (el) => {
@@ -155,24 +262,27 @@
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     };
-    const hasVisibleStop = Array.from(document.querySelectorAll('button.stop, [data-test-id="stop-button"], button[aria-label*="Stop" i], [role="button"][aria-label*="Stop" i]')).some(b => {
+    const hasVisibleStop = Array.from(document.querySelectorAll('button.stop, [data-test-id="stop-button"], [data-test-id*="stop-agent" i], [data-test-id*="pause-agent" i], button[aria-label*="Stop" i], button[aria-label*="Pause agent" i], [role="button"][aria-label*="Stop" i], rich-textarea button, input-area-v2 button, [class*="input-area" i] button, [class*="composer" i] button')).some(b => {
       if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
       if (b.closest('mat-sidenav, nav, aside, [role="navigation"], model-response')) return false;
-      const isExplicitStop = b.classList.contains('stop') || b.getAttribute('data-test-id') === 'stop-button';
+      const iconEl = b.querySelector && b.querySelector('mat-icon, [data-mat-icon-name]');
+      const iconName = iconEl ? String(iconEl.getAttribute('data-mat-icon-name') || iconEl.getAttribute('fonticon') || iconEl.textContent || '').trim().toLowerCase() : '';
+      const isExplicitStop = b.classList.contains('stop') || b.getAttribute('data-test-id') === 'stop-button' || iconName === 'stop' || iconName === 'stop_circle';
+      const lbl = String(b.getAttribute('aria-label') || b.getAttribute('mattooltip') || '').trim().toLowerCase();
+      const bad = /\b(listen|audio|read|mic|speech|video|hans|autopilot|sharing|record|dictat)\b/;
+      if (bad.test(lbl)) return false;
       if (!isExplicitStop) {
-        const lbl = String(b.getAttribute('aria-label') || b.getAttribute('mattooltip') || '').trim().toLowerCase();
         const rawT = String(b.textContent || '').trim();
         const txt = rawT.length <= 36 ? rawT.replace(/\s+/g, ' ').toLowerCase() : '';
-        const bad = /\b(listen|audio|read|mic|speech|video|hans|autopilot|sharing|record|dictat)\b/;
-        const lblMatch = Boolean(lbl && !bad.test(lbl) && /^stop(?:\s+(?:response|generating|generation|streaming|answering))?$/.test(lbl));
-        const txtMatch = Boolean(txt && !bad.test(txt) && /^stop(?:\s+(?:response|generating|generation|streaming|answering))?$/.test(txt));
+        const lblMatch = Boolean(lbl && /^(?:stop(?:\s+(?:response|generating|generation|streaming|answering|agent|task|run))?|pause\s+(?:agent|task))$/.test(lbl));
+        const txtMatch = Boolean(txt && !bad.test(txt) && /^(?:stop(?:\s+(?:response|generating|generation|streaming|answering|agent|task|run))?|pause\s+(?:agent|task))$/.test(txt));
         if (!lblMatch && !txtMatch) return false;
       }
       return isVisEl(b);
     });
     if (hasVisibleStop) return true;
     if (scopeModel && scopeHasFooter) return false;
-    const globalSpin = Array.from(document.querySelectorAll('[aria-busy="true"].streaming, .response-streaming')).some(isVisEl);
+    const globalSpin = Array.from(document.querySelectorAll('[aria-busy="true"].streaming, .response-streaming, pending-request, .generating-indicator, .agent-working, .agent-running, [data-test-id*="agent-working" i], [data-test-id*="agent-running" i], model-thoughts [aria-busy="true"], main mat-progress-bar[mode="indeterminate"], main mat-progress-spinner[mode="indeterminate"]')).some(isVisEl);
     if (globalSpin) return true;
     if (!scopeModel) return false;
     return Array.from(scopeModel.querySelectorAll('[aria-busy="true"], mat-progress-bar, mat-spinner')).some(el => !el.closest('.thinking-indicator') && isVisEl(el));
@@ -187,10 +297,9 @@
     let root = null;
     if (containerSelector) { try { root = document.querySelector(containerSelector); } catch (e) {} }
     root = root || document.querySelector('[role="log"], main') || document.body;
-    let modelEls = Array.from(document.querySelectorAll('model-response'));
-    if (modelEls.length === 0) modelEls = Array.from(document.querySelectorAll('[data-message-author-role="assistant"], message-content'));
+    const modelEls = queryGeminiModelEls();
     const lastModel = modelEls.length > 0 ? modelEls[modelEls.length - 1] : null;
-    const uEls = Array.from(document.querySelectorAll('user-query'));
+    const uEls = queryGeminiUserEls();
     const lastUserEl = uEls.length ? uEls[uEls.length - 1] : null;
     const isGeminiHost = /(?:^|\.)gemini\.google\.com$/i.test(location.hostname || '');
     const awaitingModelReply = Boolean(isGeminiHost && lastUserEl && (!lastModel || Boolean(lastUserEl.compareDocumentPosition(lastModel) & Node.DOCUMENT_POSITION_PRECEDING)));
@@ -223,9 +332,9 @@
       const cEl = mEl.querySelector('message-content, .model-response-text, .markdown') || mEl;
       const planLines = [], seen = new Set();
       const pushLine = (st, body) => {
-        const clean = String(body || '').replace(/\s+/g, ' ').trim().slice(0, 420);
+        const clean = String(body || '').replace(/\s+/g, ' ').trim();
         const key = clean.toLowerCase();
-        if (clean && !seen.has(key) && planLines.length < 24) {
+        if (clean && !seen.has(key)) {
           seen.add(key);
           planLines.push('- [' + st + '] ' + clean);
         }
@@ -251,7 +360,6 @@
         } else if (pm) {
           pushLine(pm[1].toLowerCase(), pm[2]);
         }
-        if (planLines.length >= 24) break;
       }
       if (planLines.length < 2) {
         const clone = cEl.cloneNode(true);
@@ -259,14 +367,13 @@
         const txt = String(clone.textContent || '');
         for (const m of txt.matchAll(/^[ \t]*(?:[-*•]|\d+\.)?[ \t]*\[([ xX\/])\][ \t]+(.+)$/gm)) {
           pushLine(m[1].toLowerCase(), m[2]);
-          if (planLines.length >= 24) break;
         }
       }
       if (planLines.length < 2) return { block: '', goal: '' };
       const fullTxt = String(cEl.textContent || '');
       const gm = /^[ \t]*(?:[#>*+-]+[ \t]*)?(?:\*\*)?Master Goal:(?:\*\*)?[ \t]*(.+)$/im.exec(fullTxt)
         || /Active Master Plan(?:\s*[—:-]\s*|\s+)([^\n]+)/i.exec(fullTxt);
-      return { block: planLines.join('\n'), goal: gm ? String(gm[1] || '').trim().slice(0, 260) : '' };
+      return { block: planLines.join('\n'), goal: gm ? String(gm[1] || '').trim() : '' };
     };
     let domPlanBlock = '';
     if (!streaming && contentEl) {
@@ -283,7 +390,7 @@
         break;
       }
     }
-    const lastTurnText = domPlanBlock ? (rawTurnText.slice(0, 21000) + '\n' + domPlanBlock) : rawTurnText;
+    const lastTurnText = domPlanBlock ? (rawTurnText + '\n' + domPlanBlock) : rawTurnText;
     const rawModelLen = lastModel ? String(lastModel.textContent || '').length : 0;
     let totalTranscriptChars = 0;
     for (let ui = 0; ui < uEls.length; ui++) totalTranscriptChars += String(uEls[ui].textContent || '').length;
@@ -333,24 +440,48 @@
       ? ('M' + modelEls.length + ':' + rawTurnText.length + ':' + codeBlocks.length + ':' + rawTurnText.slice(0, 64) + ':' + rawTurnText.slice(-64))
       : tail.join('|').slice(-320);
     const activitySig = 'M' + modelEls.length + ':U' + uEls.length + ':R' + rawModelLen + ':T' + rawTurnText.length + ':C' + codeBlocks.length;
-    const rawUTxt = lastUserEl ? String(lastUserEl.textContent || '').slice(0, 640).trim() : '';
+    const rawUTxt = lastUserEl ? String(lastUserEl.textContent || '').trim() : '';
     const uTxt = rawUTxt.replace(/^(?:you\s+said|prompt)\s*[:\n]?\s*/i, '').trim();
     const lastUserWasHans = !uEls.length || /^(?:@?runestone\b|\[RS\s+(?:RECEIPT|CONTEXT\s+PACKET)\b|Hey\s+[—-]\s+this\s+is\s+Hans\b|Fresh\s+chat\s+handoff\s+for\s+RuneStone\b|Hans(?:\s+(?:Dry-run|Patcher|Self-Guard|\/selftest|Unread-File|Recovery)|:)\b|Applying\s+that\s+patch\s+failed\b|Confirmed\s+patch\s+triggered\b|Tyler\s+skipped\s+applying\b|\[HANS\s+LIVE\s+PLAYTEST|Continue\s+from\s+the\s+(?:message|Packet)\b)/i.test(uTxt) || /\[RS\s+(?:RECEIPT\s+v2|CONTEXT\s+PACKET\s+v1)\]/i.test(uTxt);
-    const composerReady = Boolean(document.querySelector('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"]'));
-    const domBlank = Boolean(isGeminiHost && /\/app\/[a-z0-9_-]{6,}/i.test(location.pathname || '') && modelEls.length === 0 && uEls.length === 0 && (!composerReady || !remoteActive));
+    const composerEl = findGeminiComposerInput('');
+    const composerReady = Boolean(composerEl);
+    const composerDraftLen = (!pendingLocalSend && composerEl) ? readGeminiComposerText(composerEl).length : 0;
+    const activeModeLabels = isGeminiHost ? Array.from(document.querySelectorAll('bard-mode-switcher button, [data-test-id*="mode" i], [role="tab"], [role="radio"], mat-chip-option, mat-chip')).filter(el => {
+      if (!isVisibleNode(el) || el.closest('a, nav, aside, [role="navigation"], pre, code-block')) return false;
+      const sel = el.hasAttribute('selected') || el.getAttribute('data-selected') === 'true' || el.getAttribute('aria-current') === 'true' || el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-checked') === 'true' || (el.getAttribute('aria-expanded') === 'true' && Boolean(el.closest('bard-mode-switcher, [data-test-id*="mode" i]'))) || /\b(?:selected|active|checked|is-active|mat-mdc-chip-selected)\b/i.test(String(el.className || ''));
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      return sel && txt.length > 0 && txt.length <= 28 && !/new\s+chat|history|stop\b/i.test(txt);
+    }).map(el => String(el.textContent || '').replace(/\s+/g, ' ').trim()).slice(0, 4) : [];
+    if (isGeminiHost && (isGeminiAgentRoute() || isGeminiAgentNavSelected()) && !activeModeLabels.some(x => /\bagents?\b/i.test(x))) {
+      activeModeLabels.unshift(isGeminiAgentRoute() ? 'AgentTab' : 'Agent');
+    }
+    const shellEl = isGeminiHost ? document.querySelector('chat-window, main, [role="main"]') : null;
+    const shellRect = (!document.hidden && shellEl && shellEl.getBoundingClientRect) ? shellEl.getBoundingClientRect() : null;
+    const domCollapsed = Boolean(isGeminiHost && !document.hidden && (!shellEl || (shellRect && (shellRect.width < 40 || shellRect.height < 40))));
+    const domBlank = Boolean(isGeminiHost && (domCollapsed || (GEMINI_SLUG_PATH_RE.test(location.pathname || '') && modelEls.length === 0 && uEls.length === 0 && (!composerReady || !remoteActive))));
     let errorBanner = '';
     if (isGeminiHost && !remoteActive) {
       for (const eb of document.querySelectorAll('mat-snack-bar-container, [role="alert"], .error-container, .error-message')) {
         if (!eb || eb.closest('pre, code-block') || !isVisibleNode(eb)) continue;
         const et = String(eb.textContent || '').replace(/\s+/g, ' ').trim();
-        if (et && /(?:something went wrong|couldn't (?:load|generate|complete)|error occurred|try again|reload|connection lost|quota|rate limit)/i.test(et)) {
-          errorBanner = et.slice(0, 140);
+        if (et && !/\b\d+%\s+of\s+your\s+(?:current\s+)?usage\s+limit\b/i.test(et) && /(?:something went wrong|couldn't (?:load|generate|complete)|error occurred|try again|reload|connection lost|quota|rate limit|reached your limit|too many requests|you(?:'ve| have) hit your usage limit|offline|interrupted)/i.test(et)) {
+          errorBanner = et.slice(0, 160);
           break;
         }
       }
     }
+    const screenAnomaly = isGeminiHost ? {
+      wrongRoute: !GEMINI_VALID_ROUTE_RE.test(location.pathname || ''),
+      authRequired: Boolean(!composerReady && Array.from(document.querySelectorAll('a, button')).some(el => isVisibleNode(el) && /^(?:sign\s+in|log\s+in)$/i.test(String(el.textContent || '').replace(/\s+/g, ' ').trim()))),
+      rateLimited: Boolean(errorBanner && /(?:quota|rate\s*limit|reached\s+your\s+limit|too\s+many\s+requests|usage\s+limit|try\s+again\s+(?:later|after|in\s+\d))/i.test(errorBanner)),
+      retryBtnAvailable: Boolean(!remoteActive && Array.from(document.querySelectorAll('button, [role="button"]')).some(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.closest('pre, code-block, mat-sidenav, nav') && isVisibleNode(b) && /^(?:retry|try\s+again|regenerate|reload\s+chat)$/i.test((String(b.getAttribute('aria-label') || '') + ' ' + String(b.textContent || '')).replace(/\s+/g, ' ').trim()))),
+      blockingOverlay: Boolean(!remoteActive && document.querySelector('.cdk-overlay-backdrop.cdk-overlay-backdrop-showing, .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"]')),
+      emptyLastModelTurn: Boolean(!awaitingModelReply && !remoteActive && lastModel && rawTurnText.length === 0 && domIdleMs >= 8000),
+      domCollapsed,
+      composerDraftLen
+    } : null;
     const mediaCount = root ? root.querySelectorAll('user-query img, model-response img').length : 0;
-    const out = { ok: true, streaming, streamingReason, remoteActive: Boolean(remoteActive), domIdleMs, unansweredUserTail: Boolean(awaitingModelReply), composerReady, domBlank, errorBanner, mediaCount, latestPlanBlock, latestPlanGoal, lastUserText: uTxt.slice(0, 220), tabHidden: Boolean(document.hidden), awaitingModelReply: activeAwaitReply, modelCount: modelEls.length, userCount: uEls.length, pageTextLen, totalTranscriptChars, activitySig, lastUserWasHans, lastTurnText, codeBlocks, messages: tail, hash: turnSig, title: document.title || '', url: location.href || '' };
+    const out = { ok: true, streaming, streamingReason, remoteActive: Boolean(remoteActive), domIdleMs, unansweredUserTail: Boolean(awaitingModelReply), composerReady, composerDraftLen, activeModeLabels, screenAnomaly, domBlank, errorBanner, mediaCount, latestPlanBlock, latestPlanGoal, lastUserText: uTxt, tabHidden: Boolean(document.hidden), awaitingModelReply: activeAwaitReply, modelCount: modelEls.length, userCount: uEls.length, pageTextLen, totalTranscriptChars, activitySig, lastUserWasHans, lastTurnText, codeBlocks, messages: tail, hash: turnSig, title: document.title || '', url: location.href || '' };
     if (!containerSelector && !ignoreLocal) { _cachedChatState = Object.assign({ _ts: Date.now() }, out); _chatCacheDirty = false; }
     return out;
   }
@@ -397,7 +528,7 @@ function sendHansChatMessage(inputSelector, text, images) {
   if (!msgTxt) return Promise.resolve({ ok: false, error: 'Empty message.' });
   const normCmp = (v) => String(v || '').trim().replace(/^@?runestone\s+/i, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').replace(/\[Budget:\s*[^\]]+\]/g, '[Budget]').replace(/\b(?:DC|TRI|ipcRetry|writeErr|patchFail|agyFlaps|rollbacks)[:=]\d+\b/g, 'N').replace(/\s+/g, ' ');
   const candNorm = normCmp(msgTxt), mid = Math.floor(candNorm.length / 2), sig = candNorm.slice(0, 140) + ':' + candNorm.slice(mid, mid + 64) + ':' + candNorm.slice(-90) + ':' + (Array.isArray(images) ? images.length : 0);
-  const isAlreadyInDom = () => { try { return Array.from(document.querySelectorAll('user-query')).slice(-2).some(uq => { const r = normCmp(uq.innerText || uq.textContent || ''); return Boolean(r && candNorm && r.slice(0, 100) === candNorm.slice(0, 100) && r.slice(-50) === candNorm.slice(-50)); }); } catch (e) { return false; } };
+  const isAlreadyInDom = () => { try { return queryGeminiUserEls().slice(-2).some(uq => { const r = normCmp(uq.textContent || ''); return Boolean(r && candNorm && r.slice(0, 100) === candNorm.slice(0, 100) && r.slice(-50) === candNorm.slice(-50)); }); } catch (e) { return false; } };
   const now = Date.now(), ds = (document.documentElement && document.documentElement.dataset) ? document.documentElement.dataset : null;
   let ssPrev = null, recentList = Array.isArray(window.__hansRecentSends) ? window.__hansRecentSends : [];
   try { ssPrev = JSON.parse(sessionStorage.getItem('rs_hans_bridge_last_send_v1') || 'null'); const sr = JSON.parse(sessionStorage.getItem('rs_hans_bridge_recent_sends_v1') || '[]'); if (Array.isArray(sr)) recentList = recentList.concat(sr); } catch (e) {}
@@ -412,27 +543,97 @@ function sendHansChatMessage(inputSelector, text, images) {
     } catch (e) { return false; }
   };
   const lastAny = Math.max(Number(window.__hansLastAnySendAt || 0), Number((ds && ds.hansLastAnySendAt) || 0), Number((ssPrev && ssPrev.at) || 0));
-  if (Boolean(window.__hansSendInFlight && (now - Number(window.__hansSendInFlightAt || 0)) < 12000) || window.__hansPendingSendTimer || (ds && Number(ds.hansPendingUntil || 0) > now) || (lastAny > 0 && (now - lastAny) < 6000)) return Promise.resolve({ ok: true, skippedDuplicate: true, reason: 'global_send_cooldown_6s' });
+  if (Boolean(window.__hansSendInFlight && (now - Number(window.__hansSendInFlightAt || 0)) < 12000) || window.__hansPendingSendTimer || (ds && Number(ds.hansPendingUntil || 0) > now) || (lastAny > 0 && (now - lastAny) < 4500)) {
+    return Promise.resolve({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'global_send_cooldown_active' });
+  }
   if (isAwaitingGeminiReply()) return Promise.resolve({ ok: false, skippedStreaming: true, error: 'gemini_currently_streaming_or_awaiting_reply' });
-  let el = null; if (inputSelector) { try { el = document.querySelector(inputSelector); } catch (e) {} }
-  el = el || document.querySelector('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"]') || findChatInputNear(document.activeElement);
+  const el = findGeminiComposerInput(inputSelector);
   if (!el) return Promise.resolve({ ok: false, skippedStreaming: Boolean(document.hidden), deferredBackground: Boolean(document.hidden), error: 'Chat input element not found on tab.' });
   window.__hansSendInFlight = true; window.__hansSendInFlightAt = now;
   if (ds) ds.hansPendingUntil = String(now + 12000);
   if (!document.hidden) { try { el.focus(); } catch (e) {} }
   const pastedImgs = pasteImagesIntoChatInput(el, images);
   const fireInput = () => {
-    try { el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: msgTxt })); } catch (e) {}
-    try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText', data: msgTxt })); } catch (e) { el.dispatchEvent(new Event('input', { bubbles: true })); }
+    const isBulkPayload = msgTxt.length > 4000;
+    if (!isBulkPayload) {
+      try { el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: msgTxt })); } catch (e) {}
+    }
+    try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: isBulkPayload ? 'insertFromPaste' : 'insertText', data: isBulkPayload ? null : msgTxt })); } catch (e) { el.dispatchEvent(new Event('input', { bubbles: true })); }
     try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
   };
+  const clearEditableClean = () => {
+    try {
+      if (!document.hidden && typeof document.execCommand === 'function') {
+        el.focus();
+        const sel = window.getSelection && window.getSelection();
+        if (sel) {
+          const rng = document.createRange();
+          rng.selectNodeContents(el);
+          sel.removeAllRanges();
+          sel.addRange(rng);
+        }
+        document.execCommand('delete', false, null);
+      }
+    } catch (e) {}
+    if (readGeminiComposerText(el).length > 0) el.textContent = '';
+  };
   const setComposerText = (val) => {
+    const sVal = String(val || '');
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-      if (setter) setter.call(el, val); else el.value = val;
-    } else {
-      el.classList.remove('ql-blank');
-      el.textContent = String(val || '');
+      if (setter) setter.call(el, sVal); else el.value = sVal;
+      fireInput();
+      return;
+    }
+    el.classList.remove('ql-blank');
+    const qlWrap = el.closest && el.closest('.ql-container, rich-textarea');
+    if (qlWrap) qlWrap.classList.remove('ql-blank');
+    if (!sVal) {
+      clearEditableClean();
+      if (el.classList.contains('ql-editor') || el.closest('rich-textarea')) {
+        const p = document.createElement('p');
+        p.appendChild(document.createElement('br'));
+        el.replaceChildren(p);
+      } else {
+        el.textContent = '';
+      }
+      fireInput();
+      return;
+    }
+    const expectedMinLen = Math.max(1, Math.floor(sVal.replace(/\r/g, '').trim().length * 0.92));
+    const hasFullPayload = () => readGeminiComposerText(el).replace(/\r/g, '').trim().length >= expectedMinLen;
+    const isQuillRich = Boolean(el.classList.contains('ql-editor') || (el.closest && el.closest('rich-textarea')));
+    const isMultiLine = /[\r\n]/.test(sVal);
+    let inserted = false;
+    const pageFocused = !document.hidden && (typeof document.hasFocus !== 'function' || document.hasFocus());
+    if (pageFocused && !isMultiLine && sVal.length <= 4000 && typeof document.execCommand === 'function') {
+      try {
+        clearEditableClean();
+        el.focus();
+        const sel = window.getSelection && window.getSelection();
+        if (sel) {
+          const rng = document.createRange();
+          rng.selectNodeContents(el);
+          sel.removeAllRanges();
+          sel.addRange(rng);
+        }
+        inserted = Boolean(document.execCommand('insertText', false, sVal)) && hasFullPayload();
+      } catch (e) {}
+    }
+    if (!inserted) {
+      if (isQuillRich) {
+        const frag = document.createDocumentFragment();
+        const lines = sVal.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const p = document.createElement('p');
+          if (lines[i]) p.textContent = lines[i];
+          else p.appendChild(document.createElement('br'));
+          frag.appendChild(p);
+        }
+        el.replaceChildren(frag);
+      } else {
+        el.textContent = sVal;
+      }
     }
     fireInput();
   };
@@ -473,18 +674,34 @@ function sendHansChatMessage(inputSelector, text, images) {
           const openMenu = document.querySelector('.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane mat-option');
           if (openMenu) { try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true })); } catch (e) {} }
         }
-        const btn = Array.from(document.querySelectorAll('button[aria-label*="Send message" i], button.send-button:not(.stop), button[aria-label="Send" i]')).find(b => {
-          if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
-          if (document.hidden) return true;
-          const r = b.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
-        }) || (el.closest('form') || el.parentElement?.parentElement)?.querySelector('button[type="submit"]:not(:disabled), button[aria-label*="send" i]:not(:disabled)');
+        const btn = findGeminiSendButton(el);
         if (btn && !(btn.classList.contains('stop') || /stop/i.test(btn.getAttribute('aria-label') || '')) && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') {
           const clickTs = Date.now();
-          if ((ds && ds.hansClickedSig === sig && (clickTs - Number(ds.hansClickedAt || 0)) < 60000) || (ds && Number(ds.hansLastAnySendAt || 0) > 0 && (clickTs - Number(ds.hansLastAnySendAt || 0)) < 6000)) { ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; done({ ok: true, skippedDuplicate: true, reason: 'already_clicked_or_cooldown' }); return; }
+          if (ds && ds.hansClickedSig === sig && (clickTs - Number(ds.hansClickedAt || 0)) < 60000) { ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; done({ ok: true, skippedDuplicate: true, reason: 'already_clicked_same_sig' }); return; }
+          if (ds && Number(ds.hansLastAnySendAt || 0) > 0 && (clickTs - Number(ds.hansLastAnySendAt || 0)) < 4500) { ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; done({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'send_click_cooldown' }); return; }
           btn.click();
+          const readComposer = () => readGeminiComposerText(el);
+          if (!document.hidden) {
+            window.__hansPendingSendTimer = setTimeout(() => {
+              window.__hansPendingSendTimer = null;
+              if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
+              if (!readComposer() || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk(); return; }
+              try { el.focus(); } catch (e) {}
+              for (const evType of ['keydown', 'keypress', 'keyup']) {
+                try { el.dispatchEvent(new KeyboardEvent(evType, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); } catch (e) {}
+              }
+              window.__hansPendingSendTimer = setTimeout(() => {
+                window.__hansPendingSendTimer = null;
+                if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
+                if (!readComposer() || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk({ viaVisibleEnterFallback: true }); return; }
+                if (ds) ds.hansPendingUntil = '0';
+                window.__hansSendInFlight = false;
+                done({ ok: false, skippedStreaming: true, error: 'visible_click_and_enter_did_not_flush_composer' });
+              }, 380);
+            }, 260);
+            return;
+          }
           if (document.hidden) {
-            const readComposer = () => String(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? el.value : (el.textContent || '')).trim();
             window.__hansPendingSendTimer = setTimeout(() => {
               window.__hansPendingSendTimer = null;
               if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
@@ -499,33 +716,34 @@ function sendHansChatMessage(inputSelector, text, images) {
                   if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
                   const rem2 = readComposer();
                   if (!rem2 || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk({ viaBackgroundEnter: true }); return; }
-                  setComposerText('');
+                  if (document.activeElement !== el) setComposerText('');
                   if (ds) ds.hansPendingUntil = '0';
                   window.__hansSendInFlight = false;
                   done({ ok: false, skippedStreaming: true, deferredBackground: true, error: 'background_tab_click_ignored' });
-                }, 380);
+                }, 550);
               } catch (e) {
                 if (ds) ds.hansPendingUntil = '0';
                 window.__hansSendInFlight = false;
                 done({ ok: false, skippedStreaming: true, deferredBackground: true, error: 'background_tab_click_ignored' });
               }
-            }, 350);
+            }, 420);
             return;
           }
           recordSentOk();
           return;
         }
-        if (document.hidden && !triedBgEnter && sendTries >= 1) {
+        if (!triedBgEnter && ((document.hidden && sendTries >= 1) || (!document.hidden && sendTries >= 8))) {
           triedBgEnter = true;
+          if (!document.hidden) { try { el.focus(); } catch (e) {} }
           for (const evType of ['keydown', 'keypress', 'keyup']) {
             try { el.dispatchEvent(new KeyboardEvent(evType, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); } catch (e) {}
           }
-          window.__hansPendingSendTimer = setTimeout(clickSendOrWait, 120);
+          window.__hansPendingSendTimer = setTimeout(clickSendOrWait, document.hidden ? 120 : 320);
           return;
         }
         const maxTries = document.hidden ? (pastedImgs > 0 ? 8 : 4) : 26;
         if (sendTries++ < maxTries) { window.__hansPendingSendTimer = setTimeout(clickSendOrWait, 150); return; }
-        if (document.hidden) setComposerText('');
+        if (document.hidden && document.activeElement !== el && readGeminiComposerText(el) === msgTxt) setComposerText('');
         if (ds) ds.hansPendingUntil = '0';
         window.__hansSendInFlight = false;
         done({ ok: false, skippedStreaming: true, deferredBackground: Boolean(document.hidden), error: document.hidden ? 'background_tab_throttled' : 'send_button_not_ready' });
@@ -553,30 +771,86 @@ function sendHansChatMessage(inputSelector, text, images) {
       el.getAttribute('aria-pressed') === 'true' ||
       el.getAttribute('aria-selected') === 'true' ||
       el.getAttribute('aria-checked') === 'true' ||
+      el.getAttribute('aria-current') === 'true' ||
+      el.getAttribute('data-selected') === 'true' ||
       el.hasAttribute('selected') ||
       /\b(?:selected|active|checked|is-active|mat-mdc-chip-selected|mdc-evolution-chip--selected)\b/i.test(String(el.className || ''))
     ));
-    const isTaskModeActive = () => {
-      if (Array.from(document.querySelectorAll('button[aria-label*="Deselect Task" i], button[aria-label*="Remove Task" i], mat-chip-row mat-chip, .selected-tool-chip, .tool-chip')).some(el => isVis(el) && isUiControl(el) && /\btasks?\b/i.test(elLbl(el)) && !/multitask|new\s+chat/i.test(elLbl(el)))) return true;
-      return Array.from(document.querySelectorAll('bard-mode-switcher button, [data-test-id*="mode" i], [role="tab"], [role="radio"], [role="menuitemradio"], [role="option"], mat-chip-option, button')).some(el => {
+    const detectActiveAgentOrTaskMode = () => {
+      if (isGeminiAgentRoute() || isGeminiAgentNavSelected()) return 'agent';
+      const chipMatch = Array.from(document.querySelectorAll('button[aria-label*="Deselect Task" i], button[aria-label*="Remove Task" i], button[aria-label*="Deselect Agent" i], button[aria-label*="Remove Agent" i], mat-chip-row mat-chip, .selected-tool-chip, .tool-chip')).find(el => isVis(el) && isUiControl(el) && /\b(?:agents?|tasks?)\b/i.test(elLbl(el)) && !/multitask|new\s+chat/i.test(elLbl(el)));
+      if (chipMatch) {
+        const lbl = elLbl(chipMatch);
+        return /\bagents?\b/i.test(lbl) ? 'agent' : 'task';
+      }
+      const modeEl = Array.from(document.querySelectorAll('bard-mode-switcher button, [data-test-id*="mode" i], [role="tab"], [role="radio"], [role="menuitemradio"], [role="option"], mat-chip-option, button')).find(el => {
         if (!isVis(el) || !isUiControl(el)) return false;
         const t = elTxt(el), l = elLbl(el);
         if (/multitask|new\s+chat|stop\b/i.test(l)) return false;
-        if (isSelected(el) && /\btasks?(?:\s+mode)?\b/i.test(l)) return true;
-        if ((el.getAttribute('aria-haspopup') || el.closest('bard-mode-switcher, [data-test-id*="mode" i]')) && /^tasks?(?:\s+mode)?$/i.test(t)) return true;
+        if (isSelected(el) && /\b(?:agents?|tasks?)(?:\s+mode)?\b/i.test(l)) return true;
+        if (!el.getAttribute('aria-haspopup') && el.closest('bard-mode-switcher, [data-test-id*="mode" i]') && isSelected(el) && /^(?:agents?|tasks?)(?:\s+mode)?$/i.test(t)) return true;
         return false;
       });
+      if (!modeEl) return '';
+      return /\bagents?\b/i.test(elLbl(modeEl)) ? 'agent' : 'task';
+    };
+    const currentDetectedMode = () => detectActiveAgentOrTaskMode();
+    const isAgentModeActive = () => currentDetectedMode() === 'agent';
+    const isTaskModeActive = () => Boolean(currentDetectedMode());
+    const resetBridgeSendMemory = () => {
+      window.__hansLastSentSig = '';
+      window.__hansLastAnySendAt = 0;
+      window.__hansRecentSends = [];
+      const ds = document.documentElement && document.documentElement.dataset;
+      if (ds) { ds.hansLastSig = ''; ds.hansClickedSig = ''; ds.hansLastAnySendAt = '0'; ds.hansPendingUntil = '0'; }
+      try {
+        sessionStorage.removeItem('rs_hans_bridge_last_send_v1');
+        sessionStorage.removeItem('rs_hans_bridge_recent_sends_v1');
+      } catch (e) {}
+      _chatCacheDirty = true;
+      _cachedChatState = null;
+    };
+    const clickSidebarAgentTab = async () => {
+      let agTab = findGeminiAgentNavTab(true), openedDrawer = false;
+      if (!agTab) {
+        const menuCands = Array.from(document.querySelectorAll('button[aria-label*="Main menu" i], button[aria-label*="Expand menu" i], button[aria-label*="Open menu" i], [data-test-id="side-nav-menu-button"]'));
+        const menuBtn = menuCands.find(isVis) || (document.hidden ? menuCands[0] || null : null);
+        if (menuBtn) { menuBtn.click(); openedDrawer = true; await wait(340); agTab = findGeminiAgentNavTab(true) || findGeminiAgentNavTab(false); }
+        else if (document.hidden) agTab = findGeminiAgentNavTab(false);
+      }
+      if (!agTab) return false;
+      const prevPath = location.pathname || '';
+      agTab.click();
+      for (let aw = 0; aw < 14; aw++) {
+        await wait(240);
+        if (isGeminiAgentRoute() || isGeminiAgentNavSelected() || (location.pathname || '') !== prevPath) break;
+      }
+      if (openedDrawer) {
+        const backdrop = document.querySelector('.mat-drawer-backdrop.mat-drawer-shown');
+        if (backdrop && isVis(backdrop)) { backdrop.click(); await wait(180); }
+      }
+      return true;
     };
     let clickedNewChat = false;
     let clickedTaskFeature = false;
+    let clickedAgentTab = false;
+    const preferAgentTab = Boolean(opts && (opts.preferAgentTab === true || opts.switchToAgentTab === true));
     try {
       for (let w = 0; w < 10; w++) {
-        if (document.querySelector('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"]')) break;
+        if (findGeminiComposerInput('')) break;
         await wait(350);
       }
-      if (opts && opts.clickNewChat && (document.querySelectorAll('model-response, user-query').length > 0 || /\/app\/[a-z0-9_-]{6,}/i.test(location.pathname || ''))) {
+      const countMsgs = () => queryGeminiModelEls().length + queryGeminiUserEls().length;
+      if (opts && opts.switchToAgentTab === true && !isGeminiAgentRoute() && !isGeminiAgentNavSelected()) {
+        clickedAgentTab = await clickSidebarAgentTab();
+        if (clickedAgentTab) {
+          clickedTaskFeature = true;
+          resetBridgeSendMemory();
+        }
+      }
+      if (opts && opts.clickNewChat && !isGeminiAgentRoute() && (countMsgs() > 0 || GEMINI_SLUG_PATH_RE.test(location.pathname || ''))) {
         const ncSel = 'button[aria-label*="New chat" i], a[aria-label*="New chat" i], [data-test-id="new-chat-button"], side-nav-action-button[data-test-id="new-chat-button"] button, side-nav-action-button a[href="/app"], a[href="/app"][aria-label*="chat" i], [mattooltip*="New chat" i]';
-        const isSafeNc = (el) => Boolean(el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !/\/app\/[a-z0-9_-]+/i.test(String(el.getAttribute('href') || '')));
+        const isSafeNc = (el) => Boolean(el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !isSavedChatHistoryEl(el) && !/\/agents?\b/i.test(String(el.getAttribute('href') || '')) && !GEMINI_SLUG_PATH_RE.test(String(el.getAttribute('href') || '')));
         const findNc = () => {
           const cands = Array.from(document.querySelectorAll(ncSel)).filter(isSafeNc);
           return cands.find(isVis) || (document.hidden ? cands[0] || null : null);
@@ -592,46 +866,43 @@ function sendHansChatMessage(inputSelector, text, images) {
           clickedNewChat = true;
           for (let nw = 0; nw < 18; nw++) {
             await wait(250);
-            if (document.querySelectorAll('model-response, user-query').length === 0 && !/\/app\/[a-z0-9_-]{6,}/i.test(location.pathname || '')) break;
+            if (countMsgs() === 0 && !GEMINI_SLUG_PATH_RE.test(location.pathname || '')) break;
           }
           if (openedDrawer) {
             const backdrop = document.querySelector('.mat-drawer-backdrop.mat-drawer-shown');
             if (backdrop && isVis(backdrop)) { backdrop.click(); await wait(180); }
           }
-          window.__hansLastSentSig = '';
-          window.__hansLastAnySendAt = 0;
-          window.__hansRecentSends = [];
-          const ds = document.documentElement && document.documentElement.dataset;
-          if (ds) { ds.hansLastSig = ''; ds.hansClickedSig = ''; ds.hansLastAnySendAt = '0'; ds.hansPendingUntil = '0'; }
-          try {
-            sessionStorage.removeItem('rs_hans_bridge_last_send_v1');
-            sessionStorage.removeItem('rs_hans_bridge_recent_sends_v1');
-          } catch (e) {}
-          _chatCacheDirty = true;
-          _cachedChatState = null;
+          resetBridgeSendMemory();
         }
       }
-      if ((!opts || opts.selectTaskFeature !== false) && !isTaskModeActive()) {
+      if (Boolean(opts && opts.selectTaskFeature === true) && !isAgentModeActive()) {
         const isInlineComposerCtrl = (el) => Boolean(el && isUiControl(el) && el.closest('bard-mode-switcher, rich-textarea, input-area-v2, [class*="input-area" i], [class*="composer" i], [class*="mode-switcher" i], [data-test-id*="mode" i], header, .top-bar'));
-        const findTaskOption = (scopeSel, allowOverlay) => Array.from(document.querySelectorAll(scopeSel)).find(el => {
-          if (!isVis(el) || isSelected(el) || isConversationNavItem(el)) return false;
-          if (!allowOverlay && !isInlineComposerCtrl(el)) return false;
-          const t = elTxt(el), l = elLbl(el);
-          if (/multitask|new\s+chat|stop\b|cancel\b|recent|history|pinned|rename|delete|share/i.test(l) || t.length > 36) return false;
-          return /^tasks?(?:\s+mode)?$/i.test(t) || /\b(?:task\s+mode|switch\s+to\s+task)\b/i.test(l) || (allowOverlay && /\btasks?\b/i.test(t));
-        });
-        const directTask = Array.from(document.querySelectorAll('[role="tab"], [role="radio"], mat-chip-option, mat-chip, button, [role="button"]')).find(el => {
-          if (!isVis(el) || !isInlineComposerCtrl(el) || isSelected(el)) return false;
-          const t = elTxt(el), l = elLbl(el);
-          return !/multitask|new\s+chat|stop\b/i.test(l) && (/^tasks?(?:\s+mode)?$/i.test(t) || /\b(?:task\s+mode|switch\s+to\s+task)\b/i.test(l));
-        });
+        const scoreModeCandidate = (t, l) => {
+          if (/multitask|new\s+chat|stop\b|cancel\b|recent|history|pinned|rename|delete|share/i.test(l) || t.length > 36) return 0;
+          if (preferAgentTab && (/^agents?(?:\s+mode)?$/i.test(t) || /\b(?:agent\s+mode|switch\s+to\s+agent)\b/i.test(l))) return 4;
+          if (preferAgentTab && (/\bagents?\b/i.test(t) || /\bagents?\b/i.test(l))) return 3;
+          if (!isTaskModeActive() && (/^tasks?(?:\s+mode)?$/i.test(t) || /\b(?:task\s+mode|switch\s+to\s+task)\b/i.test(l))) return 2;
+          if (!isTaskModeActive() && (/\btasks?\b/i.test(t) || /\btasks?\b/i.test(l))) return 1;
+          return 0;
+        };
+        const findTaskOption = (scopeSel, allowOverlay) => {
+          const matches = Array.from(document.querySelectorAll(scopeSel))
+            .map(el => ({ el, score: (!isVis(el) || isSelected(el) || isConversationNavItem(el) || (!allowOverlay && !isInlineComposerCtrl(el))) ? 0 : scoreModeCandidate(elTxt(el), elLbl(el)) }))
+            .filter(x => x.score > 0)
+            .sort((a, b) => b.score - a.score);
+          return matches[0] ? matches[0].el : null;
+        };
+        const directTask = Array.from(document.querySelectorAll('[role="tab"], [role="radio"], mat-chip-option, mat-chip, button, [role="button"]'))
+          .map(el => ({ el, score: (!isVis(el) || !isInlineComposerCtrl(el) || isSelected(el) || isConversationNavItem(el)) ? 0 : scoreModeCandidate(elTxt(el), elLbl(el)) }))
+          .filter(x => x.score > 0)
+          .sort((a, b) => b.score - a.score)[0]?.el || null;
         if (directTask) { directTask.click(); clickedTaskFeature = true; await wait(360); }
-        if (!isTaskModeActive()) {
+        if (!isAgentModeActive()) {
           const modeTrigger = Array.from(document.querySelectorAll('bard-mode-switcher button, [data-test-id*="mode" i], button[aria-haspopup], [role="combobox"], button, [role="button"]')).find(el => {
             if (!isVis(el) || !isUiControl(el)) return false;
             const t = elTxt(el), l = elLbl(el);
             if (/new\s+chat|history|recent|settings|help|stop\b/i.test(l)) return false;
-            return /^chat(?:\s+mode)?$/i.test(t) || Boolean((el.getAttribute('aria-haspopup') || el.closest('bard-mode-switcher, [data-test-id*="mode" i]')) && /\b(?:chat|mode)\b/i.test(l));
+            return /^(?:chat|agent|task)(?:\s+mode)?$/i.test(t) || Boolean((el.getAttribute('aria-haspopup') || el.closest('bard-mode-switcher, [data-test-id*="mode" i]')) && /\b(?:chat|mode|agent|task)\b/i.test(l));
           });
           if (modeTrigger) {
             modeTrigger.click();
@@ -643,7 +914,7 @@ function sendHansChatMessage(inputSelector, text, images) {
             if (menuTask) { menuTask.click(); clickedTaskFeature = true; await wait(380); }
           }
         }
-        if (!isTaskModeActive()) {
+        if (!isAgentModeActive() && !isTaskModeActive()) {
           let toolTask = findTaskOption('button, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="button"], mat-chip, mat-list-item', false);
           if (!toolTask) {
             const toolsBtn = Array.from(document.querySelectorAll('button, [role="button"]')).find(el => {
@@ -661,23 +932,39 @@ function sendHansChatMessage(inputSelector, text, images) {
           }
           if (toolTask) { toolTask.click(); clickedTaskFeature = true; await wait(380); }
         }
+        const strayOverlay = document.querySelector('.cdk-overlay-backdrop.cdk-overlay-backdrop-showing');
+        if (strayOverlay) { try { strayOverlay.click(); await wait(120); } catch (e) {} }
       }
     } catch (e) {}
     let inputEl = null;
-    for (let iw = 0; iw < 10; iw++) {
-      inputEl = document.querySelector('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"]')
-        || findChatInputNear(document.activeElement);
+    for (let iw = 0; iw < 12; iw++) {
+      inputEl = findGeminiComposerInput('');
       if (inputEl) break;
       await wait(250);
     }
     if (inputEl && typeof inputEl.focus === 'function') { try { inputEl.focus(); } catch (e) {} }
-    const noMessages = document.querySelectorAll('model-response, user-query').length === 0;
-    const isFreshRoute = !(opts && opts.clickNewChat) || !/\/app\/[a-z0-9_-]{6,}/i.test(location.pathname || '');
+    const noMessages = (queryGeminiModelEls().length + queryGeminiUserEls().length) === 0;
+    const isFreshRoute = !(opts && opts.clickNewChat) || !GEMINI_SLUG_PATH_RE.test(location.pathname || '');
+    const detectedModes = Array.from(document.querySelectorAll('bard-mode-switcher button, [data-test-id*="mode" i], [role="tab"], [role="radio"], mat-chip-option, mat-chip'))
+      .filter(el => isVis(el) && isUiControl(el) && !/new\s+chat|history|stop\b/i.test(elLbl(el)))
+      .map(el => elTxt(el))
+      .filter((t, idx, arr) => t && t.length <= 28 && arr.indexOf(t) === idx)
+      .slice(0, 6);
+    const agentTabLive = Boolean(isGeminiAgentRoute() || isGeminiAgentNavSelected() || clickedAgentTab);
+    if (agentTabLive && !detectedModes.some(x => /\bagents?\b/i.test(x))) detectedModes.unshift('AgentTab');
+    const liveMode = currentDetectedMode();
+    const resolvedMode = liveMode || (agentTabLive ? 'agent' : (clickedTaskFeature ? 'agent_requested' : 'none'));
     return {
       ok: Boolean(inputEl),
+      currentUrl: location.href || '',
       clickedNewChat,
+      clickedAgentTab,
       clickedTaskFeature,
-      taskModeActive: isTaskModeActive() || clickedTaskFeature,
+      agentTabActive: agentTabLive,
+      activeMode: resolvedMode,
+      agentModeActive: liveMode === 'agent' || agentTabLive,
+      taskModeActive: Boolean(liveMode) || agentTabLive || clickedTaskFeature,
+      detectedModes,
       freshChatVerified: Boolean(noMessages && isFreshRoute),
       inputSelector: inputEl ? buildSafeCssSelector(inputEl) : '',
       containerSelector: 'main'
@@ -773,6 +1060,49 @@ function sendHansChatMessage(inputSelector, text, images) {
           return true;
         }
         if (msg.type === 'HANS_CHAT_CANCEL_SEND') { sendResponse(cancelPendingHansSend()); return false; }
+        if (msg.type === 'HANS_CHAT_RECOVER_UI_ANOMALY') {
+          const act = String(msg.action || '').toLowerCase();
+          if (tryAutoApproveRunestoneSkill()) { _chatCacheDirty = true; sendResponse({ ok: true, action: 'approved_skill' }); return false; }
+          if (act === 'click_retry') {
+            const rb = Array.from(document.querySelectorAll('button, [role="button"]')).find(b => {
+              if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || b.closest('pre, code-block, mat-sidenav, nav')) return false;
+              const r = b.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0) return false;
+              const s = ((b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')).replace(/\s+/g, ' ').trim();
+              return /^(?:retry|try\s+again|regenerate|reload\s+chat)$/i.test(s);
+            });
+            if (rb) { rb.click(); _chatCacheDirty = true; sendResponse({ ok: true, action: 'clicked_retry' }); return false; }
+            sendResponse({ ok: false, error: 'retry_button_not_found' }); return false;
+          }
+          if (act === 'dismiss_overlay') {
+            try { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true })); } catch (e) {}
+            const db = Array.from(document.querySelectorAll('.cdk-overlay-pane button, mat-snack-bar-container button')).find(b => isVisibleNode(b) && /^(?:dismiss|got\s+it|close|ok)$/i.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
+            if (db) { try { db.click(); } catch (e) {} }
+            const bd = document.querySelector('.cdk-overlay-backdrop.cdk-overlay-backdrop-showing');
+            if (bd && isVisibleNode(bd)) { try { bd.click(); } catch (e) {} }
+            _chatCacheDirty = true;
+            sendResponse({ ok: true, action: 'dismissed_overlay' }); return false;
+          }
+          if (act === 'flush_or_clear_draft') {
+            const ce = findGeminiComposerInput('');
+            const draft = readGeminiComposerText(ce);
+            if (!ce || !draft) { sendResponse({ ok: false, error: 'no_draft' }); return false; }
+            const uq = queryGeminiUserEls().pop();
+            const uqTxt = uq ? String(uq.textContent || '').replace(/^(?:you\s+said|prompt)\s*[:\n]?\s*/i, '').replace(/^@?runestone\s+/i, '').replace(/\s+/g, ' ').trim() : '';
+            const normD = draft.replace(/^@?runestone\s+/i, '').replace(/\s+/g, ' ').trim();
+            if (uqTxt && normD.slice(0, 80) === uqTxt.slice(0, 80)) {
+              if (ce.tagName === 'TEXTAREA' || ce.tagName === 'INPUT') ce.value = '';
+              else ce.textContent = '';
+              try { ce.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+              _chatCacheDirty = true;
+              sendResponse({ ok: true, action: 'cleared_duplicate_draft' }); return false;
+            }
+            const sb = findGeminiSendButton(ce);
+            if (sb) { sb.click(); _chatCacheDirty = true; sendResponse({ ok: true, action: 'flushed_draft' }); return false; }
+            sendResponse({ ok: false, error: 'send_btn_unavailable' }); return false;
+          }
+          sendResponse({ ok: false, error: 'unknown_anomaly_action' }); return false;
+        }
         if (msg.type === 'HANS_GEMINI_PREPARE_FRESH_CHAT') {
           Promise.resolve(prepareGeminiFreshChat(msg)).then(res => sendResponse(res)).catch(err => sendResponse({ ok: false, error: String(err && err.message || err) }));
           return true;

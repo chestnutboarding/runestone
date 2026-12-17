@@ -167,7 +167,7 @@
     const isInkMode = !api || api.curLook === 'ink';
     const matCfg = isInkMode
       ? { vertexColors: true }
-      : { vertexColors: true, roughness: Math.max(0.94, matOpts.rough ?? 0.95), metalness: 0.0, envMapIntensity: 0.16 };
+      : { vertexColors: true, roughness: Math.max(0.96, matOpts.rough ?? 0.98), metalness: 0.0, envMapIntensity: 0.16 };
     if (matOpts.map) matCfg.map = matOpts.map;
     if (matOpts.emissiveMap) { matCfg.emissiveMap = matOpts.emissiveMap; matCfg.emissive = new THREE.Color(0xffffff); matCfg.emissiveIntensity = matOpts.emissiveIntensity ?? 0.85; }
     const baseMat = isInkMode ? new THREE.MeshLambertMaterial(matCfg) : new THREE.MeshStandardMaterial(matCfg);

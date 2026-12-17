@@ -18,13 +18,44 @@
 function makeInkMat(opts) {
   const o = opts || {}, api = window.RS25D, isInk = !api || api.curLook === 'ink';
   const colVal = o.color ?? 0xffffff;
+  const sideVal = o.side || THREE.FrontSide;
+  const canCachePlainInk = isInk && !o.map && !o.alphaMap && !o.emit && !o.transparent && !(o.alphaTest > 0) && !o.polygonOffset;
+  if (canCachePlainInk) {
+    const mCache = makeInkMat._plainCache || (makeInkMat._plainCache = new Map());
+    const mKey = String(colVal) + '|' + sideVal + '|' + (o.opacity ?? 1.0) + '|' + (o.rough ?? 0.98) + '|' + (o.crease ?? 0.60);
+    if (mCache.has(mKey)) return mCache.get(mKey);
+    const baseCfg = {
+      color: colVal,
+      map: null,
+      alphaMap: null,
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: o.emitI ?? 0,
+      side: sideVal,
+      transparent: false,
+      opacity: o.opacity ?? 1.0,
+      alphaTest: 0,
+      polygonOffset: false,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: 0
+    };
+    const m = api ? api.applyBorderlandsShader(new THREE.MeshLambertMaterial(baseCfg), o) : new THREE.MeshLambertMaterial(baseCfg);
+    m._rsShared = true;
+    if (mCache.size >= 256) {
+      const oldK = mCache.keys().next().value;
+      const oldM = mCache.get(oldK);
+      mCache.delete(oldK);
+      if (oldM && typeof oldM.dispose === 'function') { try { oldM.dispose(); } catch (e) {} }
+    }
+    mCache.set(mKey, m);
+    return m;
+  }
   const baseCfg = {
     color: colVal,
     map: o.map || null,
     alphaMap: o.alphaMap || null,
     emissive: o.emit ? new THREE.Color(o.emit) : new THREE.Color(0x000000),
     emissiveIntensity: o.emitI ?? 0,
-    side: o.side || THREE.FrontSide,
+    side: sideVal,
     transparent: !!o.transparent,
     opacity: o.opacity ?? 1.0,
     alphaTest: o.alphaTest || 0,
@@ -43,7 +74,7 @@ function makeInkMat(opts) {
     m = new THREE.MeshStandardMaterial(Object.assign(baseCfg, {
       bumpMap: bump,
       bumpScale: bump ? (o.bumpScale ?? 0.03) : 0,
-      roughness: Math.max(0.94, o.rough ?? 0.95),
+      roughness: Math.max(0.96, o.rough ?? 0.97),
       metalness: 0.0
     }));
   }
@@ -94,6 +125,9 @@ function makeInkedPlateTex(baseHex, darkHex, trimHex) {
 }
 
   function makeChibiFaceTextures(r, isFem, hasBeard) {
+    const fCache = makeChibiFaceTextures._cache || (makeChibiFaceTextures._cache = new Map());
+    const fKey = [r.skin, r.skinDk, r.hairMid, r.hairRoot, r.blush, r.scar ? 1 : 0, r.eyeMid, r.eyeTop, r.eyeGlow, r.slit ? 1 : 0, isFem ? 1 : 0, hasBeard ? 1 : 0].join('|');
+    if (fCache.has(fKey)) return fCache.get(fKey);
     const W = 1024, H = 512, cx = 512, ey = 318, eyeSep = 85, ink = '#0d0a12';
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     const ec = document.createElement('canvas'); ec.width = W; ec.height = H; const eg = ec.getContext('2d');
@@ -143,9 +177,20 @@ function makeInkedPlateTex(baseHex, darkHex, trimHex) {
     });
     g.strokeStyle = ink; g.lineWidth = 4.2; g.lineCap = 'round';
     g.beginPath(); g.moveTo(cx - 16, ey + 72); g.quadraticCurveTo(cx, ey + (isFem ? 82 : 76), cx + 16, ey + 72); g.stroke();
-    const mapTex = new THREE.CanvasTexture(c); mapTex.encoding = THREE.sRGBEncoding; mapTex.wrapS = THREE.RepeatWrapping; mapTex.wrapT = THREE.ClampToEdgeWrapping;
-    const emitTex = new THREE.CanvasTexture(ec); emitTex.encoding = THREE.sRGBEncoding; emitTex.wrapS = THREE.RepeatWrapping; emitTex.wrapT = THREE.ClampToEdgeWrapping;
-    return { mapTex, emitTex };
+    const mapTex = new THREE.CanvasTexture(c); mapTex.encoding = THREE.sRGBEncoding; mapTex.wrapS = THREE.RepeatWrapping; mapTex.wrapT = THREE.ClampToEdgeWrapping; mapTex._rsShared = true; mapTex.userData._rsShared = true;
+    const emitTex = new THREE.CanvasTexture(ec); emitTex.encoding = THREE.sRGBEncoding; emitTex.wrapS = THREE.RepeatWrapping; emitTex.wrapT = THREE.ClampToEdgeWrapping; emitTex._rsShared = true; emitTex.userData._rsShared = true;
+    const entry = { mapTex, emitTex };
+    if (fCache.size >= 24) {
+      const oldK = fCache.keys().next().value;
+      const oldV = fCache.get(oldK);
+      fCache.delete(oldK);
+      if (oldV) {
+        try { if (oldV.mapTex && oldV.mapTex.dispose) oldV.mapTex.dispose(); } catch (e) {}
+        try { if (oldV.emitTex && oldV.emitTex.dispose) oldV.emitTex.dispose(); } catch (e) {}
+      }
+    }
+    fCache.set(fKey, entry);
+    return entry;
   }
 
   function makeLoftCage(rings, slices = 8) {
@@ -311,7 +356,7 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
   const plateTex = (!isUnarmored && curStyle !== 'magic') ? makeInkedPlateTex(armTop, armBot, trimHex) : null; const mSteel = makeInkMat({ color: effTier >= 6 ? 0xb8c6d8 : 0x9eaab8, rough: 0.98, metal: 0.0, crease: 0.62 });
   const mTrim  = makeInkMat({ color: trimHex, rough: 0.98, metal: 0.0, crease: 0.62 }); const mLeath = makeInkMat({ color: 0x523624, rough: 0.98, metal: 0.0, crease: 0.60 });
   const mWood  = makeInkMat({ color: effTier >= 5 ? 0x5e3820 : 0x825530, rough: 0.98, metal: 0.0, crease: 0.60 }); const mDark  = makeInkMat({ color: 0x1d1822, rough: 0.98, metal: 0.0, crease: 0.60 });
-  const mGem   = makeInkMat({ color: t.aura, emit: t.aura, emitI: 1.55, rough: 0.90, metal: 0.0, crease: 0.58 }); rig.mTrim = mTrim;
+  const mGem   = makeInkMat({ color: t.aura, emit: t.aura, emitI: 1.55, rough: 0.96, metal: 0.0, crease: 0.58 }); rig.mTrim = mTrim;
 
   const hero = { root: new THREE.Group(), pelvis: new THREE.Group(), legL: null, legR: null, torso: null, cloak: null, tail: null, head: null, armR: null, armL: null, wepSock: null, shdSock: null, wepKind, offKind, armorTier: curTier, combatWepGrp: null, offWepGrp: null, skillTools: {} };
   hero.root.scale.setScalar(1.56 * (r.scale || 1.0)); hero.root.add(hero.pelvis); api.heroGroup.add(hero.root);
@@ -1054,6 +1099,7 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
       if (offTier >= 3) {
         addG(sh, wBoxGeo, mOffTrim, 0, 0, 0.010, 0, 0, 0, 0.016, 0.185, 0.012, 0);
         addG(sh, wBoxGeo, mOffTrim, 0, 0.012, 0.010, 0, 0, 0, 0.155, 0.016, 0.012, 0);
+        addG(sh, wPipGeo, mOffTrim, 0, 0, 0.016, 0, 0, 0, 0.65, 0.65, 0.55, 0);
       }
       if (offTier >= 4) [-1, 1].forEach((sy) => addG(sh, wHornGeo, mOffTrim, 0, sy * 0.118, 0.006, sy > 0 ? 0 : Math.PI, 0, 0, 0.85, 0.78, 0.65, 0));
       if (offTier >= 5) [-1, 1].forEach((sx) => addG(sh, wBoxGeo, mOffBlade, sx * 0.096, 0.008, -0.002, 0, sx * 0.28, 0, 0.032, 0.128, 0.014, 0));
@@ -1231,7 +1277,7 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     const rawArm = sLoad.armor?.tier || st?.loadout?.armor?.tier || st?.loadout?.armorTier;
     const armorTier = rawArm ? clampT(rawArm, 1) : 0;
     const weaponTier = clampT(sLoad.weapon?.tier || st?.loadout?.weapon?.tier || st?.loadout?.weaponTier, Math.max(1, armorTier));
-    const offhandTier = clampT(sLoad.offhand?.tier || sLoad.shield?.tier || st?.loadout?.offhand?.tier, weaponTier);
+    const offhandTier = clampT(sLoad.offhand?.tier || sLoad.shield?.tier || st?.loadout?.offhand?.tier || st?.loadout?.shield?.tier, weaponTier);
     return { race, gender, style, tier: armorTier, armorTier, weaponTier, offhandTier };
   }
 
@@ -1266,8 +1312,10 @@ function updateHeroFrame(st, now, pwx, pwz) {
   const sig = cfg.race + '|' + cfg.gender + '|' + cfg.style + '|' + cfg.tier + '|' + wepSpec + '|' + (hasVoidCos ? 'V1' : 'V0') + '|' + (id.hairStyle ?? '') + '|' + (id.hornStyle ?? '') + '|' + (id.eyeStyle || 'B3') + '|' + (id.eyeColor || 'race') + '|' + (id.hairColor || 'race') + '|' + (api?.curLook || 'ink') + '|' + (window.RS25D_HAIR ? 'H' : '0');
   if (sig !== rig._lastSig || !rig.hero) {
     if (rig.hero && rig.hero.auraRing) {
+      try { if (rig.hero.auraRing.parent) rig.hero.auraRing.parent.remove(rig.hero.auraRing); } catch (e) {}
       try { if (rig.hero.auraRing.geometry && !rig.hero.auraRing.geometry.userData?._rsShared) rig.hero.auraRing.geometry.dispose(); } catch (e) {}
       try { if (rig.hero.auraRing.material && !rig.hero.auraRing.material._rsShared) rig.hero.auraRing.material.dispose(); } catch (e) {}
+      rig.hero.auraRing = null;
     }
     if (rig.hero && rig.hero.paperDollLayers) {
       for (const k in rig.hero.paperDollLayers) {
@@ -1280,7 +1328,10 @@ function updateHeroFrame(st, now, pwx, pwz) {
     }
     rig._lastSig = sig; buildHeroRig(cfg.race, cfg.gender, cfg.style, cfg.tier, wepSpec); const h0 = rig.hero, hc = window.RS25D_HERO; if (h0 && h0.pelvis && hc) {
       if (!rig._auraRingGeo) { rig._auraRingGeo = new THREE.RingGeometry(0.38, 0.50, 24); rig._auraRingGeo.userData._rsShared = true; }
-      const t = hc.getTierColors(Math.max(1, cfg.tier)); h0.auraRing = new THREE.Mesh(rig._auraRingGeo, new THREE.MeshBasicMaterial({ color: hasVoidCos ? 0xc084fc : t.aura, side: THREE.DoubleSide, transparent: true, opacity: hasVoidCos ? 0.88 : 0.78 }));
+      const t = hc.getTierColors(Math.max(1, cfg.tier));
+      const aMat = new THREE.MeshBasicMaterial({ color: hasVoidCos ? 0xc084fc : t.aura, side: THREE.DoubleSide, transparent: true, opacity: hasVoidCos ? 0.88 : 0.78 });
+      if (api && typeof api.applyBorderlandsShader === 'function') api.applyBorderlandsShader(aMat, { cel: 0.85, crease: 0.25, noHatch: true });
+      h0.auraRing = new THREE.Mesh(rig._auraRingGeo, aMat);
       h0.auraRing.rotation.x = -Math.PI * 0.5; h0.auraRing.position.y = 0.03; h0.auraRing.visible = Boolean(id.showAura || hasVoidCos); h0.pelvis.add(h0.auraRing);
     }
   } const h = rig.hero; if (!h || !h.root) return; h.wepKind = wepKind; const qNow = (api && api.stopMotion) ? Math.floor(now / 83.3) * 83.3 : now;
@@ -1295,6 +1346,8 @@ function updateHeroFrame(st, now, pwx, pwz) {
       for (let ni = 0; ni < window.HOME_NODES.length; ni++) { const nd = window.HOME_NODES[ni]; if (nd && nd.id === fNodeId) { fNode = nd; break; } }
       rig._cachedFNodeId = fNodeId; rig._cachedHomeNodesRef = window.HOME_NODES; rig._cachedFNode = fNode;
     }
+  } else {
+    rig._cachedFNodeId = ''; rig._cachedFNode = null;
   }
   const rawAct = fNode ? String(fNode.act || st?.stage?.homeActivity || '') : ''; const toolKey = rawAct === 'runecrafting' ? 'siphoning' : rawAct;
   const hasTool = Boolean(fNode && h.skillTools && h.skillTools[toolKey]);
@@ -1333,7 +1386,35 @@ function updateHeroFrame(st, now, pwx, pwz) {
     if (Number.isFinite(dY)) rig._yaw = ((rig._yaw + dY * 0.28 + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
   } else if (fNode && st?.stage?.playerTile) {
     const ndx = (fNode.gx - st.stage.playerTile.x) * 2.0, ndz = (fNode.gy - st.stage.playerTile.y) * 3.5901; if (Math.hypot(ndx, ndz) > 0.08) rig._yaw = Math.atan2(ndx, ndz);
-  } h.root.rotation.y = rig._yaw;
+  }
+  const seatRaw = st?.stage?.playerTile?.seatedAt || st?.stage?.seatedAt;
+  if (seatRaw && st?.stage?.playerTile) {
+    const ptNow = st.stage.playerTile;
+    const isObjSeat = typeof seatRaw === 'object';
+    const seatGx = isObjSeat ? seatRaw.gx : ptNow.x;
+    const seatGy = isObjSeat ? seatRaw.gy : ptNow.y;
+    const dSeat = Math.hypot(seatGx - ptNow.x, seatGy - ptNow.y);
+    const dTarget = Math.hypot(seatGx - (ptNow.tx ?? seatGx), seatGy - (ptNow.ty ?? seatGy));
+    if (dTarget > 0.65 || spd >= 0.03) {
+      if (isObjSeat) delete st.stage.seatedAt;
+      ptNow.seatedAt = '';
+      ptNow.seatType = '';
+    } else if (dSeat <= 0.65 && spd < 0.02) {
+      const sType = isObjSeat ? seatRaw.seatType : (ptNow.seatType || (String(seatRaw).includes('stool') ? 'stool' : 'chair'));
+      const fYaw = isObjSeat && Number.isFinite(seatRaw.faceYaw) ? seatRaw.faceYaw : (Number.isFinite(ptNow.facingYaw) ? ptNow.facingYaw : 0);
+      rig._yaw = fYaw;
+      h.root.rotation.y = fYaw;
+      if (h.pelvis) h.pelvis.position.y = sType === 'stool' ? -0.06 : -0.16;
+      if (h.torso) h.torso.rotation.set(sType === 'stool' ? 0.05 : -0.04, 0, 0);
+      if (h.legR) { h.legR.rotation.x = sType === 'stool' ? -0.68 : -1.18; h.legR.position.z = sType === 'stool' ? 0.12 : 0.18; }
+      if (h.legL) { h.legL.rotation.x = sType === 'stool' ? -0.68 : -1.18; h.legL.position.z = sType === 'stool' ? 0.12 : 0.18; }
+      if (h.armR) h.armR.rotation.set(-0.48, 0, -0.08);
+      if (h.armL) h.armL.rotation.set(-0.48, 0, 0.08);
+      if (h.paperDoll) h.paperDoll.rotation.y = -h.root.rotation.y;
+      return;
+    }
+  }
+  h.root.rotation.y = rig._yaw;
   const nearNode = Boolean(fNode && (st?.autoActionMode || 0) > 0 && st?.stage?.playerTile && Math.hypot(fNode.gx - st.stage.playerTile.x, fNode.gy - st.stage.playerTile.y) <= 2.65); if (nearNode && spd < 0.018) {
     const cyc = (qNow * 0.001) % 1.15, ph = cyc / 1.15;
     const canToolVfx = (now - (rig._lastToolVfxMs || 0)) >= 420 && typeof window._rsSpawn25DVfx === 'function';
@@ -1391,10 +1472,12 @@ function updateHeroFrame(st, now, pwx, pwz) {
     if (h.armL) { h.armL.rotation.x = -0.46 + sw * 0.16; h.armL.rotation.z = 0.08; }
     if (h.armR) { h.armR.rotation.x = -0.34 - sw * 0.22; h.armR.rotation.z = -0.14; }
   } else {
-    if (h.armR) h.armR.rotation.x = -sw * 0.55; if (h.armL) h.armL.rotation.x = sw * 0.55;
+    const idleBreathe = rig._smoothSpd < 0.02 ? Math.sin(qNow * 0.0032) * 0.035 : 0;
+    if (h.armR) h.armR.rotation.x = -sw * 0.55 - idleBreathe;
+    if (h.armL) h.armL.rotation.x = sw * 0.55 - idleBreathe;
   }
   if (st?.stage?.onRooftop && st?.stage?.rooftopObsType === 'tightrope' && spd < 0.01) {
-    const bal = Math.sin(qNow * 0.008) * 0.14; if (h.torso) h.torso.rotation.z = bal; if (h.armR) h.armR.rotation.z = -1.10 + bal; if (h.armL) h.armL.rotation.z = 1.10 + bal;
+    const bal = Math.sin(qNow * 0.008) * 0.14; if (h.torso) h.torso.rotation.z = bal; if (h.armR) { h.armR.rotation.x = -0.24; h.armR.rotation.z = -1.10 + bal; } if (h.armL) { h.armL.rotation.x = -0.24; h.armL.rotation.z = 1.10 + bal; }
   } if (h.tail) h.tail.rotation.y = Math.sin(qNow * 0.005) * 0.22; if (h.auraRing) { h.auraRing.visible = Boolean(id.showAura || hasVoidCos); h.auraRing.rotation.z += 0.025; }
 }
 

@@ -16,6 +16,9 @@ function classifyProp(kind, obj) {
   if (k === 'building_sign' || k === 'signpost' || all.includes('building_sign')) return 'signpost';
   if (k === 'rooftop_obs' || k === 'agility_obs') return 'rooftop_obs';
   if (k === 'roulette_table' || all.includes('roulette_table')) return 'roulette_table';
+  if (k === 'blackjack_table' || all.includes('blackjack_table')) return 'blackjack_table';
+  if (k === 'poker_table' || all.includes('poker_table')) return 'poker_table';
+  if (k === 'lodge_seat' || all.includes('lodge_seat')) return 'lodge_seat';
   if (k === 'artisan_station' || all.includes('artisan_station')) return 'artisan_station';
   if (k === 'crypt_stairs' || all.includes('crypt_stairs')) return 'crypt_stairs';
   if (bType === 'basilica' || k === 'basilica' || all.includes('basilica')) return 'basilica';
@@ -81,8 +84,8 @@ function makePropMesh(arch, hTier, obj = {}) {
   const mRoof = mk(0x6e342c, { map: stTex[2] || null, crease: 0.58 }), mSlate = mk(0x38445a, { map: stTex[1] || null, crease: 0.58 }), mCrimson = mk(0x7c1f32, { map: stTex[0] || null, crease: 0.50 });
   const _rugTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('woven_rug', { repX: 2, repY: 4 }) : (stTex[0] || null);
   const _feltTex = typeof api.makeInkArchTex === 'function' ? api.makeInkArchTex('felt_cloth', { repX: 3, repY: 3 }) : (stTex[0] || null);
-  const mFelt = mk(0x1d5e37, { map: _feltTex, crease: 0.52 }), mTrim = mk(0xd4a446, { crease: 0.52 }), mCyan = new THREE.MeshBasicMaterial({ color: 0x58d8ff }), mAmber = new THREE.MeshBasicMaterial({ color: 0xffd248 });
-  const mRose = new THREE.MeshBasicMaterial({ color: 0xff5c98 }), mViolet = new THREE.MeshBasicMaterial({ color: 0xc084fc }), mEmerald = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+  const mFelt = mk(0x1d5e37, { map: _feltTex, crease: 0.52 }), mTrim = mk(0xd4a446, { crease: 0.52 }), mCyan = mk(0x58d8ff, { rough: 0.96, metal: 0.0, crease: 0.34 }), mAmber = mk(0xffd248, { rough: 0.96, metal: 0.0, crease: 0.34 });
+  const mRose = mk(0xff5c98, { rough: 0.96, metal: 0.0, crease: 0.34 }), mViolet = mk(0xc084fc, { rough: 0.96, metal: 0.0, crease: 0.34 }), mEmerald = mk(0x34d399, { rough: 0.96, metal: 0.0, crease: 0.34 });
   const WALKIN_SPECS = {
     guild_hall: { wT: 6.8, dT: 4.4, wH: 3.15, doorW: 2.3, wallM: mStone, roofM: mSlate, rugHex: 0x7c2828, crestHex: 0xffd248 },
     basilica: { wT: 11.2, dT: 7.4, wH: 4.15, doorW: 3.0, wallM: mAshlar, roofM: mSlate, rugHex: 0x6e1a2c, crestHex: 0x7dd3fc },
@@ -115,7 +118,7 @@ function makePropMesh(arch, hTier, obj = {}) {
       addTo(floorG, new THREE.BoxGeometry(0.48, 2.75, 0.56), mBeam, sx * dHW, 1.52, hD - th * 0.45, 0, 0, 0, 1, 1, 1, 0.020);
     });
     addTo(roofG, new THREE.BoxGeometry(dHW * 2 + 0.8, 0.76, th + 0.16), mBeam, 0, H - 0.18, hD - th * 0.5, 0, 0, 0, 1, 1, 1, 0.022);
-    addTo(roofG, new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: sp.crestHex }), 0, H + 0.28, hD + 0.18, 0, 0, 0, 1, 1.25, 0.55, 0.016);
+    addTo(roofG, new THREE.OctahedronGeometry(0.42, 0), mk(sp.crestHex, { rough: 0.96, metal: 0.0, crease: 0.34 }), 0, H + 0.28, hD + 0.18, 0, 0, 0, 1, 1.25, 0.55, 0.016);
     const rH = arch === 'basilica' ? (isMega ? 3.85 : 2.85) : (isMega ? 2.95 : 2.05);
     addTo(roofG, new THREE.ConeGeometry(1.0, rH, 4), sp.roofM, 0, H + 0.22 + rH * 0.5, 0, 0, Math.PI * 0.25, 0, W * 0.76, 1, D * 0.76, 0.030);
     addTo(roofG, new THREE.BoxGeometry(W * 0.96, 0.24, 0.36), mBeam, 0, H + 0.18 + rH, 0, 0, 0, 0, 1, 1, 1, 0.020);
@@ -127,11 +130,13 @@ function makePropMesh(arch, hTier, obj = {}) {
         [-0.05, 0.26].forEach(zf => addTo(floorG, new THREE.BoxGeometry(2.8, 0.58, 0.72), mWood, sx * (hW * 0.42), 0.52, D * zf, 0, 0, 0, 1, 1, 1, 0.016));
       });
       addTo(floorG, new THREE.BoxGeometry(3.8, 1.15, 1.6), mStone, 0, 0.80, -hD + 2.4, 0, 0, 0, 1, 1, 1, 0.022);
-      addTo(floorG, new THREE.OctahedronGeometry(0.52, 0), mCyan, 0, 2.05, -hD + 2.4, 0, 0, 0, 0.9, 1.4, 0.9, 0.016);
+      addTo(floorG, new THREE.BoxGeometry(4.02, 0.14, 1.82), mTrim, 0, 1.42, -hD + 2.4, 0, 0, 0, 1, 1, 1, 0.014);
+      addTo(floorG, new THREE.OctahedronGeometry(0.52, 0), mCyan, 0, 2.12, -hD + 2.4, 0, 0, 0, 0.9, 1.4, 0.9, 0.016);
     } else if (arch === 'pub' || obj.subKind === 'slayer_pub_megahall') {
       addTo(floorG, new THREE.BoxGeometry(W * 0.42, 1.10, 1.25), mBeam, -hW * 0.22, 0.76, -hD + 2.6, 0, 0, 0, 1, 1, 1, 0.020);
       [-1.4, 0, 1.4].forEach(bx => addTo(floorG, new THREE.CylinderGeometry(0.44, 0.48, 1.05, 8), mWood, -hW + 2.2, 0.78, -hD + 2.8 + bx * 1.15, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.016));
       addTo(floorG, new THREE.BoxGeometry(3.4, 1.05, 1.85), mAshlar, hW * 0.28, 0.76, -hD + 2.8, 0, 0, 0, 1, 1, 1, 0.020);
+      addTo(floorG, new THREE.BoxGeometry(2.2, 0.48, 0.65), mBeam, hW * 0.28, 0.48, -hD + 4.4, 0, 0, 0, 1, 1, 1, 0.014);
       addTo(floorG, new THREE.CylinderGeometry(0.52, 0.62, 1.45, 8), mCrimson, hW * 0.36, 1.02, 1.6, 0, 0, 0, 1, 1, 1, 0.018);
       addTo(floorG, new THREE.OctahedronGeometry(0.38, 0), mEmerald, hW * 0.36, 2.15, 1.6, 0, 0, 0, 0.9, 1.35, 0.9, 0.014);
       const flm = addTo(floorG, new THREE.ConeGeometry(0.42, 0.92, 7), mAmber, -hW + 1.45, 1.02, -0.4, 0, 0, 0, 1, 1, 1, 0.016);
@@ -162,51 +167,88 @@ function makePropMesh(arch, hTier, obj = {}) {
     return g;
   }
   if (arch === 'roulette_table') {
-    const isHigh = Number(obj.tableId) === 2;
-    add(new THREE.BoxGeometry(3.45, 0.16, 2.05), mDark, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    [-1.15, 1.15].forEach(lx => add(new THREE.CylinderGeometry(0.24, 0.32, 0.82, 8), mBeam, lx, 0.50, 0, 0, 0, 0, 1, 1, 1, 0.018));
-    add(new THREE.BoxGeometry(3.28, 0.22, 1.86), isHigh ? mCrimson : mBeam, 0, 0.92, 0, 0, 0, 0, 1, 1, 1, 0.024);
-    add(new THREE.BoxGeometry(3.04, 0.06, 1.62), mFelt, 0, 1.05, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    for (let cxG = -0.15; cxG <= 1.15; cxG += 0.32) {
-      add(new THREE.BoxGeometry(0.26, 0.028, 0.42), cxG > 0.45 ? mCrimson : mDark, cxG, 1.10, -0.26, 0, 0, 0, 1, 1, 1, 0.008);
-      add(new THREE.BoxGeometry(0.26, 0.028, 0.42), cxG > 0.45 ? mDark : mCrimson, cxG, 1.10, 0.24, 0, 0, 0, 1, 1, 1, 0.008);
+    add(new THREE.BoxGeometry(2.55, 0.14, 1.48), mDark, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.020);
+    [-0.85, 0.85].forEach(lx => add(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 8), mBeam, lx, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.016));
+    add(new THREE.BoxGeometry(2.42, 0.18, 1.38), mBeam, 0, 0.84, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(2.22, 0.05, 1.18), mFelt, 0, 0.95, 0, 0, 0, 0, 1, 1, 1, 0.012);
+    for (let cxG = -0.10; cxG <= 0.92; cxG += 0.26) {
+      add(new THREE.BoxGeometry(0.20, 0.024, 0.32), cxG > 0.35 ? mCrimson : mDark, cxG, 0.99, -0.19, 0, 0, 0, 1, 1, 1, 0.006);
+      add(new THREE.BoxGeometry(0.20, 0.024, 0.32), cxG > 0.35 ? mDark : mCrimson, cxG, 0.99, 0.19, 0, 0, 0, 1, 1, 1, 0.006);
     }
-    add(new THREE.CylinderGeometry(0.64, 0.68, 0.16, 14), mTrim, -0.88, 1.12, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.CylinderGeometry(0.52, 0.52, 0.18, 14), mDark, -0.88, 1.14, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    add(new THREE.ConeGeometry(0.14, 0.24, 6), mTrim, -0.88, 1.33, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    [[0.45, 0.58], [0.88, -0.58], [1.18, 0.55]].forEach(([cxS, czS]) => add(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 8), mTrim, cxS, 1.17, czS, 0, 0, 0, 1, 1, 1, 0.010));
+    add(new THREE.CylinderGeometry(0.46, 0.50, 0.14, 14), mTrim, -0.64, 1.02, 0, 0, 0, 0, 1, 1, 1, 0.018);
+    add(new THREE.CylinderGeometry(0.37, 0.37, 0.16, 14), mDark, -0.64, 1.04, 0, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.ConeGeometry(0.10, 0.18, 6), mTrim, -0.64, 1.18, 0, 0, 0, 0, 1, 1, 1, 0.010);
+    [[0.36, 0.42], [0.74, -0.42], [0.92, 0.40]].forEach(([cxS, czS]) => add(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), mTrim, cxS, 1.04, czS, 0, 0, 0, 1, 1, 1, 0.008));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
-    const wGeo = new THREE.RingGeometry(0.16, 0.48, 12); wGeo.userData._rsOwned = true;
-    const wMat = new THREE.MeshBasicMaterial({ color: isHigh ? 0xfde047 : 0xfbbf24, side: THREE.DoubleSide }); wMat._rsOwnedMat = true;
+    const wGeo = new THREE.RingGeometry(0.12, 0.34, 12); wGeo.userData._rsOwned = true;
+    const wMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide }); wMat._rsOwnedMat = true;
     const wheel = new THREE.Mesh(wGeo, wMat);
     wheel.userData._noBatch = true;
-    wheel.rotation.x = -Math.PI * 0.5; wheel.position.set(-0.88, 1.245, 0); g.add(wheel);
+    wheel.rotation.x = -Math.PI * 0.5; wheel.position.set(-0.64, 1.13, 0); g.add(wheel);
     g.userData._anim = { kind: 'spin', ring: wheel };
+  } else if (arch === 'blackjack_table') {
+    add(new THREE.BoxGeometry(2.30, 0.14, 1.42), mDark, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.020);
+    add(new THREE.CylinderGeometry(0.28, 0.36, 0.72, 8), mBeam, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.016);
+    add(new THREE.CylinderGeometry(1.18, 1.14, 0.18, 12, 1, false, -Math.PI * 0.5, Math.PI), mBeam, 0, 0.84, -0.18, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(2.34, 0.18, 0.72), mBeam, 0, 0.84, -0.45, 0, 0, 0, 1, 1, 1, 0.020);
+    add(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 12, 1, false, -Math.PI * 0.5, Math.PI), mFelt, 0, 0.95, -0.16, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.012);
+    add(new THREE.BoxGeometry(2.08, 0.05, 0.54), mFelt, 0, 0.95, -0.38, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.BoxGeometry(0.54, 0.09, 0.24), mTrim, 0, 1.00, -0.48, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.BoxGeometry(0.22, 0.14, 0.30), mDark, 0.68, 1.02, -0.42, 0, 0.25, 0, 1, 1, 1, 0.010);
+    [-0.55, 0, 0.55].forEach((bx) => add(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 10), mTrim, bx, 0.99, 0.34, 0, 0, 0, 1, 1, 1, 0.008));
+    if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
+  } else if (arch === 'poker_table') {
+    const pTid = Number(obj?.tableId) || 1;
+    add(new THREE.CylinderGeometry(0.95, 1.02, 0.14, 8), mDark, 0, 0.07, 0, 0, 0, 0, 1.15, 1, 0.95, 0.020);
+    add(new THREE.CylinderGeometry(0.28, 0.36, 0.72, 8), mBeam, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.016);
+    add(new THREE.CylinderGeometry(1.18, 1.14, 0.18, 8), mBeam, 0, 0.84, 0, 0, Math.PI / 8, 0, 1.15, 1, 0.95, 0.022);
+    add(new THREE.CylinderGeometry(1.02, 1.02, 0.05, 8), mFelt, 0, 0.95, 0, 0, Math.PI / 8, 0, 1.15, 1, 0.95, 0.012);
+    add(new THREE.BoxGeometry(0.22, 0.06, 0.16), pTid >= 3 ? mTrim : mCrimson, 0.14, 1.00, 0.05, 0, 0.3, 0, 1, 1, 1, 0.008);
+    const stacks = pTid >= 3 ? [[-0.35, 0.25], [0.42, -0.22], [-0.28, -0.26], [0.32, 0.28]] : (pTid === 2 ? [[-0.35, 0.25], [0.42, -0.22], [-0.26, -0.24]] : [[-0.35, 0.25], [0.42, -0.22]]);
+    stacks.forEach(([cxS, czS], idx) => add(new THREE.CylinderGeometry(0.08, 0.08, 0.10 + idx * 0.03, 8), idx % 2 === 0 ? mTrim : mCrimson, cxS, 1.01 + idx * 0.015, czS, 0, 0, 0, 1, 1, 1, 0.008));
+    if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
+  } else if (arch === 'lodge_seat') {
+    if (obj.seatType === 'stool') {
+      add(new THREE.CylinderGeometry(0.24, 0.30, 0.68, 8), mBeam, 0, 0.34, 0, 0, 0, 0, 1, 1, 1, 0.014);
+      add(new THREE.TorusGeometry(0.24, 0.035, 6, 10), mTrim, 0, 0.22, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.CylinderGeometry(0.32, 0.30, 0.11, 10), mCrimson, 0, 0.72, 0, 0, 0, 0, 1, 1, 1, 0.012);
+    } else {
+      [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]].forEach(([lx, lz]) => add(new THREE.BoxGeometry(0.08, 0.46, 0.08), mBeam, lx, 0.23, lz, 0, 0, 0, 1, 1, 1, 0.010));
+      add(new THREE.BoxGeometry(0.56, 0.10, 0.54), mCrimson, 0, 0.48, 0, 0, 0, 0, 1, 1, 1, 0.014);
+      add(new THREE.BoxGeometry(0.56, 0.54, 0.10), mBeam, 0, 0.78, -0.24, 0, 0, 0, 1, 1, 1, 0.014);
+    }
+    if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'artisan_station') {
     const idLow = String(obj.id || '').toLowerCase();
-    add(new THREE.BoxGeometry(2.35, 0.22, 1.75), mAshlar, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(2.42, 0.22, 1.82), mAshlar, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(2.48, 0.07, 1.88), mTrim, 0, 0.24, 0, 0, 0, 0, 1, 1, 1, 0.014);
     if (idLow.includes('seerwood')) {
       add(new THREE.CylinderGeometry(0.68, 0.82, 0.92, 9), mWood, -0.25, 0.56, 0, 0, 0, 0, 1, 1, 1, 0.022);
       add(new THREE.BoxGeometry(1.15, 0.14, 0.48), mPlast, 0.45, 0.96, 0.18, 0, 0.22, 0, 1, 1, 1, 0.016);
+      add(new THREE.BoxGeometry(0.56, 0.34, 0.46), mBeam, 0.56, 0.45, -0.34, 0, -0.16, 0, 1, 1, 1, 0.014);
       const sap = add(new THREE.OctahedronGeometry(0.28, 0), mEmerald, -0.25, 1.36, 0, 0, 0, 0, 0.9, 1.35, 0.9, 0.014);
       g.userData._anim = { kind: 'float', node: sap, baseY: 1.36 };
     } else if (idLow.includes('frosthold')) {
       add(new THREE.CylinderGeometry(0.66, 0.86, 0.96, 8), mSlate, 0, 0.58, 0, 0, 0, 0, 1, 1, 1, 0.022);
+      add(new THREE.BoxGeometry(0.64, 0.42, 0.52), mDark, 0.68, 0.48, 0.24, 0, 0.28, 0, 1, 1, 1, 0.014);
       const rune = add(new THREE.OctahedronGeometry(0.38, 0), mCyan, 0, 1.52, 0, 0, 0, 0, 0.88, 1.45, 0.88, 0.016);
       g.userData._anim = { kind: 'float', node: rune, baseY: 1.52 };
     } else if (idLow.includes('mariners')) {
       add(new THREE.BoxGeometry(1.86, 0.92, 1.24), mDark, 0, 0.56, 0, 0, 0, 0, 1, 1, 1, 0.022);
       add(new THREE.CylinderGeometry(0.42, 0.36, 0.48, 10), mTrim, -0.35, 1.22, 0, 0, 0, 0, 1, 1, 1, 0.018);
+      add(new THREE.BoxGeometry(0.62, 0.38, 0.48), mWood, 0.64, 0.46, -0.28, 0, -0.20, 0, 1, 1, 1, 0.014);
       const flm = add(new THREE.ConeGeometry(0.32, 0.68, 7), mAmber, 0.45, 1.28, 0, 0, 0, 0, 1, 1, 1, 0.014);
       g.userData._anim = { kind: 'flame', node: flm };
     } else if (idLow.includes('riftway')) {
       add(new THREE.BoxGeometry(1.92, 0.88, 1.18), mBeam, 0, 0.55, 0, 0, 0, 0, 1, 1, 1, 0.022);
       add(new THREE.CylinderGeometry(0.32, 0.38, 0.44, 8), mCrimson, -0.45, 1.18, 0, 0, 0, 0, 1, 1, 1, 0.016);
+      add(new THREE.BoxGeometry(0.58, 0.40, 0.48), mDark, 0.68, 0.47, -0.26, 0, 0.18, 0, 1, 1, 1, 0.014);
       const orb = add(new THREE.OctahedronGeometry(0.26, 0), mViolet, 0.48, 1.34, 0, 0, 0, 0, 0.9, 1.3, 0.9, 0.014);
       g.userData._anim = { kind: 'float', node: orb, baseY: 1.34 };
     } else {
       add(new THREE.CylinderGeometry(0.72, 0.88, 0.92, 8), mDark, -0.35, 0.56, 0, 0, 0, 0, 1, 1, 1, 0.022);
       add(new THREE.BoxGeometry(0.84, 0.58, 0.44), mDark, 0.58, 0.50, 0.14, 0, 0.22, 0, 1, 1, 1, 0.018);
+      add(new THREE.BoxGeometry(0.52, 0.32, 0.44), mWood, 0.62, 0.44, -0.32, 0, -0.14, 0, 1, 1, 1, 0.014);
       const flm = add(new THREE.ConeGeometry(0.42, 0.96, 7), mAmber, -0.35, 1.30, 0, 0, 0, 0, 1, 1, 1, 0.016);
       g.userData._anim = { kind: 'flame', node: flm };
     }
@@ -226,6 +268,7 @@ function makePropMesh(arch, hTier, obj = {}) {
     for (let s = 0; s < 4; s++) add(new THREE.BoxGeometry(1.9, 0.16, 0.62), mAshlar, 0, 0.24 - s * 0.14, 1.1 - s * 0.65, 0, 0, 0, 1, 1, 1, 0.014);
     [-1.2, 1.2].forEach(sx => add(new THREE.BoxGeometry(0.32, 2.25, 0.32), mAshlar, sx, 1.15, -1.35, 0, 0, 0, 1, 1, 1, 0.018));
     add(new THREE.BoxGeometry(2.75, 0.42, 0.42), mAshlar, 0, 2.32, -1.35, 0, 0, 0, 1, 1, 1, 0.018);
+    add(new THREE.CylinderGeometry(0.24, 0.30, 0.14, 8), mDark, 0, 2.54, -1.35, 0, 0, 0, 1, 1, 1, 0.014);
     const cr = add(new THREE.OctahedronGeometry(0.30, 0), mViolet, 0, 2.75, -1.35, 0, 0, 0, 0.85, 1.35, 0.85, 0.012);
     g.userData._anim = { kind: 'float', node: cr, baseY: 2.75 };
   } else if (arch === 'rooftop_obs') {
@@ -250,29 +293,35 @@ function makePropMesh(arch, hTier, obj = {}) {
     add(new THREE.OctahedronGeometry(0.34, 0), mCyan, 0, 3.45, 0.68, 0, 0, 0, 1, 1.3, 0.6, 0.012);
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'obelisk') {
-    add(new THREE.CylinderGeometry(0.92, 1.12, 0.38, 8), mAshlar, 0, 0.19, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    add(new THREE.CylinderGeometry(0.68, 0.82, 0.32, 8), mDark, 0, 0.52, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    const crys = add(new THREE.CylinderGeometry(0.26, 0.56, 2.35, 6), mk(0x3a5470), 0, 1.82, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    add(new THREE.OctahedronGeometry(0.40, 0), mCyan, 0, 3.25, 0, 0, 0, 0, 0.82, 1.45, 0.82, 0.014);
+    add(new THREE.CylinderGeometry(0.96, 1.18, 0.38, 8), mAshlar, 0, 0.19, 0, 0, 0, 0, 1, 1, 1, 0.024);
+    add(new THREE.CylinderGeometry(0.72, 0.86, 0.34, 8), mDark, 0, 0.53, 0, 0, 0, 0, 1, 1, 1, 0.020);
+    [-0.78, 0.78].forEach((bx) => add(new THREE.BoxGeometry(0.22, 0.88, 0.22), mDark, bx, 0.66, 0, 0, 0, bx < 0 ? 0.12 : -0.12, 1, 1, 1, 0.014));
+    const crys = add(new THREE.CylinderGeometry(0.26, 0.56, 2.35, 6), mk(0x3a5470), 0, 1.82, 0, 0, 0, 0, 1, 1, 1, 0.024);
+    add(new THREE.OctahedronGeometry(0.40, 0), mCyan, 0, 3.25, 0, 0, 0, 0, 0.82, 1.45, 0.82, 0.016);
     g.userData._anim = { kind: 'float', node: crys, baseY: 1.82 };
   } else if (arch === 'mining') {
-    add(new THREE.CylinderGeometry(0.95, 1.15, 0.24, 7), mDark, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    add(new THREE.DodecahedronGeometry(0.88, 0), mStone, -0.1, 0.68, 0, 0.2, 0.4, 0, 1.22, 0.92, 1.08, 0.024);
-    add(new THREE.DodecahedronGeometry(0.56, 0), mAshlar, 0.58, 0.42, 0.26, 0, 0.9, 0.3, 1, 0.85, 1, 0.018);
-    [[-0.28, 1.02, 0.32], [0.26, 0.94, -0.20], [0.06, 1.22, 0.06]].forEach(([x, y, z]) => add(new THREE.OctahedronGeometry(0.24, 0), mCyan, x, y, z, 0.3, 0.6, 0.2, 0.82, 1.45, 0.82, 0.012));
+    add(new THREE.CylinderGeometry(0.98, 1.18, 0.24, 7), mDark, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.020);
+    add(new THREE.DodecahedronGeometry(0.88, 0), mStone, -0.1, 0.68, 0, 0.2, 0.4, 0, 1.22, 0.92, 1.08, 0.026);
+    add(new THREE.DodecahedronGeometry(0.56, 0), mAshlar, 0.58, 0.42, 0.26, 0, 0.9, 0.3, 1, 0.85, 1, 0.020);
+    add(new THREE.BoxGeometry(0.76, 0.38, 0.54), mBeam, -0.56, 0.26, 0.58, 0, 0.34, 0, 1, 1, 1, 0.016);
+    [[-0.28, 1.02, 0.32], [0.26, 0.94, -0.20], [0.06, 1.22, 0.06]].forEach(([x, y, z]) => add(new THREE.OctahedronGeometry(0.24, 0), mCyan, x, y, z, 0.3, 0.6, 0.2, 0.82, 1.45, 0.82, 0.014));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'woodcutting') {
     const mLeaf = mk(0x3f8242, { map: mp?.leafTex, crease: 0.58 });
-    add(new THREE.CylinderGeometry(0.32, 0.54, 1.65, 8), mBeam, 0, 0.82, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.ConeGeometry(1.48, 1.75, 7), mLeaf, 0, 2.05, 0, 0, 0.2, 0, 1, 1, 1, 0.024);
-    add(new THREE.ConeGeometry(1.12, 1.45, 7), mk(0x4a944d, { map: mp?.leafTex, crease: 0.56 }), 0, 3.05, 0, 0, 0.7, 0, 1, 1, 1, 0.022);
-    add(new THREE.ConeGeometry(0.76, 1.10, 7), mLeaf, 0, 3.85, 0, 0, 1.2, 0, 1, 1, 1, 0.020);
+    add(new THREE.CylinderGeometry(0.32, 0.54, 1.65, 8), mBeam, 0, 0.82, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.CylinderGeometry(0.24, 0.28, 0.52, 7), mWood, 0.64, 0.26, 0.38, 0, 0.3, 0, 1, 1, 1, 0.016);
+    add(new THREE.ConeGeometry(1.48, 1.75, 7), mLeaf, 0, 2.05, 0, 0, 0.2, 0, 1, 1, 1, 0.026);
+    add(new THREE.ConeGeometry(1.12, 1.45, 7), mk(0x4a944d, { map: mp?.leafTex, crease: 0.56 }), 0, 3.05, 0, 0, 0.7, 0, 1, 1, 1, 0.024);
+    add(new THREE.ConeGeometry(0.76, 1.10, 7), mLeaf, 0, 3.85, 0, 0, 1.2, 0, 1, 1, 1, 0.022);
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'forge') {
-    add(new THREE.BoxGeometry(1.75, 0.26, 1.45), mAshlar, 0, 0.13, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    add(new THREE.CylinderGeometry(0.72, 0.86, 0.88, 8), mDark, -0.18, 0.56, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.BoxGeometry(0.62, 0.52, 0.38), mDark, 0.62, 0.48, 0.15, 0, 0.25, 0, 1, 1, 1, 0.016);
-    const flm = add(new THREE.ConeGeometry(0.40, 0.95, 7), mAmber, -0.18, 1.28, 0, 0, 0, 0, 1, 1, 1, 0.016);
+    add(new THREE.BoxGeometry(1.86, 0.28, 1.56), mDark, 0, 0.14, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(1.78, 0.14, 1.48), mAshlar, 0, 0.33, 0, 0, 0, 0, 1, 1, 1, 0.018);
+    add(new THREE.CylinderGeometry(0.72, 0.86, 0.88, 8), mDark, -0.18, 0.78, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(0.62, 0.52, 0.38), mDark, 0.62, 0.66, 0.15, 0, 0.25, 0, 1, 1, 1, 0.018);
+    add(new THREE.BoxGeometry(0.70, 0.08, 0.44), mTrim, 0.62, 0.94, 0.15, 0, 0.25, 0, 1, 1, 1, 0.012);
+    add(new THREE.BoxGeometry(0.66, 0.34, 0.46), mBeam, 0.46, 0.56, -0.48, 0, -0.18, 0, 1, 1, 1, 0.014);
+    const flm = add(new THREE.ConeGeometry(0.40, 0.95, 7), mAmber, -0.18, 1.48, 0, 0, 0, 0, 1, 1, 1, 0.018);
     g.userData._anim = { kind: 'flame', node: flm };
   } else if (arch === 'chest') {
     add(new THREE.BoxGeometry(1.52, 0.88, 1.04), mWood, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.020);
@@ -284,6 +333,8 @@ function makePropMesh(arch, hTier, obj = {}) {
     const pGeo = new THREE.RingGeometry(0.68, 1.14, 24); pGeo.userData._rsOwned = true; const pMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }); pMat._rsOwnedMat = true; const ring = new THREE.Mesh(pGeo, pMat);
     ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.07; g.add(ring);
     add(new THREE.TorusGeometry(1.08, 0.16, 7, 18), mDark, 0, 0.14, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.018);
+    add(new THREE.TorusGeometry(0.66, 0.07, 6, 16), mTrim, 0, 0.11, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.012);
+    [-1, 1].forEach(sx => add(new THREE.BoxGeometry(0.24, 0.64, 0.24), mDark, sx * 1.18, 0.36, 0, 0, 0, sx * -0.14, 1, 1, 1, 0.014));
     g.userData._anim = { kind: 'spin', ring };
   } else if (arch === 'signpost') {
     add(new THREE.BoxGeometry(0.76, 0.22, 0.66), mAshlar, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.020);
@@ -296,10 +347,13 @@ function makePropMesh(arch, hTier, obj = {}) {
     add(new THREE.BoxGeometry(0.86, 0.12, 0.18), mTrim, 0.38, 1.72, 0, 0, 0, 0, 1, 1, 1, 0.010);
     add(new THREE.BoxGeometry(0.66, 0.08, 0.18), mPlast, 0.32, 1.50, 0, 0, 0, 0, 1, 1, 1, 0.008);
     add(new THREE.CylinderGeometry(0.08, 0.08, 0.19, 8), mCrimson, 0.78, 1.49, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+    add(new THREE.BoxGeometry(0.16, 0.12, 0.16), mDark, -0.32, 2.56, 0, 0, 0.25, 0, 1, 1, 1, 0.010);
+    add(new THREE.OctahedronGeometry(0.11, 0), mAmber, -0.32, 2.70, 0, 0, 0.35, 0, 0.9, 1.2, 0.9, 0.008);
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'abyssal_shrine') {
     const glowCol = obj?.shrineCol || '#c084fc';
     add(new THREE.CylinderGeometry(0.92, 1.18, 0.34, 8), mDark, 0, 0.17, 0, 0, Math.PI * 0.125, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(1.18, 0.12, 0.78), mTrim, 0, 0.36, 0, 0, 0, 0, 1, 1, 1, 0.014);
     add(new THREE.BoxGeometry(1.12, 1.32, 0.72), mAshlar, 0, 0.96, 0, 0, 0, 0, 1, 1, 1, 0.020);
     [-0.56, 0.56].forEach((hx) => add(new THREE.ConeGeometry(0.16, 0.92, 5), mDark, hx, 1.98, 0, 0, 0, hx < 0 ? 0.32 : -0.32, 1, 1, 1, 0.014));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
@@ -337,12 +391,6 @@ function wrapInteractiveObjects() {
     const api = window.RS25D, mp = window.RS25D_MAP;
     if (!api || !api.isReady() || !mp || !mp.ready || !obj || typeof obj.gx !== 'number' || typeof obj.gy !== 'number') return orig.apply(this, arguments);
     const modeNow = typeof state !== 'undefined' ? state?.stage?.mode : '', rId = state?.stage?.estateBiome || state?.stage?.kingdomId || state?.identity?.biome || 'whitecrag';
-    if (modeNow === 'calderon' && Array.isArray(mp._calderonSectorRoofs) && state?.stage?.playerTile) {
-      const pt = state.stage.playerTile, onRf = Boolean(state.stage.onRooftop), rP = Math.hypot(pt.x - 66, pt.y - 66);
-      let anyHid = false;
-      mp._calderonSectorRoofs.forEach((sr) => { const v = !(!onRf && sr.sx * (pt.x - 66) >= 6.8 && sr.sy * (pt.y - 66) >= 6.8 && rP >= 24.8 && rP <= 54.6); sr.roofG.visible = v; if (!v) anyHid = true; });
-      if (mp._calderonAllRoofsBatch && mp._calderonIndRoofsGrp) { mp._calderonAllRoofsBatch.visible = !anyHid; mp._calderonIndRoofsGrp.visible = anyHid; }
-    }
     if ((modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip' || modeNow === 'calderon' || modeNow === 'guild' || modeNow === 'crypt') && typeof ctx !== 'undefined' && ctx && typeof tileToScreen === 'function') {
       const fSeq = props._frameSeq || 0;
       if (props._reachOverlayFrameSeq !== fSeq) {
@@ -367,10 +415,11 @@ function wrapInteractiveObjects() {
         }
         const rObs = modeNow === 'calderon' ? window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles : ((modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip') ? window.FIVE_REACHES_LAYOUTS?.[rId]?.rooftops?.obstacles : null);
         if (Array.isArray(rObs) && rObs.length > 0) {
-          const showIdx = state.stage.onRooftop ? Math.max(0, Math.min(rObs.length - 1, state.stage.rooftopStep || 0)) : 0;
+          const isOnRoof = Boolean(typeof state !== 'undefined' && state?.stage?.onRooftop);
+          const showIdx = isOnRoof ? Math.max(0, Math.min(rObs.length - 1, state.stage.rooftopStep || 0)) : 0;
           const ob = rObs[showIdx];
           if (ob) {
-            const op = tileToScreen(ob.gx, ob.gy), tagTxt = state.stage.onRooftop ? ('👟 ' + ob.lbl) : '👟 Agility Start';
+            const op = tileToScreen(ob.gx, ob.gy), tagTxt = isOnRoof ? ('👟 ' + ob.lbl) : '👟 Agility Start';
             const opX = op ? Math.round(op.x) : NaN, opY = op ? Math.round(op.y) : NaN, cnvW = ctx.canvas ? ctx.canvas.width : 1600, cnvH = ctx.canvas ? ctx.canvas.height : 900;
             if (Number.isFinite(opX) && Number.isFinite(opY) && opX > -96 && opX < cnvW + 96 && (opY - 27) > 54 && (opY - 27) < (cnvH - 58)) {
               if (!props._lblWidthCache) props._lblWidthCache = new Map();
@@ -379,10 +428,10 @@ function wrapInteractiveObjects() {
               let tw = props._lblWidthCache.get(aKey);
               if (tw === undefined) { if (props._lblWidthCache.size > 256) props._lblWidthCache.clear(); tw = (Math.ceil(ctx.measureText(tagTxt).width) + 13) & ~1; props._lblWidthCache.set(aKey, tw); }
               const lx = opX - (tw >> 1);
-              ctx.fillStyle = '#07050a'; ctx.fillRect(lx + 2, opY - 25, tw, 15);
+              ctx.fillStyle = '#07050a'; ctx.fillRect(lx + 2, opY - 25, tw + 1, 16);
               ctx.fillStyle = 'rgba(18, 14, 22, 0.94)'; ctx.fillRect(lx, opY - 27, tw, 15);
-              ctx.strokeStyle = '#00ff80'; ctx.lineWidth = 1.4; ctx.strokeRect(lx + 1, opY - 26, tw - 2, 13);
-              ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2.0; ctx.strokeRect(lx, opY - 27, tw, 15);
+              ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2.4; ctx.strokeRect(lx, opY - 27, tw, 15);
+              ctx.strokeStyle = '#00ff80'; ctx.lineWidth = 1.5; ctx.strokeRect(lx + 1, opY - 26, tw - 2, 13);
               ctx.fillStyle = '#00ff80'; ctx.textAlign = 'center'; ctx.fillText(tagTxt, opX, opY - 16); ctx.restore();
             }
           }
@@ -390,7 +439,7 @@ function wrapInteractiveObjects() {
       }
     }
     const reachCustom = (modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip') && Boolean(window._rsCustomReachLandmarks && window._rsCustomReachLandmarks[rId]), skipReachNode = reachCustom && (kind === 'calderon_gate' || kind === 'mining' || kind === 'woodcutting' || kind === 'siphoning' || (obj && obj.act === 'thieving'));
-    const isCaldSector = modeNow === 'calderon' && Boolean(obj.sectorHall || ['basilica_threshold', 'calderon_slayer_hall', 'cinder_cask_pub', 'calderon_bank_hall', 'velvet_veil_brothel'].includes(obj.id));
+    const isCaldSector = modeNow === 'calderon' && Boolean(obj.sectorHall || ['basilica_threshold', 'calderon_slayer_hall', 'calderon_clan_citadel', 'cinder_cask_pub', 'calderon_bank_hall', 'velvet_veil_brothel'].includes(obj.id));
     const skipMesh = skipReachNode || isCaldSector || kind === 'colosseum_stairs' || (modeNow === 'calderon' && (kind === 'reach_gate' || kind === 'ge' || kind === 'dungeon_gate' || kind === 'sewer_grate')) || (modeNow === 'wilds' && (kind === 'calderon_ext_gate' || kind === 'reach_gate'));
     const arch = classifyProp(kind, obj);
     if (!skipMesh) {
@@ -398,7 +447,7 @@ function wrapInteractiveObjects() {
       const rotY = ((Number(obj.rotDeg) || 0) * Math.PI) / 180, key = arch + '|' + (obj.id || kind || '') + '|' + Math.round(obj.gx * 10) + '|' + Math.round(obj.gy * 10) + '|' + Math.round(rotY * 100) + '|' + (arch === 'house' ? (hTier || 1) : (obj.wTiles || 0));
       props.seenThisFrame.add(key); let entry = props.pool.get(key);
       if (!entry) {
-        const useCustom = arch !== 'roulette_table' && arch !== 'artisan_station' && arch !== 'signpost';
+        const useCustom = !['roulette_table', 'blackjack_table', 'poker_table', 'lodge_seat', 'artisan_station', 'signpost'].includes(arch);
         const customHall = useCustom ? ((typeof buildWalkInHallPart1Mesh === 'function' && buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, window.RS25D_RIG)) || (typeof buildWalkInHallPart2Mesh === 'function' && buildWalkInHallPart2Mesh(arch, kind, obj, api, mp, window.RS25D_RIG)) || (typeof buildCustomPropOverride25D === 'function' && buildCustomPropOverride25D(arch, kind, hTier || 1, obj, api, mp, window.RS25D_RIG)) || null) : null;
         const mesh = customHall || makePropMesh(arch, hTier || 1, obj), wpos = api.tileToWorld ? api.tileToWorld(obj.gx, obj.gy) : { x: obj.gx * 2, z: obj.gy * 3.59 };
         const baseSurf = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(obj.gx, obj.gy) : 0, surfY = arch === 'rooftop_obs' ? (typeof obj.elevY === 'number' ? obj.elevY : baseSurf) : baseSurf;
@@ -407,7 +456,7 @@ function wrapInteractiveObjects() {
       }
       if (!props._staticBatchGrp || !entry.mesh.userData?._perfCleaned) entry.mesh.visible = true;
     }
-    const isWalkInHall = Boolean(isCaldSector || obj.walkIn || arch === 'basilica' || arch === 'guild_hall' || arch === 'pub' || arch === 'brothel' || arch === 'bank_hall' || arch === 'rooftop_obs' || arch === 'signpost');
+    const isWalkInHall = Boolean(isCaldSector || obj.walkIn || arch === 'basilica' || arch === 'guild_hall' || arch === 'pub' || arch === 'brothel' || arch === 'bank_hall' || arch === 'rooftop_obs' || arch === 'signpost' || arch === 'lodge_seat');
     const lbl = isWalkInHall ? '' : (obj.shortLbl || obj.lbl || obj.label || (arch === 'house' ? 'Personal Cabin' : ''));
     if (lbl && typeof ctx !== 'undefined' && ctx && spos) {
       const isBigHall = Boolean(props.pool && (arch === 'basilica' || arch === 'guild_hall' || arch === 'pub' || arch === 'brothel' || arch === 'bank_hall' || arch === 'gate'));
@@ -523,7 +572,7 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
         dm.rotation.set(0, sigRotY, 0);
         dm.scale.set(0.85 * sc, 1.45 * sc, 0.85 * sc); dm.updateMatrix();
         props._dbSigilInst.setMatrixAt(si, dm.matrix);
-        dm.scale.set(0.91 * sc, 1.52 * sc, 0.91 * sc); dm.updateMatrix();
+        dm.scale.set(0.95 * sc, 1.56 * sc, 0.95 * sc); dm.updateMatrix();
         props._dbSigilInkInst.setMatrixAt(si, dm.matrix);
         if (props._dbSigilColored !== shCnt) { props._dbSigilCol.set(sCol || '#c084fc'); props._dbSigilInst.setColorAt(si, props._dbSigilCol); }
       }
@@ -680,9 +729,10 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
   for (const [key, entry] of props.pool) {
     if (!props.seenThisFrame.has(key)) {
       if (entry.mesh) entry.mesh.visible = false;
-      if (props.pool.size > 72 && entry.lastSeenMs && (now - entry.lastSeenMs) > 45000) {
+      if (!entry.lastSeenMs) entry.lastSeenMs = now;
+      if (props.pool.size > 72 && (now - entry.lastSeenMs) > 45000) {
         if (props.group && entry.mesh && entry.mesh.parent === props.group) props.group.remove(entry.mesh);
-        if (entry.mesh) entry.mesh.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned && !ch.geometry.userData._rsShared) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat && !ch.material._rsShared) { try { ch.material.dispose(); } catch (e) {} } } });
+        if (entry.mesh) entry.mesh.traverse((ch) => { if (ch.isMesh) { if (ch.geometry?.userData?._rsOwned && !ch.geometry.userData._rsShared) { try { ch.geometry.dispose(); } catch (e) {} } if (ch.material?._rsOwnedMat && !ch.material._rsShared) { try { if (ch.material.map && ch.material.map.isCanvasTexture && !ch.material.map._rsShared && !ch.material.map.userData?._rsShared && typeof ch.material.map.dispose === 'function') ch.material.map.dispose(); ch.material.dispose(); } catch (e) {} } } });
         props.pool.delete(key);
       }
       continue;
@@ -714,11 +764,16 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
     const sig = stSig + ':' + sigCnt; if (props._lastObsSig !== sig) {
       props._lastObsSig = sig; const obs = []; props.pool.forEach((entry, key) => {
         if (!props.seenThisFrame.has(key)) return;
+        if (entry.arch === 'roulette_table' || entry.arch === 'blackjack_table' || entry.arch === 'poker_table') {
+          obs.push({ shape: 'box', gx: entry.gx, gy: entry.gy, hw: 0.72, hh: 0.48 });
+          return;
+        }
         if (entry.walkIn) {
           const wi = entry.walkIn, isMega = wi.halfW >= 20, doorGap = isMega ? Math.max(wi.doorHalfW + 0.85, 5.4) : (wi.doorHalfW + 0.45);
           const rotY = entry.rotY || 0;
-          if (Math.abs(rotY) < 0.05) {
-            const cxT = entry.wx / 2.0, cyT = entry.wz / 3.5901, hwT = wi.halfW / 2.0, hdT = wi.halfD / 3.5901;
+        if (Math.abs(rotY) < 0.05) {
+          const tW = mp?.TILE_W || 2.0, tZ = mp?.TILE_Z || 3.5901;
+          const cxT = entry.wx / tW, cyT = entry.wz / tZ, hwT = wi.halfW / tW, hdT = wi.halfD / tZ;
             const dgX = doorGap / 2.0, dgY = (doorGap * 1.45) / 3.5901;
             const pushSlab = (x0, y0, x1, y1) => {
               if (x1 <= x0 + 0.05 || y1 <= y0 + 0.05) return;
@@ -743,12 +798,13 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
             }
           } else {
             const c = Math.cos(rotY), s = Math.sin(rotY);
-            const pushLocal = (lx, lz, r = 0.48) => { obs.push({ gx: (entry.wx + lx * c + lz * s) / 2.0, gy: (entry.wz - lx * s + lz * c) / 3.5901, r }); };
+            const tW = mp?.TILE_W || 2.0, tZ = mp?.TILE_Z || 3.5901;
+            const pushLocal = (lx, lz, r = 0.48) => { obs.push({ gx: (entry.wx + lx * c + lz * s) / tW, gy: (entry.wz - lx * s + lz * c) / tZ, r }); };
             for (let lx = -wi.halfW; lx <= wi.halfW; lx += 0.65) { if (!isMega || Math.abs(lx) > doorGap) pushLocal(lx, -wi.halfD + 0.22); if (Math.abs(lx) > doorGap) pushLocal(lx, wi.halfD - 0.22, 0.46); }
             for (let lz = -wi.halfD; lz <= wi.halfD; lz += 0.85) { if (!isMega || Math.abs(lz) > doorGap * 1.45) { pushLocal(-wi.halfW + 0.22, lz); pushLocal(wi.halfW - 0.22, lz); } }
           }
         } else if (entry.arch === 'house') obs.push({ shape: 'box', gx: entry.gx, gy: entry.gy - 0.18, hw: 1.75, hh: 0.82 });
-        else if (['mining', 'woodcutting', 'obelisk', 'forge', 'chest', 'roulette_table', 'artisan_station'].includes(entry.arch)) obs.push({ gx: entry.gx, gy: entry.gy, r: 0.58 });
+        else if (['mining', 'woodcutting', 'obelisk', 'forge', 'chest', 'artisan_station'].includes(entry.arch)) obs.push({ gx: entry.gx, gy: entry.gy, r: 0.62 });
       }); window.register25DObstacleList(mapId, obs);
     }
   }
@@ -788,14 +844,14 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   rfBank: mkM(0x3a5e56, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }), rfCrimson: mkM(0x882c3c, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
   rfTerra: mkM(0x924634, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }), rfMoss: mkM(0x4c6a44, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
   rfPlum: mkM(0x5c3872, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.64 }),
-  glGold: new THREE.MeshBasicMaterial({ color: 0xffe074 }), glCyan: new THREE.MeshBasicMaterial({ color: 0x67e8f9 }), glViolet: new THREE.MeshBasicMaterial({ color: 0xc084fc }),
-  glFire: new THREE.MeshBasicMaterial({ color: 0xff7b29 }), glRuby: new THREE.MeshBasicMaterial({ color: 0xfb7185 }), glEmerald: new THREE.MeshBasicMaterial({ color: 0x34d399 })
+  glGold: mkM(0xffe074, { rough: 0.96, metal: 0.0, crease: 0.34 }), glCyan: mkM(0x67e8f9, { rough: 0.96, metal: 0.0, crease: 0.34 }), glViolet: mkM(0xc084fc, { rough: 0.96, metal: 0.0, crease: 0.34 }),
+  glFire: mkM(0xff7b29, { rough: 0.96, metal: 0.0, crease: 0.36 }), glRuby: mkM(0xfb7185, { rough: 0.96, metal: 0.0, crease: 0.34 }), glEmerald: mkM(0x34d399, { rough: 0.96, metal: 0.0, crease: 0.34 })
   }; } const M = api._hallMatsP1, g = new THREE.Group(); const boxW = (p, w, h, d, mat, x, y, z, rx, ry, rz, ink, uS) => { const geo = new THREE.BoxGeometry(w, h, d), nrm = geo.attributes.normal, uv = geo.attributes.uv, s = uS || 0.22;
   for (let i = 0; i < uv.count; i++) { const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), u = uv.getX(i), v = uv.getY(i);
   if (ny > 0.6) uv.setXY(i, u * w * s, v * d * s); else if (nx > 0.6) uv.setXY(i, u * d * s, v * h * s); else uv.setXY(i, u * w * s, v * h * s); } return rig.addG(p, geo, mat, x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0, 1, 1, 1, ink || 0.020); };
   if (isCrypt) { boxW(g, 3.3, 0.22, 4.4, M.darkStone, 0, 0.11, 0, 0, 0, 0, 0.022); boxW(g, 2.3, 0.10, 3.4, M.glViolet, 0, 0.06, -0.15, 0, 0, 0, 0.010);
   [[-1.42, 0, 0.36, 1.05, 4.1], [1.42, 0, 0.36, 1.05, 4.1], [0, -1.92, 3.2, 1.35, 0.42]].forEach(([px, pz, pw, ph, pd]) => { boxW(g, pw, ph, pd, M.obsidian, px, ph * 0.5 + 0.12, pz, 0, 0, 0, 0.020); boxW(g, pw + 0.10, 0.14, pd + 0.10, M.iron, px, ph + 0.18, pz, 0, 0, 0, 0.016); });
-  boxW(g, 2.6, 2.15, 0.48, M.obsidian, 0, 1.18, -1.85, 0, 0, 0, 0.022); boxW(g, 1.7, 1.45, 0.24, M.glViolet, 0, 0.92, -1.68, 0, 0, 0, 0.014);
+  boxW(g, 2.6, 2.15, 0.48, M.obsidian, 0, 1.18, -1.85, 0, 0, 0, 0.022); boxW(g, 2.76, 0.16, 0.56, M.gold, 0, 2.30, -1.85, 0, 0, 0, 0.014); boxW(g, 1.7, 1.45, 0.24, M.glViolet, 0, 0.92, -1.68, 0, 0, 0, 0.014);
   for (let s = 0; s < 6; s++) boxW(g, 2.15, 0.16, 0.46, s % 2 ? M.darkStone : M.obsidian, 0, Math.max(0.08, 0.30 - s * 0.04), 1.45 - s * 0.50, 0, 0, 0, 0.014);
   [-1.42, 1.42].forEach(sx => { rig.addG(g, new THREE.CylinderGeometry(0.14, 0.18, 0.85, 6), M.iron, sx, 1.55, 1.85, 0, 0, 0, 1, 1, 1, 0.014); rig.addG(g, new THREE.OctahedronGeometry(0.22, 0), M.glViolet, sx, 2.12, 1.85, 0, 0, 0, 0.9, 1.35, 0.9, 0.014); });
   return g; } const defW = isBas ? 13.0 : (isBank ? 8.4 : 9.6), defD = isBas ? 8.0 : (isBank ? 5.2 : 5.8), wT = Number(obj.wTiles) || defW, dT = Number(obj.dTiles) || defD, isMega = wT >= 24;
@@ -877,8 +933,17 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   boxW(g, 4.2, 2.6, 1.8, M.mahogany, 0, 1.95, -hD + 7.4, 0, 0, 0, 0.018);
   boxW(g, 4.5, 0.24, 2.0, M.gold, 0, 3.35, -hD + 7.4, 0, 0, 0, 0.016);
   [-8.5, 8.5].forEach(vx => { boxW(g, 3.2, 1.45, 2.1, M.iron, vx, 0.95, -hD + 10.2, 0, 0, 0, 0.018); boxW(g, 3.35, 0.22, 2.25, M.gold, vx, 1.72, -hD + 10.2, 0, 0, 0, 0.014); });
-  boxW(g, 7.8, 1.08, 4.6, M.oak, 0, 0.74, 4.0, 0, 0, 0, 0.020);
-  rig.addG(g, new THREE.CylinderGeometry(1.8, 1.95, 0.16, 12), M.glCyan, 0, 1.36, 4.0, 0, 0, 0, 1, 1, 1, 0.014);
+  boxW(g, 8.1, 0.16, 4.9, M.iron, 0, 0.26, 4.0, 0, 0, 0, 0.018);
+  boxW(g, 7.8, 1.08, 4.6, M.oak, 0, 0.84, 4.0, 0, 0, 0, 0.024);
+  rig.addG(g, new THREE.CylinderGeometry(2.02, 2.08, 0.14, 10), M.obsidian, 0, 1.44, 4.0, 0, 0, 0, 1, 1, 1, 0.016);
+  rig.addG(g, new THREE.CylinderGeometry(1.8, 1.95, 0.16, 10), M.glCyan, 0, 1.47, 4.0, 0, 0, 0, 1, 1, 1, 0.016);
+  [-18.5, 18.5].forEach((rx, ri) => [-12.0, 18.0].forEach((rz, zi) => {
+    boxW(g, 2.4, 0.20, 0.72, M.beam, rx, 0.28, rz, 0, 0, 0, 0.016);
+    boxW(g, 0.16, 2.25, 0.18, M.iron, rx - 0.85, 1.32, rz, 0, 0, 0, 0.014);
+    boxW(g, 0.16, 2.25, 0.18, M.iron, rx + 0.85, 1.32, rz, 0, 0, 0, 0.014);
+    boxW(g, 0.18, 1.75, 0.12, (ri + zi) % 2 ? M.gold : M.steel, rx - 0.28, 1.24, rz + 0.08, 0.08, 0, 0.05, 0.012);
+    boxW(g, 0.18, 1.75, 0.12, (ri + zi) % 2 ? M.steel : M.gold, rx + 0.28, 1.24, rz + 0.08, 0.08, 0, -0.05, 0.012);
+  }));
   [-12.5, 12.5].forEach(px => [-28, -10, 10, 28].forEach(pz => { rig.addG(g, new THREE.CylinderGeometry(0.55, 0.68, wallH - 0.2, 8), M.darkStone, px, wallH * 0.5, pz, 0, 0, 0, 1, 1, 1, 0.020); boxW(g, 1.35, 2.4, 0.16, M.rugRoyal, px, wallH * 0.62, pz + 0.62, 0, 0, 0, 0.012); }));
   } else if (isMegaBrothel) {
   buildShell(M.timberRose, M.floorParlor, M.obsidian, M.rfCrimson, 4.10, null); boxW(g, W * 0.42, 0.06, D * 0.78, M.rugCrimson, -17.0, 0.24, 0, 0, 0, 0, 0.014); boxW(g, W * 0.46, 0.07, D * 0.78, M.rugFelt, 9.0, 0.25, 0, 0, 0, 0, 0.016);
@@ -886,9 +951,17 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   boxW(g, 5.4, 1.08, 1.25, M.mahogany, 6.0, 0.76, -34.0, 0, 0, 0, 0.020); boxW(g, 5.6, 0.16, 1.42, M.gold, 6.0, 1.36, -34.0, 0, 0, 0, 0.016);
   [-42, -26, -12].forEach(rz => { rig.addG(g, new THREE.CylinderGeometry(0.10, 0.16, 1.15, 7), M.gold, -5.5, 0.78, rz, 0, 0, 0, 1, 1, 1, 0.012); rig.addG(g, new THREE.OctahedronGeometry(0.24, 0), M.glGold, -5.5, 1.52, rz, 0, 0, 0, 1, 1.25, 1, 0.012); });
   } else if (isBank) { buildShell(M.ashlar, M.ivory, M.darkStone, M.rfBank, 2.35, null); boxW(g, 3.2, 0.06, hD + 1.2, M.rugCrimson, 0, 0.24, hD * 0.42, 0, 0, 0, 0.010);
+  boxW(g, 3.44, 0.07, hD + 1.44, M.gold, 0, 0.235, hD * 0.42, 0, 0, 0, 0.008);
   const cntW = W - 4.4; boxW(g, cntW, 1.12, 0.92, M.mahogany, 0.75, 0.76, -1.55, 0, 0, 0, 0.018); boxW(g, cntW + 0.24, 0.14, 1.12, M.ivory, 0.75, 1.38, -1.55, 0, 0, 0, 0.014);
   for (let b = -cntW * 0.44; b <= cntW * 0.45; b += 0.62) rig.addG(g, new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6), M.brass, 0.75 + b, 2.12, -1.55, 0, 0, 0, 1, 1, 1, 0.008);
   rig.addG(g, new THREE.CylinderGeometry(1.52, 1.52, 0.62, 16), M.iron, 0, 1.88, -hD + 0.62, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.022); rig.addG(g, new THREE.CylinderGeometry(1.22, 1.22, 0.68, 16), M.steel, 0, 1.88, -hD + 0.68, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.018);
+  [-1, 1].forEach(s => {
+    const bx = s * Math.max(1.8, hW - 1.65), bz = hD * 0.45;
+    boxW(g, 1.18, 0.72, 0.82, M.iron, bx, 0.54, bz, 0, s * -0.14, 0, 0.018);
+    boxW(g, 1.24, 0.12, 0.88, M.brass, bx, 0.94, bz, 0, s * -0.14, 0, 0.014);
+    rig.addG(g, new THREE.CylinderGeometry(0.10, 0.14, 1.48, 6), M.brass, bx + s * 0.42, 0.92, bz - 0.24, 0, 0, 0, 1, 1, 1, 0.012);
+    rig.addG(g, new THREE.OctahedronGeometry(0.20, 0), M.glGold, bx + s * 0.42, 1.76, bz - 0.24, 0, 0, 0, 0.85, 1.35, 0.85, 0.010);
+  });
   } else if (isGuild) { const gId = (obj && obj.guildId) || 'slayers', isSlayerHall = gId === 'slayers' || gId === 'slayer';
   const rfMap = { slayers: M.rfTerra, slayer: M.rfTerra, fighters: M.rfTerra, archers: M.rfMoss, anglers: M.rfSlate, thieves: M.rfPlum };
   const rgMap = { slayers: M.rugCrimson, slayer: M.rugCrimson, fighters: M.rugCrimson, archers: M.rugMoss, anglers: M.rugTeal, thieves: M.rugCrypt };
@@ -937,9 +1010,9 @@ function buildWalkInHallPart2Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   rfMoss: mkM(0x4c6a44, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }), rfCrim: mkM(0x882a3c, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }),
   rfPlum: mkM(0x5c3472, { map: mkA('shingles', { colA: '#d8dce2', colB: '#a4aab4' }), crease: 0.62 }), awnAmber: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#94581a', colB: '#b4a690' }), crease: 0.52 }),
   awnMoss: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#245836', colB: '#b4a690' }), crease: 0.52 }), awnSapph: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#224270', colB: '#b4a690' }), crease: 0.52 }),
-  awnTeal: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#18565a', colB: '#b4a690' }), crease: 0.52 }), awnCrim: mkM(0xb8aeb2, { map: mkA('awning', { colA: '#781a30', colB: '#b6a2a8' }), crease: 0.52 }), glWarm: new THREE.MeshBasicMaterial({ color: 0xffc864 }),
-  glFire: new THREE.MeshBasicMaterial({ color: 0xff7726 }), glRose: new THREE.MeshBasicMaterial({ color: 0xff85b8 }), glEmerald: new THREE.MeshBasicMaterial({ color: 0x4ade80 }), glCyan: new THREE.MeshBasicMaterial({ color: 0x67e8f9 }),
-  glViolet: new THREE.MeshBasicMaterial({ color: 0xc084fc })
+  awnTeal: mkM(0xb8b0a4, { map: mkA('awning', { colA: '#18565a', colB: '#b4a690' }), crease: 0.52 }), awnCrim: mkM(0xb8aeb2, { map: mkA('awning', { colA: '#781a30', colB: '#b6a2a8' }), crease: 0.52 }), glWarm: mkM(0xffc864, { rough: 0.96, metal: 0.0, crease: 0.32 }),
+  glFire: mkM(0xff7726, { rough: 0.96, metal: 0.0, crease: 0.36 }), glRose: mkM(0xff85b8, { rough: 0.96, metal: 0.0, crease: 0.34 }), glEmerald: mkM(0x4ade80, { rough: 0.96, metal: 0.0, crease: 0.34 }), glCyan: mkM(0x67e8f9, { rough: 0.96, metal: 0.0, crease: 0.34 }),
+  glViolet: mkM(0xc084fc, { rough: 0.96, metal: 0.0, crease: 0.34 })
   }; } const M = api._hallMatsP2, g = new THREE.Group(), roofG = new THREE.Group(); const id = (obj && obj.id) || ''; const wT = Number(obj && obj.wTiles) || 9.0, dT = Number(obj && obj.dTiles) || 5.6;
   const W = wT * TILE_W, D = dT * TILE_Z, hW = W * 0.5, hD = D * 0.5, wallT = 0.50, dHW = 2.35; const wallH = isPub ? 3.45 : 3.55, segW = Math.max(1.2, hW - dHW); const boxW = (p, w, h, d, mat, x, y, z, rx, ry, rz, ink, uS) => {
   const geo = new THREE.BoxGeometry(w, h, d), nrm = geo.attributes.normal, uv = geo.attributes.uv, s = uS || 0.22; for (let i = 0; i < uv.count; i++) { const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), u = uv.getX(i), v = uv.getY(i);
@@ -960,17 +1033,21 @@ function buildWalkInHallPart2Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   boxW(g, 1.25, 1.55, 2.15, M.obsidian, -hW + 0.74, 0.96, 1.65, 0, 0, 0, 0.016); boxW(g, 1.45, 0.24, 2.45, M.beam, -hW + 0.78, 1.82, 1.65, 0, 0, 0, 0.014);
   rig.addG(g, new THREE.ConeGeometry(0.46, 1.02, 7), mFlame, -hW + 0.88, 0.74, 1.65, 0, 0, 0, 1, 1, 1, 0.012); boxW(g, 4.6, 0.06, 3.8, mRug, -3.6, 0.24, 1.65, 0, 0, 0, 0.010);
   rig.addG(g, new THREE.CylinderGeometry(1.55, 1.55, 0.05, 10), M.pelt, 3.55, 0.24, 1.45, 0, 0.3, 0, 1.25, 1, 0.9, 0.010); rig.addG(g, new THREE.CylinderGeometry(0.56, 0.56, 0.12, 12), M.velvetCrim, hW - 0.32, 2.05, -0.2, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.012);
-  boxW(g, 7.6, 1.10, 0.92, M.oak, -1.75, 0.75, -2.15, 0, 0, 0, 0.018); boxW(g, 7.85, 0.14, 1.14, M.mahogany, -1.75, 1.36, -2.15, 0, 0, 0, 0.014); boxW(g, 0.92, 1.10, 2.85, M.oak, -5.25, 0.75, -3.55, 0, 0, 0, 0.016);
+  boxW(g, 7.6, 1.10, 0.92, M.oak, -1.75, 0.75, -2.15, 0, 0, 0, 0.020); boxW(g, 7.85, 0.14, 1.14, M.mahogany, -1.75, 1.36, -2.15, 0, 0, 0, 0.016); boxW(g, 7.45, 0.10, 0.14, M.iron, -1.75, 0.32, -1.66, 0, 0, 0, 0.012); boxW(g, 0.92, 1.10, 2.85, M.oak, -5.25, 0.75, -3.55, 0, 0, 0, 0.016);
   boxW(g, 1.12, 0.14, 3.05, M.mahogany, -5.25, 1.36, -3.55, 0, 0, 0, 0.014); [-3.8, -2.1, -0.4, 1.2].forEach((sx, si) => { rig.addG(g, new THREE.CylinderGeometry(0.28, 0.24, 0.68, 8), M.beam, sx, 0.54, -1.25, 0, 0, 0, 1, 1, 1, 0.012);
   rig.addG(g, new THREE.CylinderGeometry(0.14, 0.16, 0.32, 7), si % 2 ? M.brass : M.oak, sx + 0.15, 1.58, -2.10, 0, 0, 0, 1, 1, 1, 0.010); }); boxW(g, 5.8, 2.45, 0.68, M.mahogany, -2.0, 1.42, -hD + 0.68, 0, 0, 0, 0.018);
-  [-1.9, -0.9, 0.1, 1.1].forEach((bx, bi) => { rig.addG(g, new THREE.CylinderGeometry(0.11, 0.13, 0.38, 7), bi % 2 ? M.glEmerald : M.glWarm, -2.0 + bx, 1.52, -hD + 0.92, 0, 0, 0, 1, 1, 1, 0.008);
-  rig.addG(g, new THREE.CylinderGeometry(0.11, 0.13, 0.38, 7), bi % 2 ? M.glFire : M.glCyan, -2.0 + bx, 2.18, -hD + 0.92, 0, 0, 0, 1, 1, 1, 0.008); }); [3.1, 4.9, 6.7].forEach(cx => { if (cx > hW - 1.25) return;
-  boxW(g, 1.18, 0.48, 1.25, M.beam, cx, 0.44, -hD + 1.48, 0, 0, 0, 0.014); rig.addG(g, new THREE.CylinderGeometry(0.58, 0.64, 1.38, 10), M.cask, cx, 1.12, -hD + 1.48, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.018);
+  [-1.9, -0.9, 0.1, 1.1].forEach((bx, bi) => { rig.addG(g, new THREE.CylinderGeometry(0.11, 0.13, 0.38, 7), bi % 2 ? M.glEmerald : M.glWarm, -2.0 + bx, 1.52, -hD + 0.92, 0, 0, 0, 1, 1, 1, 0.010);
+  rig.addG(g, new THREE.CylinderGeometry(0.11, 0.13, 0.38, 7), bi % 2 ? M.glFire : M.glCyan, -2.0 + bx, 2.18, -hD + 0.92, 0, 0, 0, 1, 1, 1, 0.010); }); [3.1, 4.9, 6.7].forEach(cx => { if (cx > hW - 1.25) return;
+  boxW(g, 1.22, 0.50, 1.28, M.obsidian, cx, 0.44, -hD + 1.48, 0, 0, 0, 0.018); rig.addG(g, new THREE.CylinderGeometry(0.58, 0.64, 1.38, 9), M.cask, cx, 1.12, -hD + 1.48, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.022);
   rig.addG(g, new THREE.CylinderGeometry(0.08, 0.08, 0.28, 6), M.brass, cx, 1.02, -hD + 2.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010); }); [[-4.6, 5.3], [0.0, 4.9], [5.2, 5.4]].forEach(([tx, tz], ti) => { if (Math.abs(tx) > hW - 1.6 || tz > hD - 1.6) return;
   rig.addG(g, new THREE.CylinderGeometry(1.12, 1.12, 0.14, 12), M.oak, tx, 0.92, tz, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(g, new THREE.CylinderGeometry(0.22, 0.36, 0.72, 8), M.beam, tx, 0.54, tz, 0, 0, 0, 1, 1, 1, 0.014);
   rig.addG(g, new THREE.CylinderGeometry(0.11, 0.14, 0.28, 7), ti === 1 ? M.glWarm : M.brass, tx - 0.22, 1.12, tz, 0, 0, 0, 1, 1, 1, 0.010);
   [0, 2.1, 4.2].forEach(a => rig.addG(g, new THREE.CylinderGeometry(0.26, 0.22, 0.52, 8), M.mahogany, tx + Math.cos(a) * 1.42, 0.46, tz + Math.sin(a) * 1.42, 0, 0, 0, 1, 1, 1, 0.012)); });
   if (isPort) rig.addG(g, new THREE.TorusGeometry(0.75, 0.09, 7, 12), M.brass, 2.2, 2.45, -hD + 0.62, 0, 0, 0, 1, 1, 1, 0.014); else if (isCrag) boxW(g, 1.15, 0.78, 0.68, M.iron, hW - 1.45, 0.58, 0.8, 0, 0, 0, 0.014);
+  [-2.6, 1.8].forEach((bx, bi) => {
+    rig.addG(g, new THREE.CylinderGeometry(0.24, 0.28, 0.54, 8), M.beam, bx, 0.46, -1.25, 0, 0, 0, 1, 1, 1, 0.012);
+    rig.addG(g, new THREE.CylinderGeometry(0.26, 0.25, 0.09, 8), bi === 0 ? M.velvetCrim : M.brass, bx, 0.75, -1.25, 0, 0, 0, 1, 1, 1, 0.010);
+  });
   const rH = 2.55, halfSpan = hW + 0.72, slopeLen = Math.hypot(halfSpan, rH) * 0.985, ang = Math.atan2(rH, halfSpan); boxW(g, W + 0.38, 0.20, D + 0.38, M.beam, 0, 0.18 + wallH + 0.08, 0, 0, 0, 0, 0.018);
   boxW(roofG, slopeLen, 0.22, D + 1.15, mRf, -halfSpan * 0.5, 0.38 + wallH + rH * 0.5, 0, 0, 0, ang, 0.024, 0.24); boxW(roofG, slopeLen, 0.22, D + 1.15, mRf, halfSpan * 0.5, 0.38 + wallH + rH * 0.5, 0, 0, 0, -ang, 0.024, 0.24);
   boxW(roofG, 0.42, 0.34, D + 1.32, M.beam, 0, 0.42 + wallH + rH + 0.06, 0, 0, 0, 0, 0.018); const gSh = new THREE.Shape(); gSh.moveTo(-hW + 0.16, 0); gSh.lineTo(hW - 0.16, 0); gSh.lineTo(0, Math.max(0.4, rH - 0.16)); gSh.closePath();
@@ -1095,7 +1172,8 @@ function buildCustomPropOverride25D(arch, kind, hTier, obj, api, mp, rig) {
     rig.addG(g, new THREE.TorusGeometry(0.62, 0.05, 6, 12), M.glCyan, 0, 0.05, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     rig.addG(g, new THREE.SphereGeometry(0.24, 8, 6), M.crim, 0, 0.18, 0, 0, 0, 0, 1, 1.15, 1, 0.012);
     rig.addG(g, new THREE.CylinderGeometry(0.04, 0.04, 0.48, 5), M.brass, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(g, new THREE.CylinderGeometry(0.42, 0.48, 0.38, 7), M.crate, -0.72, 0.12, -0.25, 0.18, 0.3, 0, 1, 1, 1, 0.012);
+    rig.addG(g, new THREE.CylinderGeometry(0.46, 0.50, 0.10, 7), M.iron, -0.72, 0.05, -0.25, 0.18, 0.3, 0, 1, 1, 1, 0.014);
+    rig.addG(g, new THREE.CylinderGeometry(0.42, 0.48, 0.38, 7), M.crate, -0.72, 0.16, -0.25, 0.18, 0.3, 0, 1, 1, 1, 0.012);
     [[-0.45, 0.28, 0.5], [0.52, 0.18, -0.4]].forEach(([fx, fz, rz]) => rig.addG(g, new THREE.ConeGeometry(0.14, 0.54, 6), M.glCyan, fx, 0.32, fz, 0.3, 0, rz, 1, 1, 0.55, 0.010));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
     return g;
@@ -1103,23 +1181,26 @@ function buildCustomPropOverride25D(arch, kind, hTier, obj, api, mp, rig) {
 
   if (arch === 'wayshrine' || kind === 'wayshrine' || kind === 'wayshrine_wild') {
     const disc = !obj || obj.discovered !== false, g = new THREE.Group();
-    rig.addG(g, new THREE.CylinderGeometry(2.05, 2.38, 0.34, 8), M.stone, 0, 0.17, 0, 0, 0, 0, 1, 1, 1.15, 0.020);
-    rig.addG(g, new THREE.CylinderGeometry(1.55, 1.78, 0.28, 8), M.paleStone, 0, 0.46, 0, 0, 0, 0, 1, 1, 1.15, 0.018);
+    rig.addG(g, new THREE.CylinderGeometry(2.08, 2.40, 0.34, 8), M.stone, 0, 0.17, 0, 0, 0, 0, 1, 1, 1.15, 0.022);
+    rig.addG(g, new THREE.CylinderGeometry(1.56, 1.78, 0.28, 8), M.paleStone, 0, 0.46, 0, 0, 0, 0, 1, 1, 1.15, 0.020);
     for (let k = 0; k < 4; k++) {
       const a = (k + 0.5) * Math.PI * 0.5, px = Math.cos(a) * 1.38, pz = Math.sin(a) * 1.52;
-      rig.addG(g, new THREE.CylinderGeometry(0.18, 0.24, 2.65, 8), M.paleStone, px, 1.88, pz, 0, 0, 0, 1, 1, 1, 0.016);
-      if (disc) rig.addG(g, new THREE.ConeGeometry(0.16, 0.38, 6), M.glWarm, px, 3.38, pz, 0, 0, 0, 1, 1, 1, 0.010);
+      rig.addG(g, new THREE.CylinderGeometry(0.18, 0.24, 2.65, 8), M.paleStone, px, 1.88, pz, 0, 0, 0, 1, 1, 1, 0.018);
+      rig.addG(g, new THREE.BoxGeometry(0.46, 0.12, 0.46), M.iron, px, 0.66, pz, 0, 0, 0, 1, 1, 1, 0.012);
+      if (disc) rig.addG(g, new THREE.ConeGeometry(0.16, 0.38, 6), M.glWarm, px, 3.38, pz, 0, 0, 0, 1, 1, 1, 0.012);
     }
-    rig.addG(g, new THREE.TorusGeometry(1.42, 0.18, 7, 16), M.brass, 0, 3.18, 0, Math.PI * 0.5, 0, 0, 1, 1.1, 1, 0.016);
-    rig.addG(g, new THREE.CylinderGeometry(0.46, 0.58, 1.05, 8), M.darkStone, 0, 1.08, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(g, new THREE.OctahedronGeometry(0.52, 0), disc ? M.glGold : M.darkStone, 0, 2.25, 0, 0, 0.4, 0, 0.88, 1.45, 0.88, 0.016);
+    rig.addG(g, new THREE.TorusGeometry(1.42, 0.19, 7, 16), M.brass, 0, 3.18, 0, Math.PI * 0.5, 0, 0, 1, 1.1, 1, 0.018);
+    rig.addG(g, new THREE.CylinderGeometry(0.46, 0.58, 1.05, 8), M.darkStone, 0, 1.08, 0, 0, 0, 0, 1, 1, 1, 0.018);
+    if (disc) rig.addG(g, new THREE.CylinderGeometry(0.54, 0.54, 0.12, 8), M.brass, 0, 1.62, 0, 0, 0, 0, 1, 1, 1, 0.014);
+    rig.addG(g, new THREE.OctahedronGeometry(0.52, 0), disc ? M.glGold : M.darkStone, 0, 2.25, 0, 0, 0.4, 0, 0.88, 1.45, 0.88, 0.018);
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
     return g;
   }
 
   if (kind === 'sewer_sanctuary') {
     const g = new THREE.Group();
-    rig.addG(g, new THREE.BoxGeometry(3.8, 0.28, 1.55), M.obsidian, 0, 0.14, 0, 0, 0, 0, 1, 1, 1, 0.018);
+    rig.addG(g, new THREE.BoxGeometry(3.96, 0.30, 1.68), M.obsidian, 0, 0.15, 0, 0, 0, 0, 1, 1, 1, 0.024);
+    rig.addG(g, new THREE.BoxGeometry(3.92, 0.12, 1.66), M.brass, 0, 0.32, 0, 0, 0, 0, 1, 1, 1, 0.016);
     [-1.42, 1.42].forEach(px => {
       rig.addG(g, new THREE.BoxGeometry(0.68, 3.35, 0.78), M.obsidian, px, 1.78, 0, 0, 0, 0, 1, 1, 1, 0.020);
       rig.addG(g, new THREE.BoxGeometry(0.62, 1.65, 0.14), M.crim, px, 2.05, 0.44, 0, 0, 0, 1, 1, 1, 0.012);
@@ -1128,14 +1209,21 @@ function buildCustomPropOverride25D(arch, kind, hTier, obj, api, mp, rig) {
     rig.addG(g, new THREE.BoxGeometry(3.65, 0.58, 0.88), M.obsidian, 0, 3.42, 0, 0, 0, 0, 1, 1, 1, 0.020);
     rig.addG(g, new THREE.BoxGeometry(2.15, 2.85, 0.34), M.iron, 0, 1.62, -0.08, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(g, new THREE.OctahedronGeometry(0.32, 0), M.glRuby, 0, 2.45, 0.16, 0, 0, 0, 0.9, 1.35, 0.6, 0.012);
+    [-1.42, 1.42].forEach(px => {
+      rig.addG(g, new THREE.BoxGeometry(0.28, 0.24, 0.28), M.iron, px, 1.12, 0.46, 0, 0.3, 0, 1, 1, 1, 0.012);
+      rig.addG(g, new THREE.OctahedronGeometry(0.16, 0), M.glWarm, px, 1.38, 0.46, 0, 0, 0, 0.85, 1.25, 0.85, 0.010);
+    });
+    rig.addG(g, new THREE.BoxGeometry(2.38, 0.08, 0.56), M.iron, 0, 0.38, 0.96, 0, 0, 0, 1, 1, 1, 0.012);
+    rig.addG(g, new THREE.BoxGeometry(0.42, 0.22, 0.16), M.brass, 0, 3.42, 0.44, 0, 0, 0, 1, 1, 1, 0.010);
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
     return g;
   }
 
   if (arch === 'rooftop_obs' || kind === 'rooftop_obs' || kind === 'agility_obs') {
     const g = new THREE.Group(), oType = (obj && obj.obsType) || 'leap';
-    rig.addG(g, new THREE.CylinderGeometry(0.68, 0.76, 0.10, 8), M.iron, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(g, new THREE.CylinderGeometry(0.50, 0.56, 0.06, 8), M.brass, 0, 0.14, 0, 0, 0, 0, 1, 1, 1, 0.010);
+    rig.addG(g, new THREE.CylinderGeometry(0.76, 0.84, 0.08, 8), M.obsidian, 0, 0.04, 0, 0, 0, 0, 1, 1, 1, 0.014);
+    rig.addG(g, new THREE.CylinderGeometry(0.68, 0.76, 0.10, 8), M.iron, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.012);
+    rig.addG(g, new THREE.CylinderGeometry(0.50, 0.56, 0.06, 8), M.brass, 0, 0.17, 0, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(g, new THREE.OctahedronGeometry(0.24, 0), M.glEm, 0, 0.52, 0, 0, 0, 0, 0.95, 1.25, 0.95, 0.012);
     if (oType !== 'overlook' && typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
     if (oType === 'overlook') {

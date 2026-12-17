@@ -136,7 +136,7 @@ const dispatchSingleChatMessage = async (tabId, target, rawText, images, opts) =
   const msgTxt = String(rawText || '').trim(), imgs = Array.isArray(images) ? images : [];
   if (!tabId || !msgTxt) return { ok: false, error: 'Missing tabId or text.' };
   const now0 = Date.now();
-  if (_bgSendInFlight && (now0 - _bgSendInFlight) < 12000) return { ok: true, skippedDuplicate: true };
+  if (_bgSendInFlight && (now0 - _bgSendInFlight) < 12000) return { ok: false, skippedStreaming: true, skippedCooldown: true, error: 'bg_send_in_flight' };
   _bgSendInFlight = now0;
   try {
     const stCheck = await chrome.storage.local.get(['rs_hans_user_stopped_v1', 'rs_hans_bg_send_lock_v1']).catch(() => ({}));
@@ -150,8 +150,9 @@ const dispatchSingleChatMessage = async (tabId, target, rawText, images, opts) =
     const c = msgTxt.replace(/^@?runestone\s+/i, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').replace(/\[Budget:\s*[^\]]+\]/g, '[Budget]').replace(/\b(?:DC|TRI|ipcRetry|writeErr|patchFail|agyFlaps|rollbacks)[:=]\d+\b/g, 'N').replace(/\s+/g, ' ');
     const mid = Math.floor(c.length / 2), sig = c.slice(0, 140) + ':' + c.slice(mid, mid + 64) + ':' + c.slice(-90) + ':' + imgs.length, now = Date.now();
     for (const [k, ts] of _bgRecentSigs.entries()) { if ((now - ts) >= 90000) _bgRecentSigs.delete(k); }
+    if (_bgRecentSigs.has(sig) || (sig === chatAutopilotState.lastSentSig && (now - (chatAutopilotState.lastSentAt || 0)) < 90000)) return { ok: true, skippedDuplicate: true };
     const activeLockUntil = Math.max(_bgSendLockUntil, Number(chatAutopilotState.cooldownUntil || 0), Number((stCheck && stCheck.rs_hans_bg_send_lock_v1) || 0));
-    if (_bgRecentSigs.has(sig) || (sig === chatAutopilotState.lastSentSig && (now - (chatAutopilotState.lastSentAt || 0)) < 90000) || now < activeLockUntil) return { ok: true, skippedDuplicate: true };
+    if (now < activeLockUntil) return { ok: false, skippedStreaming: true, skippedCooldown: true, error: 'bg_send_cooldown_active' };
     _bgSendLockUntil = now + 6000; _bgRecentSigs.set(sig, now);
     await chrome.storage.local.set({ rs_hans_bg_send_lock_v1: _bgSendLockUntil }).catch(() => {});
     const clearLock = async () => { _bgSendLockUntil = 0; _bgRecentSigs.delete(sig); await chrome.storage.local.remove('rs_hans_bg_send_lock_v1').catch(() => {}); };
@@ -311,9 +312,12 @@ async function runChatAutopilotTick() {
     const reply = turnRes.action === 'reply' ? String(turnRes.message || '').trim() : '';
     if (isLive() && reply && !/^⚠️/.test(reply)) {
       const sent = await dispatchSingleChatMessage(t.tabId, t, reply, turnRes.images);
-      if (!sent || (!sent.ok && sent.skippedStreaming)) {
+      if (!sent || !sent.ok) {
         chatAutopilotState.lastHash = prevHash;
         await saveAutopilotState();
+        if (sent && !sent.skippedCooldown && !sent.deferredBackground && sent.error) {
+          chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_EVENT', active: Boolean(chatAutopilotState.active), note: '⚠️ Reply send deferred (' + sent.error + ') — retrying next tick.' }).catch(() => {});
+        }
       } else if (sent.ok && !sent.skippedDuplicate) {
         chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_EVENT', active: Boolean(chatAutopilotState.active), note: '📤 Sent to ' + (t.title || 'Chat') + ' (' + reply.length.toLocaleString() + ' chars)' }).catch(() => {});
       }
@@ -507,8 +511,9 @@ async function runHansLivePlaytest(options, sender) {
   rememberWorkingGameTab(gameTab);
   const senderTabId = (sender && sender.tab && sender.tab.id) ? sender.tab.id : null;
   const restoreTabId = senderTabId || (!gameTab.active && chatAutopilotState.target && chatAutopilotState.target.tabId) || null;
+  const allowTabFocus = Boolean(opts.capture !== false && !opts.noTabs && !opts.silent);
   let didSwitchTab = false;
-  if (!gameTab.active) {
+  if (!gameTab.active && allowTabFocus) {
     try { await chrome.tabs.update(gameTab.id, { active: true }); didSwitchTab = true; await new Promise(r => setTimeout(r, 140)); } catch (e) {}
   }
   const stops = Array.isArray(opts.stops) && opts.stops.length
@@ -521,8 +526,8 @@ async function runHansLivePlaytest(options, sender) {
     let probe = null;
     try {
       const ex = await chrome.scripting.executeScript({
-        target: { tabId: gameTab.id }, world: 'MAIN', args: [stopId, sIdx === 0, sIdx === stops.length - 1, Boolean(opts.testWalk !== false), String(opts.switchTab || ''), Boolean(opts.classicMode), Boolean(opts.runQa), opts.creatorOpts || null],
-        func: async (zoneStop, isFirst, isLast, doWalkTest, wantTab, wantClassic, doQa, creatorOpts) => {
+        target: { tabId: gameTab.id }, world: 'MAIN', args: [stopId, sIdx === 0, sIdx === stops.length - 1, Boolean(opts.testWalk !== false), String(opts.switchTab || ''), Boolean(opts.classicMode), Boolean(opts.runQa), opts.creatorOpts || null, String(opts.featureSpec || ''), Boolean(opts.noTabs || opts.silent)],
+        func: async (zoneStop, isFirst, isLast, doWalkTest, wantTab, wantClassic, doQa, creatorOpts, featSpecStr, skipTabSweep) => {
           const st = window.state;
           if (!st || !st.stage) return { ok: false, error: 'Game state not initialized (character creation or loading).' };
           if (String(zoneStop || '').startsWith('creator')) {
@@ -776,7 +781,9 @@ async function runHansLivePlaytest(options, sender) {
 
             let qaReport = null;
             if (doQa && isFirst) {
-              const issues = [], checked = [];
+              const issues = [], checked = [], testedFeatures = [];
+              const reqFeats = featSpecStr ? featSpecStr.split(/[,\s|]+/).map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+              const hasFeat = (pats) => reqFeats.some(f => pats.some(p => f.includes(p)));
               const stCnv = document.getElementById('stageCanvas');
               const origStageClick = window.handleStageCanvasClick;
               let stageLeakHits = 0;
@@ -784,83 +791,116 @@ async function runHansLivePlaytest(options, sender) {
                 window.handleStageCanvasClick = function (ev) { stageLeakHits++; return origStageClick.apply(this, arguments); };
               }
               try {
-                const mm = document.getElementById(st.classicUiMode ? 'classicMinimapCanvas' : 'standardMinimapCanvas');
-                if (mm && mm.getBoundingClientRect().width > 10 && pt) {
-                  const mr = mm.getBoundingClientRect(), cx = mr.left + mr.width * 0.62, cy = mr.top + mr.height * 0.5;
-                  const topEl = document.elementFromPoint(cx, cy);
-                  if (topEl && topEl !== mm) issues.push('Minimap occluded at click point by #' + (topEl.id || topEl.tagName));
-                  const sx = pt.x, sy = pt.y, stx = pt.tx, sty = pt.ty;
-                  stageLeakHits = 0;
-                  mm.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0 }));
-                  mm.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0 }));
-                  if (stageLeakHits > 0) issues.push('CLICK-THROUGH BUG: clicking minimap also triggered handleStageCanvasClick (' + stageLeakHits + 'x)');
-                  if (Math.hypot((pt.tx || 0) - stx, (pt.ty || 0) - sty) < 0.01 && Math.hypot((pt.tx || 0) - sx, (pt.ty || 0) - sy) < 0.01) {
-                    issues.push('Minimap click did not update walk target');
+                if (!skipTabSweep && !reqFeats.length) {
+                  const mm = document.getElementById(st.classicUiMode ? 'classicMinimapCanvas' : 'standardMinimapCanvas');
+                  if (mm && mm.getBoundingClientRect().width > 10 && pt) {
+                    const mr = mm.getBoundingClientRect(), cx = mr.left + mr.width * 0.62, cy = mr.top + mr.height * 0.5;
+                    const topEl = document.elementFromPoint(cx, cy);
+                    if (topEl && topEl !== mm) issues.push('Minimap occluded at click point by #' + (topEl.id || topEl.tagName));
+                    const sx = pt.x, sy = pt.y, stx = pt.tx, sty = pt.ty;
+                    stageLeakHits = 0;
+                    mm.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0 }));
+                    mm.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0 }));
+                    if (stageLeakHits > 0) issues.push('CLICK-THROUGH BUG: clicking minimap also triggered handleStageCanvasClick (' + stageLeakHits + 'x)');
+                    if (Math.hypot((pt.tx || 0) - stx, (pt.ty || 0) - sty) < 0.01 && Math.hypot((pt.tx || 0) - sx, (pt.ty || 0) - sy) < 0.01) {
+                      issues.push('Minimap click did not update walk target');
+                    }
+                    pt.x = sx; pt.y = sy; pt.tx = stx; pt.ty = sty; pt._walkPath = null;
+                    checked.push('minimap_click_isolation');
+                    testedFeatures.push('minimap_click_isolation');
                   }
-                  pt.x = sx; pt.y = sy; pt.tx = stx; pt.ty = sty; pt._walkPath = null;
-                  checked.push('minimap_click_isolation');
-                }
-                const ovBtns = [...document.querySelectorAll('#standardFloatingMinimapBox button, #stageTopRightPlayerBox button, #reachEstateCrateBtn')].filter(b => {
-                  const r = b.getBoundingClientRect(); return r.width > 4 && r.height > 4;
-                });
-                for (const b of ovBtns) {
-                  const br = b.getBoundingClientRect(), topB = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
-                  if (topB === stCnv) issues.push('HUD button "' + (b.id || b.textContent.trim().slice(0, 20)) + '" is behind stageCanvas');
-                }
-                if (stCnv) {
-                  const cr = stCnv.getBoundingClientRect();
-                  stCnv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: cr.left + cr.width * 0.5, clientY: cr.top + cr.height * 0.5, button: 2 }));
-                  const cm = document.getElementById('osrsContextMenu');
-                  if (!cm || cm.classList.contains('hidden')) issues.push('Right-click on stageCanvas did not open #osrsContextMenu');
-                  else {
-                    const items = [...cm.querySelectorAll('.osrs-context-item')];
-                    if (!items.length) issues.push('#osrsContextMenu opened with 0 items');
-                    const longItem = items.find(el => (el.textContent || '').trim().length > 78);
-                    if (longItem) issues.push('Context menu item too verbose: "' + longItem.textContent.trim().slice(0, 48) + '..."');
-                    if (typeof window.hideContextMenu === 'function') window.hideContextMenu();
+                  const ovBtns = [...document.querySelectorAll('#standardFloatingMinimapBox button, #stageTopRightPlayerBox button, #reachEstateCrateBtn')].filter(b => {
+                    const r = b.getBoundingClientRect(); return r.width > 4 && r.height > 4;
+                  });
+                  for (const b of ovBtns) {
+                    const br = b.getBoundingClientRect(), topB = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
+                    if (topB === stCnv) issues.push('HUD button "' + (b.id || b.textContent.trim().slice(0, 20)) + '" is behind stageCanvas');
                   }
-                  checked.push('stage_context_menu');
-                }
-                const savedTab = st.activeTab || 'map';
-                const tabList = ['map', 'bag', 'bank', 'loadout', 'skills', 'quests', 'market', 'clan', 'wiki', 'chat', 'settings'];
-                const tabArea = document.getElementById('tabContentArea');
-                for (const tid of tabList) {
-                  if (typeof window.switchMainTab !== 'function') break;
-                  window.switchMainTab(tid);
-                  await new Promise(r => setTimeout(r, 45));
-                  if (!tabArea) continue;
-                  const txt = (tabArea.innerText || '').trim();
-                  if (txt.length < 30) issues.push('Tab [' + tid + '] rendered empty/minimal content (' + txt.length + ' chars)');
-                  const badTok = /\b(?:NaN|undefined)\b|\[object Object\]/.exec(txt);
-                  if (badTok) issues.push('Tab [' + tid + '] displays raw "' + badTok[0] + '" in visible text');
-                  if (/repeating-linear-gradient/i.test(tabArea.innerHTML || '')) issues.push('Tab [' + tid + '] contains forbidden repeating-linear-gradient hatch');
-                  const clickables = [...tabArea.querySelectorAll('[onclick]')];
-                  for (const el of clickables) {
-                    const oc = el.getAttribute('onclick') || '';
-                    const fnM = /(?:^|[;\s])([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/.exec(oc.replace(/event\.stopPropagation\(\)\s*;?/g, ''));
-                    if (fnM && !['if', 'return', 'window', 'document', 'this', 'event', 'console', 'alert', 'confirm'].includes(fnM[1]) && typeof window[fnM[1]] !== 'function') {
-                      issues.push('Tab [' + tid + '] dead onclick handler: ' + fnM[1] + '()');
-                      break;
+                  if (stCnv) {
+                    const cr = stCnv.getBoundingClientRect();
+                    stCnv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: cr.left + cr.width * 0.5, clientY: cr.top + cr.height * 0.5, button: 2 }));
+                    const cm = document.getElementById('osrsContextMenu');
+                    if (!cm || cm.classList.contains('hidden')) issues.push('Right-click on stageCanvas did not open #osrsContextMenu');
+                    else {
+                      const items = [...cm.querySelectorAll('.osrs-context-item')];
+                      if (!items.length) issues.push('#osrsContextMenu opened with 0 items');
+                      const longItem = items.find(el => (el.textContent || '').trim().length > 78);
+                      if (longItem) issues.push('Context menu item too verbose: "' + longItem.textContent.trim().slice(0, 48) + '..."');
+                      if (typeof window.hideContextMenu === 'function') window.hideContextMenu();
+                    }
+                    checked.push('stage_context_menu');
+                    testedFeatures.push('stage_context_menu');
+                  }
+                  const savedTab = st.activeTab || 'map';
+                  const tabList = ['map', 'bag', 'bank', 'loadout', 'skills', 'quests', 'market', 'clan', 'wiki', 'chat', 'settings'];
+                  const tabArea = document.getElementById('tabContentArea');
+                  for (const tid of tabList) {
+                    if (typeof window.switchMainTab !== 'function') break;
+                    window.switchMainTab(tid);
+                    await new Promise(r => setTimeout(r, 45));
+                    if (!tabArea) continue;
+                    const txt = (tabArea.innerText || '').trim();
+                    if (txt.length < 30) issues.push('Tab [' + tid + '] rendered empty/minimal content (' + txt.length + ' chars)');
+                    const badTok = /\b(?:NaN|undefined)\b|\[object Object\]/.exec(txt);
+                    if (badTok) issues.push('Tab [' + tid + '] displays raw "' + badTok[0] + '" in visible text');
+                    if (/repeating-linear-gradient/i.test(tabArea.innerHTML || '')) issues.push('Tab [' + tid + '] contains forbidden repeating-linear-gradient hatch');
+                    const clickables = [...tabArea.querySelectorAll('[onclick]')];
+                    for (const el of clickables) {
+                      const oc = el.getAttribute('onclick') || '';
+                      const fnM = /(?:^|[;\s])([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/.exec(oc.replace(/event\.stopPropagation\(\)\s*;?/g, ''));
+                      if (fnM && !['if', 'return', 'window', 'document', 'this', 'event', 'console', 'alert', 'confirm'].includes(fnM[1]) && typeof window[fnM[1]] !== 'function') {
+                        issues.push('Tab [' + tid + '] dead onclick handler: ' + fnM[1] + '()');
+                        break;
+                      }
+                    }
+                    if (tid === 'skills' && /\brites\b/i.test([...tabArea.querySelectorAll('button')].map(b => b.textContent).join(' '))) {
+                      issues.push('Tab [skills] has forbidden Rites sub-tab button');
+                    }
+                    if (tid === 'bag' && tabArea.querySelectorAll('.osrs-slot').length < 28) {
+                      issues.push('Tab [bag] rendered fewer than 28 .osrs-slot cells (' + tabArea.querySelectorAll('.osrs-slot').length + ')');
+                    }
+                    if (tid === 'loadout' && tabArea.querySelectorAll('[onclick*="switchStyleLoadoutSlot"], [onclick*="switchBaseWeaponStyle"]').length < 3) {
+                      issues.push('Tab [loadout] missing 3 Style-Locked preset slot buttons');
                     }
                   }
-                  if (tid === 'skills' && /\brites\b/i.test([...tabArea.querySelectorAll('button')].map(b => b.textContent).join(' '))) {
-                    issues.push('Tab [skills] has forbidden Rites sub-tab button');
+                  if (typeof window.switchMainTab === 'function') window.switchMainTab(savedTab);
+                  checked.push('11_tab_ux_sweep');
+                  testedFeatures.push('11_tab_ux_sweep');
+                } else {
+                  const targetTabs = reqFeats.filter(f => ['map', 'bag', 'bank', 'loadout', 'skills', 'quests', 'market', 'clan', 'wiki', 'chat', 'settings'].includes(f));
+                  if (targetTabs.length && !skipTabSweep && typeof window.switchMainTab === 'function') {
+                    const savedTab = st.activeTab || 'map', tabArea = document.getElementById('tabContentArea');
+                    for (const tid of targetTabs) {
+                      window.switchMainTab(tid);
+                      testedFeatures.push('tab:' + tid);
+                      if (tabArea && /\b(?:NaN|undefined)\b|\[object Object\]/.test(String(tabArea.textContent || ''))) {
+                        issues.push('Tab [' + tid + '] displays raw NaN/undefined/[object Object]');
+                      }
+                    }
+                    window.switchMainTab(savedTab);
                   }
-                  if (tid === 'bag' && tabArea.querySelectorAll('.osrs-slot').length < 28) {
-                    issues.push('Tab [bag] rendered fewer than 28 .osrs-slot cells (' + tabArea.querySelectorAll('.osrs-slot').length + ')');
+                  if (!reqFeats.length || hasFeat(['lodge', 'slayer', 'casino', 'roulette', 'blackjack', 'poker', 'seating', 'seat'])) {
+                    const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [];
+                    const lodgeLms = lms.filter(l => l && /^(?:velvet_roulette|lodge_|calderon_slayer_hall)/.test(String(l.id || '')));
+                    const seated = Boolean(st.stage && st.stage.seatedAt);
+                    const casinoGames = ['openVelvetRouletteModal', 'openLodgeBlackjackModal', 'openLodgePokerModal'].filter(fn => typeof window[fn] === 'function').length;
+                    testedFeatures.push('slayer_lodge_and_seating(landmarks=' + lodgeLms.length + ',casino=' + casinoGames + '/3,seated=' + seated + ')');
+                    if (lodgeLms.length < 6) issues.push('Slayer Lodge landmark set incomplete (' + lodgeLms.length + ')');
                   }
-                  if (tid === 'loadout' && tabArea.querySelectorAll('[onclick*="switchStyleLoadoutSlot"], [onclick*="switchBaseWeaponStyle"]').length < 3) {
-                    issues.push('Tab [loadout] missing 3 Style-Locked preset slot buttons');
+                  if (!reqFeats.length || hasFeat(['25d', '2.5d', 'prop', 'signpost', 'render', 'map'])) {
+                    testedFeatures.push('25d_stage_and_signposts(signs=' + signs.length + ',blocked=' + blockedSigns.length + ')');
+                  }
+                  if (hasFeat(['agility', 'rooftop'])) {
+                    testedFeatures.push('agility(' + (agiAudit ? (agiAudit.course + ':' + agiAudit.xpPerLap + 'xp') : 'none') + ')');
                   }
                 }
-                if (typeof window.switchMainTab === 'function') window.switchMainTab(savedTab);
-                checked.push('11_tab_ux_sweep');
                 if (typeof window.pushOverheadChat === 'function') {
                   window.pushOverheadChat('self', 'Hans QA overhead test', 1200);
                   const ov = window._rsOverheadChats && window._rsOverheadChats.get('self');
                   if (!ov || ov.text !== 'Hans QA overhead test') issues.push('Overhead chat failed to register for self');
                   if (window._rsOverheadChats) window._rsOverheadChats.delete('self');
                   checked.push('overhead_chat_hook');
+                  testedFeatures.push('overhead_chat');
                 } else {
                   issues.push('window.pushOverheadChat is missing');
                 }
@@ -870,10 +910,11 @@ async function runHansLivePlaytest(options, sender) {
                 const sl = st.loadout && st.loadout.styleLoadouts;
                 if (!sl || !sl.melee || !sl.ranged || !sl.magic) issues.push('Missing 3 style-locked loadout presets');
                 checked.push('core_systems_invariants');
+                testedFeatures.push('telemetry_and_3style_loadouts');
               } finally {
                 if (typeof origStageClick === 'function') window.handleStageCanvasClick = origStageClick;
               }
-              qaReport = { checked, issues };
+              qaReport = { checked, testedFeatures, issues };
             }
 
             return {
@@ -983,6 +1024,9 @@ async function runHansLivePlaytest(options, sender) {
     if (r.agility) summaryLines.push('  Agility [' + r.agility.course + ']: ' + r.agility.obstacles + ' obs | Start(' + r.agility.ob0.join(',') + ')~' + r.agility.estLapSec + 's/lap | ' + r.agility.xpPerLap + ' XP/lap (~' + r.agility.estXpPerHr.toLocaleString() + ' XP/hr)');
     if (r.qa) {
       const iss = r.qa.issues || [];
+      if (Array.isArray(r.qa.testedFeatures) && r.qa.testedFeatures.length) {
+        summaryLines.push('  Tested Features: ' + r.qa.testedFeatures.join(', '));
+      }
       summaryLines.push('  Interactive QA [' + (r.qa.checked || []).join(', ') + ']: ' + (iss.length ? ('FAIL (' + iss.length + ' issues) -> ' + iss.join(' | ')) : 'PASS (0 issues)'));
     }
     if (r.errors && r.errors.length) summaryLines.push('  Runtime Errors: ' + r.errors.join(' ;; '));
@@ -1177,10 +1221,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'HANS_BG_LIST_TABS') {
       const allTabs = await chrome.tabs.query({});
       const list = allTabs
-        .filter(t => t.id && !/^(?:chrome|edge|about|devtools|chrome-extension):/i.test(t.url || ''))
+        .filter(t => t && t.id)
         .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))
-        .slice(0, 25)
-        .map(t => ({ tabId: t.id, title: String(t.title || '').slice(0, 120), url: String(t.url || '').slice(0, 200), active: Boolean(t.active), isRuneStone: isLikelyRuneStoneTab(t) }));
+        .slice(0, 50)
+        .map(t => ({
+          tabId: t.id,
+          windowId: t.windowId || 0,
+          title: String(t.title || '').slice(0, 120),
+          url: String(t.url || '').slice(0, 200),
+          status: String(t.status || ''),
+          active: Boolean(t.active),
+          discarded: Boolean(t.discarded),
+          muted: Boolean(t.mutedInfo && t.mutedInfo.muted),
+          isRuneStone: isLikelyRuneStoneTab(t)
+        }));
       sendResponse({ ok: true, tabs: list });
       return;
     }
@@ -1225,6 +1279,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const cap = await captureVisibleTabJpeg(picked, senderTab ? senderTab.id : null);
         if (cap && cap.ok) lastPushedVisionCache = cap;
         sendResponse(cap);
+        return;
+      }
+      if (msg.captureMode === 'all_summary') {
+        const allTabs = await chrome.tabs.query({});
+        const summaries = [];
+        for (const t of allTabs.slice(0, 20)) {
+          if (!t || !t.id) continue;
+          const domInfo = /^(?:chrome|edge|about|devtools|chrome-extension):/i.test(String(t.url || '')) || t.discarded
+            ? { url: t.url || '', title: t.title || '', domText: '' }
+            : await extractDomContextFromTab(t.id);
+          summaries.push({
+            tabId: t.id, windowId: t.windowId || 0, active: Boolean(t.active), discarded: Boolean(t.discarded),
+            status: String(t.status || ''), title: domInfo.title || t.title || '', url: domInfo.url || t.url || '',
+            isRuneStone: isLikelyRuneStoneTab(t), domSnippet: String(domInfo.domText || '').slice(0, 400)
+          });
+        }
+        sendResponse({ ok: true, tabs: summaries });
         return;
       }
       const [activeInWin] = await chrome.tabs.query({ active: true, windowId: senderTab ? senderTab.windowId : chrome.windows.WINDOW_ID_CURRENT });
@@ -1416,12 +1487,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       } catch (e) { sendResponse({ ok: false, error: 'Daemon unreachable' }); }
       return;
     }
-    if (msg.type === 'HANS_RESTART_AGY') {
+    if (msg.type === 'HANS_RESTART_AGY' || msg.type === 'HANS_START_AGY') {
+      const wantStartAgy = msg.type === 'HANS_START_AGY' || String(msg.action || '') === 'start_agy';
       const bases = [
         'http://127.0.0.1:18991', 'http://localhost:18991', 'http://penguin.linux.test:18991',
         'http://127.0.0.1:8085', 'http://127.0.0.1:8888'
       ];
-      if (!msg.coldOnly) {
+      if (!msg.coldOnly && !wantStartAgy) {
         try {
           const hit = await Promise.any(bases.map(async (base) => {
             const ctrl = new AbortController();
@@ -1447,9 +1519,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const nativeRes = await new Promise((resolve) => {
           try {
             chrome.runtime.sendNativeMessage('com.runestone.hans_host', {
-              action: 'restart_agy',
+              action: wantStartAgy ? 'start_agy' : 'restart_agy',
               force: Boolean(msg.force),
-              reason: String(msg.reason || 'hans_auto_restart')
+              reason: String(msg.reason || (wantStartAgy ? 'hans_start_agy' : 'hans_auto_restart'))
             }, (resp) => {
               const le = chrome.runtime.lastError;
               if (le) {
@@ -1492,8 +1564,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const gameTab = rsTabs.find(t => !/runestone_ide\.html/i.test(t.url || '')) || rsTabs[0];
       if (!gameTab) { sendResponse({ ok: false, error: 'No open RuneStone tab.' }); return; }
       rememberWorkingGameTab(gameTab);
+      const probeCapMs = Math.max(1200, Math.min(10000, Number(msg.timeoutMs) || 4500));
       try {
-        const ex = await chrome.scripting.executeScript({
+        const execPromise = chrome.scripting.executeScript({
           target: { tabId: gameTab.id }, world: 'MAIN',
           func: () => {
             const errs = Array.isArray(window._rsRuntimeErrors) ? window._rsRuntimeErrors.slice(-15) : [];
@@ -1524,6 +1597,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             return { ok: true, errors: errs, nanLeaks, catCompact: cats.join(','), smokeSummary: hasCanvas ? ('LIVE_TAB_OK(' + zone + glTag + ')') : 'NO_STAGE_CANVAS' };
           }
         });
+        const ex = await Promise.race([
+          execPromise,
+          new Promise((resolve) => setTimeout(() => resolve('__HANS_PROBE_TIMEOUT__'), probeCapMs))
+        ]);
+        if (ex === '__HANS_PROBE_TIMEOUT__') {
+          sendResponse({ ok: false, error: 'probe_timeout' });
+          return;
+        }
         sendResponse((ex && ex[0] && ex[0].result) || { ok: false });
       } catch (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); }
       return;
@@ -1607,17 +1688,38 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (act === 'send') { sendResponse(await dispatchSingleChatMessage(tabId, target, pl.message, pl.images, { allowWhenStopped: Boolean(pl.manual) })); return; }
       if (act === 'start_autopilot') {
-        if (_bgStartInFlight && (Date.now() - _bgStartInFlight) < 15000) { sendResponse({ ok: true, active: Boolean(chatAutopilotState.active), deduped: true, target: chatAutopilotState.target }); return; }
+        const nextInstr = String(pl.instructions || 'Collaborate on RuneStone game development.').trim();
+        if (_bgStartInFlight && (Date.now() - _bgStartInFlight) < 12000 && nextInstr === chatAutopilotState.instructions) {
+          sendResponse({ ok: true, active: Boolean(chatAutopilotState.active), deduped: true, target: chatAutopilotState.target });
+          return;
+        }
         _bgStartInFlight = Date.now();
         try {
-          try { await chrome.storage.local.remove('rs_hans_user_stopped_v1'); } catch (e) {}
+          try { await chrome.storage.local.remove('rs_hans_user_stopped_v1'); await chrome.storage.local.remove('rs_hans_bg_send_lock_v1'); } catch (e) {}
+          _bgSendLockUntil = 0;
+          chatAutopilotState.cooldownUntil = 0;
           chatAutopilotState.target = Object.assign({ tabId }, target || {});
-          chatAutopilotState.instructions = String(pl.instructions || 'Collaborate on RuneStone game development.').trim();
+          chatAutopilotState.instructions = nextInstr;
           chatAutopilotState.pausedForConfirm = false;
           chatAutopilotState.stableHash = '';
           chatAutopilotState.stopGen = (chatAutopilotState.stopGen || 0) + 1; chatAutopilotState.stoppedAt = 0; chatAutopilotState.busy = false; chatAutopilotState.active = true;
-          if (pl.initial_message && String(pl.initial_message).trim()) await dispatchSingleChatMessage(tabId, chatAutopilotState.target, pl.initial_message, []);
-          else { const ir = await chrome.tabs.sendMessage(tabId, { type: 'HANS_CHAT_READ_MESSAGES', containerSelector: chatAutopilotState.target.containerSelector || '' }, { frameId: 0 }).catch(() => null); chatAutopilotState.lastHash = (ir && ir.hash) || ''; }
+          const preIr = await chrome.tabs.sendMessage(tabId, { type: 'HANS_CHAT_READ_MESSAGES', containerSelector: chatAutopilotState.target.containerSelector || '' }, { frameId: 0 }).catch(() => null);
+          if (preIr && preIr.hash) {
+            chatAutopilotState.lastHash = preIr.hash;
+            chatAutopilotState.minModelCount = Number(preIr.modelCount || 0) + (pl.initial_message ? 1 : 0);
+          }
+          let initSend = { ok: true };
+          if (pl.initial_message && String(pl.initial_message).trim()) {
+            initSend = await dispatchSingleChatMessage(tabId, chatAutopilotState.target, pl.initial_message, []);
+            if (!initSend || !initSend.ok) {
+              chatAutopilotState.active = false;
+              await saveAutopilotState();
+              sendResponse({ ok: false, active: false, error: (initSend && initSend.error) || 'Kickoff message failed to send.', target: chatAutopilotState.target });
+              return;
+            }
+            const postIr = await chrome.tabs.sendMessage(tabId, { type: 'HANS_CHAT_READ_MESSAGES', containerSelector: chatAutopilotState.target.containerSelector || '' }, { frameId: 0 }).catch(() => null);
+            if (postIr && postIr.hash) chatAutopilotState.lastHash = postIr.hash;
+          }
           if (chatAutopilotState.active && !chatAutopilotState.stoppedAt) {
             ensureAutopilotLoopArmed();
             await saveAutopilotState();

@@ -20,10 +20,12 @@ WORKER_TIMEOUT_SEC = int(os.environ.get("HANS_AGY_TIMEOUT_SEC", "160"))
 ASK_TIMEOUT_SEC = int(os.environ.get("HANS_AGY_ASK_TIMEOUT_SEC", "50"))
 
 DISCORD_BRIDGE_URL = os.environ.get("RS_DISCORD_BRIDGE_URL", "http://94.156.152.94:11094").strip().rstrip("/")
-DISCORD_BRIDGE_SECRET = os.environ.get("HANS_BRIDGE_SECRET", "rs_bridge_8yHLEItO72moExFkJdg5l8HWlW4ZG1dxS0hJdxpp1eU").strip()
+DISCORD_BRIDGE_SECRET = os.environ.get("HANS_BRIDGE_SECRET", "").strip()
 DISCORD_POLL_INTERVAL_SEC = float(os.environ.get("RS_DISCORD_POLL_SEC", "1.5"))
+DEFAULT_WORKER_HTTP_URL = os.environ.get("RS_WORKER_URL", "").strip().rstrip("/")
 
-SKIP_DIRS = {".git", "node_modules", "assets", "__pycache__", ".ide_backups", ".hans_ipc", "discord_bot"}
+HANS_BACKUP_DIR = os.path.join(WORKSPACE_DIR, "hans_backup")
+SKIP_DIRS = {".git", "node_modules", "assets", "__pycache__", ".ide_backups", ".hans_ipc", "hans_backup", "venv", ".venv"}
 WATCH_EXTS = (".js", ".html", ".css", ".json", ".py", ".mjs")
 SYNC_EXTS = (".js", ".html", ".css", ".json", ".py", ".mjs", ".md", ".txt")
 TILESET_LAYER_SUBDIRS = ("l1_ground", "l2_walls", "l3_props")
@@ -57,18 +59,20 @@ STATIC_MIME_MAP = {".html": "text/html; charset=utf-8", ".js": "application/java
 def _resolve_discord_bot_token():
     tok = os.environ.get("HANS_DISCORD_BOT_TOKEN", "").strip() or os.environ.get("DISCORD_TOKEN", "").strip()
     if tok: return tok
-    for cand in (
-        os.path.join(WORKSPACE_DIR, "rs_core.py"),
-        os.path.join(WORKSPACE_DIR, "discord_bot", "rs_core.py"),
-        os.path.join(os.path.dirname(WORKSPACE_DIR), "rs_core.py"),
-        os.path.expanduser("~/rs_core.py"),
+    for env_cand in (
+        os.path.join(WORKSPACE_DIR, "discord_bot", ".env"),
+        os.path.join(WORKSPACE_DIR, ".env"),
     ):
-        if os.path.isfile(cand):
+        if os.path.isfile(env_cand):
             try:
-                with open(cand, "r", encoding="utf-8", errors="replace") as f:
-                    txt = f.read()
-                m = re.search(r'DISCORD_TOKEN\s*=\s*os\.getenv\(\s*"DISCORD_TOKEN"\s*,\s*"([^"]+)"\s*\)', txt)
-                if m and len(m.group(1).strip()) > 20: return m.group(1).strip()
+                with open(env_cand, "r", encoding="utf-8", errors="replace") as f:
+                    for raw in f:
+                        ln = raw.strip()
+                        if not ln or ln.startswith("#") or "=" not in ln: continue
+                        k, v = ln.split("=", 1)
+                        if k.strip() in ("DISCORD_TOKEN", "HANS_DISCORD_BOT_TOKEN"):
+                            val = v.strip().strip('"').strip("'")
+                            if len(val) > 20: return val
             except Exception: pass
     return ""
 
@@ -197,9 +201,70 @@ def build_child_env():
     if extra: env["PATH"] = ":".join(extra + cur_parts)
     return env
 
+def _ensure_agy_linux_available():
+    """Attempt non-interactive recovery/install of `agy` on Linux/POSIX if missing."""
+    existing = resolve_agy_binary()
+    if existing:
+        return {"ok": True, "path": existing, "recovered": False, "method": "existing"}
+    if os.name == "nt":
+        return {"ok": False, "path": "", "recovered": False, "method": "none", "error": "Windows auto-install unsupported; install agy manually"}
+    env = build_child_env()
+    local_bin = os.path.expanduser("~/.local/bin")
+    try:
+        os.makedirs(local_bin, exist_ok=True)
+    except Exception:
+        pass
+    npm_bin = shutil.which("npm", path=env.get("PATH"))
+    if npm_bin:
+        for pkg in ("@google/antigravity", "antigravity-cli", "agy"):
+            try:
+                proc = subprocess.run(
+                    [npm_bin, "install", "-g", "--no-audit", "--no-fund", pkg],
+                    cwd=WORKSPACE_DIR,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=90,
+                )
+                found_after = resolve_agy_binary()
+                if found_after:
+                    return {"ok": True, "path": found_after, "recovered": True, "method": f"npm:{pkg}"}
+                if proc.returncode == 0:
+                    npm_prefix = subprocess.run(
+                        [npm_bin, "prefix", "-g"],
+                        cwd=WORKSPACE_DIR,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    gp = (npm_prefix.stdout or "").strip()
+                    cand_bin = os.path.join(gp, "bin", "agy") if gp else ""
+                    if cand_bin and os.path.isfile(cand_bin) and os.access(cand_bin, os.X_OK):
+                        link_dst = os.path.join(local_bin, "agy")
+                        try:
+                            if os.path.islink(link_dst):
+                                cur_target = os.path.realpath(link_dst)
+                                if cur_target != os.path.realpath(cand_bin) or not os.path.exists(link_dst):
+                                    os.unlink(link_dst)
+                            elif os.path.lexists(link_dst) and os.path.isfile(link_dst):
+                                os.unlink(link_dst)
+                            if not os.path.lexists(link_dst):
+                                os.symlink(cand_bin, link_dst)
+                        except Exception:
+                            pass
+                        return {"ok": True, "path": link_dst if os.path.islink(link_dst) else cand_bin, "recovered": True, "method": f"npm_prefix:{pkg}"}
+            except Exception:
+                pass
+    found_final = resolve_agy_binary()
+    if found_final:
+        return {"ok": True, "path": found_final, "recovered": True, "method": "post_check"}
+    return {"ok": False, "path": "", "recovered": False, "method": "none", "error": "agy binary not found in PATH, ~/.local/bin/agy, or npm global packages"}
+
+
 def resolve_agy_binary():
     override = os.environ.get("AGY_BIN", "").strip()
-    if override and os.path.isfile(override): return override
+    if override and os.path.isfile(override) and os.access(override, os.X_OK): return override
     found = shutil.which("agy", path=build_child_env().get("PATH"))
     if found: return found
     for cand in (os.path.expanduser("~/.local/bin/agy"), "/home/tylerhelton/.local/bin/agy", "/usr/local/bin/agy"):
@@ -243,6 +308,7 @@ def get_cached_agy_caps():
 def build_agy_cmd_candidates(caps, prompt_text, readonly_qa=False, model_slug=None):
     agy_bin, custom_tpl = caps.get("bin"), os.environ.get("AGY_CMD", "").strip()
     if custom_tpl: return [shlex.split(custom_tpl) + [prompt_text]]
+    if not agy_bin: return []
     flags = []
     if readonly_qa:
         if caps.get("has_mode_flag"): flags.append("--mode=plan")
@@ -432,7 +498,7 @@ def read_assets_inventory(force=False):
                 if ent.name.lower().endswith(".json") and ent.is_file(follow_symlinks=False):
                     maps_list.append(f"assets/maps/{ent.name}")
         except Exception:
-            continue
+            pass
     res = {"ok": True, "sprites": sprites, "tilesets": tilesets, "maps": maps_list, "layerFolders": list(TILESET_LAYER_SUBDIRS), "totalSprites": len(sprites)}
     _ASSETS_INV_CACHE["ts"] = now
     _ASSETS_INV_CACHE["data"] = res
@@ -639,6 +705,70 @@ def bridge_http_request(method, path, body=None, timeout=15.0):
         return {"ok": False, "status": he.code, "error": scrub_secrets(f"HTTP {he.code}: {err_body}")}
     except Exception as exc: return {"ok": False, "error": scrub_secrets(str(exc))}
 
+def _normalize_worker_http_url(raw_url):
+    u = str(raw_url or "").strip()
+    if not u:
+        return ""
+    u = re.sub(r"^wss://", "https://", u, flags=re.IGNORECASE)
+    u = re.sub(r"^ws://", "http://", u, flags=re.IGNORECASE)
+    u = re.sub(r"/(?:ws|party/[^?]*)(?:\?.*)?$", "", u, flags=re.IGNORECASE)
+    return u.rstrip("/")
+
+def sync_config_to_cloudflare_worker(body=None):
+    b = body if isinstance(body, dict) else {}
+    local_cfg = {}
+    cfg_path = os.path.join(WORKSPACE_DIR, ".hans_local_config.json")
+    if os.path.isfile(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8", errors="replace") as _cf:
+                loaded = json.load(_cf)
+            if isinstance(loaded, dict):
+                local_cfg = loaded
+        except Exception:
+            local_cfg = {}
+    worker_base = _normalize_worker_http_url(b.get("workerUrl") or local_cfg.get("workerUrl") or DEFAULT_WORKER_HTTP_URL)
+    if not worker_base or not worker_base.startswith(("https://", "http://")):
+        return {"ok": False, "unconfigured": True, "error": "Cloudflare Worker URL not configured yet."}
+    admin_secret = str(b.get("adminSecret") or local_cfg.get("workerAdminSecret") or os.environ.get("HANS_ADMIN_SECRET") or DISCORD_BRIDGE_SECRET or "").strip()
+    if len(admin_secret) < 10:
+        return {"ok": False, "error": "Worker admin secret missing or too short."}
+    digest_obj = b.get("devDigest")
+    if not digest_obj:
+        dig_path = os.path.join(WORKSPACE_DIR, "hans_dev_digest.json")
+        if os.path.isfile(dig_path):
+            try:
+                with open(dig_path, "r", encoding="utf-8", errors="replace") as _df:
+                    digest_obj = _df.read()[:28000]
+            except Exception:
+                digest_obj = ""
+    payload = {
+        "apiKey": str(b.get("apiKey") or local_cfg.get("apiKey") or "").strip(),
+        "model": str(b.get("model") or local_cfg.get("model") or "gemini-3.8-flash").strip(),
+        "thinkingMode": str(b.get("thinkingMode") or local_cfg.get("thinkingMode") or "auto").strip(),
+        "discordWebhookUrl": str(b.get("discordWebhookUrl") or local_cfg.get("discordWebhookUrl") or "").strip(),
+        "devDigest": digest_obj or "",
+    }
+    req = urllib.request.Request(
+        f"{worker_base}/api/hans/sync-config",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Accept": "application/json", "X-Hans-Admin": admin_secret},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12.0) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            parsed = json.loads(raw) if raw.strip() else {"ok": True}
+            return parsed if isinstance(parsed, dict) else {"ok": True, "workerUrl": worker_base}
+    except urllib.error.HTTPError as he:
+        err_b = ""
+        try:
+            err_b = he.read().decode("utf-8", errors="replace")[:220]
+        except Exception:
+            pass
+        return {"ok": False, "status": he.code, "error": scrub_secrets(f"HTTP {he.code}: {err_b}")}
+    except Exception as exc:
+        return {"ok": False, "error": scrub_secrets(str(exc))[:200]}
+
 def push_ide_telemetry_to_discord():
     with RECEIPT_LOCK: rc = dict(RECEIPT_STATE)
     with IDE_ERRORS_LOCK: errs = list(IDE_ERRORS[-20:])
@@ -661,6 +791,19 @@ def execute_bridge_command(action, payload):
         instr = scrub_secrets(pl.get("instruction", "")).strip()
         return launch_hans_job(instr, is_clean_task=bool(pl.get("isCleanTask")), replace_running=bool(pl.get("replaceRunning"))) if instr else {"ok": False, "error": "Missing instruction"}
     if act == "cancel": return {"ok": True, "cancelled_jobs": cancel_running_jobs()}
+    if act in ("start_agy", "restart_agy", "recover_agy"):
+        ensured = _ensure_agy_linux_available()
+        caps = inspect_agy_cli(force=True)
+        bin_path = caps.get("bin") or ensured.get("path") or ""
+        return {
+            "ok": bool(bin_path),
+            "agy_found": bool(bin_path),
+            "agy_path": bin_path,
+            "agy_mode": caps.get("mode") or "missing",
+            "recovered": bool(ensured.get("recovered")),
+            "recovery_method": ensured.get("method") or "none",
+            "error": "" if bin_path else (ensured.get("error") or "agy binary not found in PATH or ~/.local/bin/agy")
+        }
     if act == "live_game_status":
         with LIVE_GAME_LOCK: return {"ok": True, "data": dict(LIVE_GAME_STATE)}
     return {"ok": False, "error": f"Unknown command: {act}"}
@@ -1195,15 +1338,17 @@ def _dispatch_ipc_request(method, endpoint, body):
                 ts_s = time.strftime("%Y-%m-%dT%H:%M", time.gmtime())
                 if ktype == "plan":
                     raw_plan = b.get("activePlan") if isinstance(b.get("activePlan"), list) else []
-                    data["activePlan"] = [scrub_secrets(str(x)).strip()[:440] for x in raw_plan if str(x).strip()][:24]
+                    data["activePlan"] = [scrub_secrets(str(x)).strip() for x in raw_plan if str(x).strip()]
                     ps = b.get("planState") if isinstance(b.get("planState"), dict) else {}
                     data["planState"] = {
-                        "masterGoal": scrub_secrets(str(ps.get("masterGoal") or "")).strip()[:500],
-                        "orderedSteps": [scrub_secrets(str(x)).strip()[:440] for x in (ps.get("orderedSteps") or data["activePlan"]) if str(x).strip()][:24],
-                        "completedSteps": [scrub_secrets(str(x)).strip()[:440] for x in (ps.get("completedSteps") or []) if str(x).strip()][:24],
-                        "activeBlockers": [scrub_secrets(str(x)).strip()[:220] for x in (ps.get("activeBlockers") or []) if str(x).strip()][:8],
-                        "activeFiles": [str(f).replace("\\", "/").strip()[:120] for f in (ps.get("activeFiles") or files) if str(f).strip()][:16],
+                        "masterGoal": scrub_secrets(str(ps.get("masterGoal") or "")).strip(),
+                        "orderedSteps": [scrub_secrets(str(x)).strip() for x in (ps.get("orderedSteps") or data["activePlan"]) if str(x).strip()],
+                        "completedSteps": [scrub_secrets(str(x)).strip() for x in (ps.get("completedSteps") or []) if str(x).strip()],
+                        "activeBlockers": [scrub_secrets(str(x)).strip() for x in (ps.get("activeBlockers") or []) if str(x).strip()],
+                        "activeFiles": [str(f).replace("\\", "/").strip() for f in (ps.get("activeFiles") or files) if str(f).strip()],
                         "handoffCount": max(0, int(ps.get("handoffCount") or 0)),
+                        "passNumber": max(1, int(ps.get("passNumber") or 1)),
+                        "verifiedFindings": [scrub_secrets(str(x)).strip()[:180] for x in (ps.get("verifiedFindings") or []) if str(x).strip()][-10:],
                         "updatedAt": int(ps.get("updatedAt") or int(time.time() * 1000)),
                         "updatedIso": ts_s,
                     }
@@ -1213,7 +1358,7 @@ def _dispatch_ipc_request(method, endpoint, body):
                 elif txt:
                     data["lessons"] = [l for l in data["lessons"] if str(l.get("text") or "") != txt][-59:]
                     data["lessons"].append({"ts": ts_s, "tag": tag, "files": files, "text": txt})
-                    if tag in ("rollback", "dryrun", "regression", "error"):
+                    if tag in ("rollback", "dryrun", "regression", "error", "static_gate", "qa_fail", "selftest"):
                         for fp in files:
                             data["hotspots"][fp] = int(data["hotspots"].get(fp) or 0) + 1
                 data["updated_at"] = int(time.time())
@@ -1303,10 +1448,81 @@ def _dispatch_ipc_request(method, endpoint, body):
         if any(p.startswith("assets/") for p in written) or deleted:
             _ASSETS_INV_CACHE["ts"] = 0.0
         return {"ok": True, "written": written, "saved_files": written, "deleted": deleted, "deleted_files": deleted}
+    if path == "/worker/sync": return sync_config_to_cloudflare_worker(b)
     if path == "/forge/generate": return run_forge_ai_generate(b)
     if path == "/gemini_proxy": return run_gemini_proxy(b)
     if path == "/git/status": return get_git_status()
     if path == "/git/sync": return run_git_sync(b)
+    if path == "/hans_backup":
+        act = str(b.get("action", "status") or "status").strip().lower()
+        manifest_fp = os.path.join(HANS_BACKUP_DIR, "BACKUP_MANIFEST.json")
+        root_hans_files = ("hans_agy_daemon.py", "hans_native_host.py", "install_hans_native_host.py", "runestone_ide.html", "rs_hans_ui_rules.json")
+        def _collect_live_hans():
+            out = []
+            for rf in root_hans_files:
+                fp = os.path.join(WORKSPACE_DIR, rf)
+                if os.path.isfile(fp): out.append((rf, fp))
+            ext_root = os.path.join(WORKSPACE_DIR, "hans_extension")
+            if os.path.isdir(ext_root):
+                for r, dirs, fns in os.walk(ext_root):
+                    dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__")
+                    for fn in sorted(fns):
+                        if fn.startswith("."): continue
+                        fp = os.path.join(r, fn)
+                        rel = os.path.relpath(fp, WORKSPACE_DIR).replace("\\", "/")
+                        out.append((rel, fp))
+            return out
+        if act == "status":
+            exists = os.path.isdir(HANS_BACKUP_DIR)
+            mf = {}
+            if os.path.isfile(manifest_fp):
+                try: mf = json.loads(open(manifest_fp, "r", encoding="utf-8").read())
+                except Exception: mf = {}
+            files_list = []
+            if exists:
+                for r, dirs, fns in os.walk(HANS_BACKUP_DIR):
+                    dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                    for fn in sorted(fns):
+                        if fn == "BACKUP_MANIFEST.json": continue
+                        files_list.append(os.path.relpath(os.path.join(r, fn), HANS_BACKUP_DIR).replace("\\", "/"))
+            return {"ok": True, "exists": exists, "dir": "hans_backup", "count": len(files_list), "files": files_list, "updated_at": mf.get("updated_at", "")}
+        if act == "seed" and os.path.isfile(manifest_fp):
+            return {"ok": True, "seeded": False, "already_exists": True, "dir": "hans_backup"}
+        if act in ("update", "seed"):
+            live_items = _collect_live_hans()
+            if not live_items:
+                return {"ok": False, "error": "No Hans files found in workspace."}
+            os.makedirs(HANS_BACKUP_DIR, exist_ok=True)
+            copied, manifest_files = [], {}
+            for rel, src_fp in live_items:
+                raw = open(src_fp, "rb").read()
+                dst_fp = os.path.join(HANS_BACKUP_DIR, *rel.split("/"))
+                atomic_write_bytes(dst_fp, raw)
+                copied.append(rel)
+                manifest_files[rel] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()[:16]}
+            ts_now = datetime.now(timezone.utc).isoformat()
+            atomic_write_bytes(manifest_fp, json.dumps({"updated_at": ts_now, "count": len(copied), "files": manifest_files}, indent=2).encode("utf-8"))
+            return {"ok": True, "action": act, "dir": "hans_backup", "count": len(copied), "files": copied, "updated_at": ts_now}
+        if act == "restore":
+            if not os.path.isdir(HANS_BACKUP_DIR):
+                return {"ok": False, "error": "hans_backup/ does not exist yet. Run /backup-hans first."}
+            restored = []
+            for r, dirs, fns in os.walk(HANS_BACKUP_DIR):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                for fn in sorted(fns):
+                    if fn == "BACKUP_MANIFEST.json": continue
+                    src_fp = os.path.join(r, fn)
+                    rel = os.path.relpath(src_fp, HANS_BACKUP_DIR).replace("\\", "/")
+                    dst_fp = resolve_safe_workspace_path(rel)
+                    if not dst_fp: continue
+                    if os.path.isfile(dst_fp): save_file_backup(rel, reason="pre_hans_restore")
+                    atomic_write_bytes(dst_fp, open(src_fp, "rb").read())
+                    restored.append(rel)
+            if not restored:
+                return {"ok": False, "error": "hans_backup/ is empty."}
+            return {"ok": True, "action": "restore", "dir": "hans_backup", "count": len(restored), "files": restored}
+        return {"ok": False, "error": f"Unknown hans_backup action: {act}"}
+    if path == "/start_agy": return execute_bridge_command("start_agy", b)
     if path == "/command": return execute_bridge_command(b.get("action", ""), b)
     return {"ok": False, "error": f"Unsupported IPC endpoint: {path}"}
 

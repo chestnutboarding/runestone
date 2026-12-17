@@ -2,9 +2,11 @@ export const SUPABASE_SCHEMA_SQL = `
 -- RuneStone 24/7 Cloud Persistence & Authoritative Idle Simulation Schema (Supabase Postgres)
 create table if not exists public.rs_accounts (
   username_key text primary key, display_name text not null,
-  password_hash text not null, created_at timestamptz not null default now(),
+  password_hash text not null, recovery_email text,
+  created_at timestamptz not null default now(),
   last_login_at timestamptz not null default now()
 );
+alter table if exists public.rs_accounts add column if not exists recovery_email text;
 
 create table if not exists public.rs_profiles (
   username_key text primary key references public.rs_accounts(username_key) on delete cascade, display_name text not null,
@@ -13,8 +15,10 @@ create table if not exists public.rs_profiles (
   combat_level integer not null default 3, total_level integer not null default 21,
   total_xp bigint not null default 0, auto_action_mode integer not null default 0,
   party_id text, clan_name text,
+  race text not null default 'nord', vocation text not null default 'vanguard',
   is_online boolean not null default false, save_json jsonb not null default '{}'::jsonb,
   sim_delta_json jsonb not null default '{"kills":0,"gold":0,"xp":{},"dust":0,"ticks":0}'::jsonb,
+  last_seen_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
@@ -54,8 +58,11 @@ create table if not exists public.rs_hiscores (
   combat_level integer not null default 3, total_level integer not null default 21,
   total_xp bigint not null default 0, boss_kills integer not null default 0,
   bounty_kills integer not null default 0, pvp_kills integer not null default 0,
+  -- Extended categories (power_rating, pvp_pickpockets, pvpPickpocketGold, outer_kills, duels_won, pet_battles_won, boss_floors, rebirths, abyssal_gates, collections, shipwright, race) sync via skills_json._rs_metrics
   skills_json jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now()
 );
+create index if not exists idx_rs_hiscores_total_xp on public.rs_hiscores(total_xp desc);
+create index if not exists idx_rs_profiles_online on public.rs_profiles(is_online, updated_at desc);
 
 alter table public.rs_accounts enable row level security;
 alter table public.rs_profiles enable row level security;

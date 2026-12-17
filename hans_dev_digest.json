@@ -1,0 +1,884 @@
+{
+  "schema": "runestone_hans_dev_digest_v1",
+  "updatedIso": "2026-12-17T02:46:46.545Z",
+  "reason": "autopilot_patch",
+  "architectureSummary": "RuneStone 2.5D Ink & Stone Idle MMORPG — Vanilla JS modular architecture (data_catalogs.js -> engine_core.js -> ui_renderer.js -> wiki_codex.js + world_25d/*) backed by Cloudflare Worker RoomSimulatorDO + Hans Guide Hub.",
+  "totals": {
+    "fileCount": 41,
+    "functionCount": 1103,
+    "catalogCount": 164
+  },
+  "activeRoadmapChecklist": [
+    "- [/] 1. Fix multi-line first-line truncation in setComposerText (hans_extension/content_bridge.js) where execCommand('insertText') / ClipboardEvent('paste') dropped lines after the first \\n while passing the >= 32 / >= ",
+    "- [x] 2. Verbatim focus routing (START_GEMINI_DEV, isMetaResumePhrase, startGeminiDevSession, start_autopilot) verified on disk."
+  ],
+  "recentVerifiedChanges": [
+    "Verified data_catalogs.js — PATCH_BLOCK:data_catalogs.js(delta=287)",
+    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=38); PATCH_BLOCK:engine_core.js(delta=48)",
+    "Verified hans_extension/background.js, hans_extension/ide_core.js — PATCH_BLOCK:hans_extension/background.js(delta=217); PATCH_BLOCK:hans_extension/ide_core.js(delta=147)",
+    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=301); PATCH_BLOCK:engine_core.js(delta=1727)",
+    "Verified cloudflare_worker/worker.mjs — PATCH_BLOCK:cloudflare_worker/worker.mjs(delta=965)",
+    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=137); PATCH_BLOCK:engine_core.js(delta=139)",
+    "Verified hans_extension/ide_diagnostics.js, hans_extension/background.js — PATCH_BLOCK:hans_extension/ide_diagnostics.js(delta=258); PATCH_BLOCK:hans_extension/ide_diagnostics.js(d",
+    "Verified hans_extension/content_bridge.js — PATCH_BLOCK:hans_extension/content_bridge.js(delta=-246)"
+  ],
+  "files": [
+    {
+      "file": "HANS_ANTIGRAVITY_TASK.md",
+      "kb": 1,
+      "lines": 19,
+      "hash": "fc6e1d2a",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "cloudflare_worker/supabase_schema.mjs",
+      "kb": 5,
+      "lines": 78,
+      "hash": "56901fe3",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "cloudflare_worker/worker.mjs",
+      "kb": 51,
+      "lines": 741,
+      "hash": "d1c0e1df",
+      "keyFunctions": [
+        "sha256Hex",
+        "sbRest",
+        "corsHeaders",
+        "scrubPublicSecrets",
+        "isSecretExfilAttempt",
+        "callGeminiGuideCascade",
+        "RoomSimulatorDO"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "cloudflare_worker/wrangler.json",
+      "kb": 1,
+      "lines": 18,
+      "hash": "088d6e3a",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "data_catalogs.js",
+      "kb": 584,
+      "lines": 7454,
+      "hash": "0b292efd",
+      "keyFunctions": [
+        "getRaceCultureGroup",
+        "getLocalizedDeityName",
+        "getFishingCatchChancePct",
+        "getCookingSuccessChancePct",
+        "getCapPromotedTier",
+        "getUnlockedStoneTier",
+        "getPlayerMaxUnlockedStoneTier",
+        "getPetEvolutionState",
+        "getMaxUnlockedWildPetDropTier",
+        "getRelicTieredName",
+        "evaluateRelicDoctrineBuild",
+        "getBossDropPattern",
+        "applySixtyFourConditionsAndResonanceCatalogs",
+        "applyOneTwentyEightConditionsLattice",
+        "resolveConditionPairCombo",
+        "evaluatePartyComboHierarchy",
+        "applyNinetyNineBossSpecsAndEquipGates",
+        "applySovereignVocationWeaponsCatalog",
+        "syncSovereignVocationWeaponsWiki",
+        "syncOneTwentyEightStylesWikiCodex",
+        "applyExpandedRacesAndMutationsCatalog",
+        "handleCrucibleMutationAction",
+        "applyRelicParityAndRegionalLootCatalog",
+        "initializeMasterDataCatalogs",
+        "applyLongHaulTierInfusionPacing",
+        "applyThreeByThreeHerbloreAndPotionsCatalog",
+        "ensureFishingAndPrivateerGuildsCatalog",
+        "checkMutationRiteEligibility"
+      ],
+      "catalogs": [
+        "TIER_INFUSION_CAPS",
+        "DAMAGE_CONDITION_STYLES",
+        "HYBRID_CONDITION_REACTIONS",
+        "CORE_STATS_AND_GOLD_BUFFS",
+        "RACES",
+        "GODS",
+        "WAYSHRINES_DATA",
+        "ABYSSAL_COVENANTS_DATA",
+        "WEAPON_STONE_CATALOG",
+        "ARMOR_STONE_CATALOG",
+        "OFFHAND_STONE_CATALOG",
+        "HERB_CATALOG",
+        "THIEVING_SECONDARIES_CATALOG",
+        "FISH_CATALOG",
+        "MONSTER_ZONES",
+        "CLAN_FORT_STRUCTURES",
+        "CLAN_BOSS_ANATOMY",
+        "BIOMES"
+      ]
+    },
+    {
+      "file": "discord_bot/bot.py",
+      "kb": 38,
+      "lines": 808,
+      "hash": "26bf5151",
+      "keyFunctions": [
+        "RuneStoneHansBot"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "discord_bot/rs_ai.py",
+      "kb": 45,
+      "lines": 805,
+      "hash": "9508edef",
+      "keyFunctions": [
+        "get_tools_for_role",
+        "_clean_output",
+        "execute_tool",
+        "generate_hans_reply"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "discord_bot/rs_anticheat.py",
+      "kb": 11,
+      "lines": 230,
+      "hash": "4568634e",
+      "keyFunctions": [
+        "_safe_int",
+        "_safe_cv",
+        "evaluate_ingested_events",
+        "build_player_forensic_dossier"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "discord_bot/rs_commands.py",
+      "kb": 33,
+      "lines": 638,
+      "hash": "9e7edd43",
+      "keyFunctions": [
+        "register_handlers"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "discord_bot/rs_core.py",
+      "kb": 19,
+      "lines": 446,
+      "hash": "6907b610",
+      "keyFunctions": [
+        "_load_local_dotenv",
+        "acquire_single_instance_lock",
+        "generate_bridge_secret",
+        "scrub_secrets",
+        "is_restricted_opsec_query",
+        "record_diagnostic_error",
+        "record_function_success",
+        "get_bot_diagnostics_report",
+        "find_guild_text_channel",
+        "resolve_guild_member",
+        "is_channel_private",
+        "format_discord_message",
+        "discover_gemini_models",
+        "call_gemini",
+        "resolve_worker_url",
+        "load_public_dev_digest_summary",
+        "resolve_worker_secret",
+        "fetch_worker_world_state",
+        "fetch_worker_hiscores",
+        "call_worker_guide"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "discord_bot/rs_db.py",
+      "kb": 34,
+      "lines": 809,
+      "hash": "add41ad0",
+      "keyFunctions": [
+        "_safe_int",
+        "_safe_float",
+        "RuneStoneDatabase"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "engine_core.js",
+      "kb": 1451,
+      "lines": 22260,
+      "hash": "dc35d999",
+      "keyFunctions": [
+        "xpForLevel",
+        "effectiveScaledLevel",
+        "initSkillsAndGrid",
+        "applyFreshMortalStart",
+        "applyMidGameSandboxBoost",
+        "syncDustSlotsInBag",
+        "addBagItem",
+        "addStoneToPouch",
+        "routeStoneDropToPouchOrBag",
+        "routeHerbDropToPouchOrBag",
+        "getDivineAttunement",
+        "getGoldBuffScaledPct",
+        "hasEquippedRelic",
+        "getEquippedRelicPotencyMult",
+        "computeTelemetry",
+        "grantSkillXp",
+        "showToast",
+        "addLog",
+        "resizeStageCanvas",
+        "tileToScreen",
+        "screenToGridCoords",
+        "hideContextMenu",
+        "getRoomOtherPlayers",
+        "cycleAutoActionMode",
+        "getNearbyHomeNode",
+        "toggleHudAutoSpec",
+        "toggleHudAutoBelt",
+        "getTargetPositionForCurrentMode"
+      ],
+      "catalogs": [
+        "HOME_NODES",
+        "ARMOR_VISUAL_PALETTE",
+        "ROOM_BLUEPRINTS",
+        "CRATER_OUTSKIRTS_ROOM",
+        "UNDERGROUND_ROOM_OVERRIDES",
+        "MOB_RENAME_PAIRS",
+        "ESTATE_SLOT_REQUIREMENTS",
+        "REG_THEMES",
+        "STYLE_STRICT_PALETTES",
+        "STATUS_TO_DOCTRINE_MAP",
+        "DOC_KEYS",
+        "BTN_TIPS",
+        "CALDERON_CAPITAL_LAYOUT",
+        "OUTER_MARCHES_LAYOUT",
+        "FIVE_REACHES_LAYOUTS",
+        "CABIN_DECOR_CATALOG",
+        "WATER_SLOTS",
+        "TOWN_ARCHITECTURAL_STRUCTURES"
+      ]
+    },
+    {
+      "file": "hans_agy_daemon.py",
+      "kb": 106,
+      "lines": 1799,
+      "hash": "dc8a2146",
+      "keyFunctions": [
+        "_resolve_discord_bot_token",
+        "_fast_backup_count",
+        "_sign_bus",
+        "_discord_rest",
+        "_ensure_relay_channel",
+        "_relay_send_frame",
+        "_relay_poll_tick",
+        "ensure_layer_asset_dirs",
+        "scrub_secrets",
+        "strip_cli_noise",
+        "build_child_env",
+        "_ensure_agy_linux_available",
+        "resolve_agy_binary",
+        "inspect_agy_cli",
+        "get_cached_agy_caps",
+        "build_agy_cmd_candidates",
+        "resolve_safe_workspace_path",
+        "atomic_write_bytes",
+        "_encode_backup_prefix",
+        "_decode_backup_prefix",
+        "save_file_backup",
+        "list_file_backups",
+        "rollback_workspace_file",
+        "snapshot_workspace_state",
+        "read_all_workspace_files",
+        "read_assets_inventory",
+        "read_workspace_binary_file",
+        "extract_agy_stdout_answer"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/background.js",
+      "kb": 109,
+      "lines": 1749,
+      "hash": "21fd8a5b",
+      "keyFunctions": [
+        "isBlacklistedWebhook",
+        "scrubSecrets",
+        "ensureDnrRule9001",
+        "loadExtConfig",
+        "syncBridgeAlarm",
+        "saveExtConfig",
+        "ensureAutopilotLoopArmed",
+        "saveAutopilotState",
+        "ensureAutopilotHydrated",
+        "triggerHansExtensionSelfReload",
+        "restorePostReloadHansState",
+        "stopChatAutopilotLoop",
+        "runChatAutopilotTick",
+        "detectDiscordIdentityFromOpenTabs",
+        "extractDomContextFromTab",
+        "rememberWorkingGameTab",
+        "isDeadLocalhostTab",
+        "isLikelyRuneStoneTab",
+        "isLocalDaemonAlive",
+        "resolveBestGameLaunchUrl",
+        "waitForTabLoadComplete",
+        "findOpenRuneStoneTabs",
+        "runHansLivePlaytest",
+        "captureVisibleTabJpeg",
+        "postOutboundRelay",
+        "pollBridgeChannelOnce"
+      ],
+      "catalogs": [
+        "BLACKLISTED_WEBHOOK_IDS"
+      ]
+    },
+    {
+      "file": "hans_extension/content_bridge.js",
+      "kb": 82,
+      "lines": 1259,
+      "hash": "bd9e37bf",
+      "keyFunctions": [
+        "isExtensionContextValid",
+        "safeSendRuntimeMessage",
+        "extractVisiblePageText",
+        "buildSafeCssSelector",
+        "findChatInputNear",
+        "startHansChatPickerOverlay",
+        "readHansChatMessages",
+        "pasteImagesIntoChatInput",
+        "sendHansChatMessage",
+        "prepareGeminiFreshChat",
+        "toggleHansGameUiPickerOverlay",
+        "tryAutoApproveRunestoneSkill"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/ide_autopilot.js",
+      "kb": 263,
+      "lines": 4087,
+      "hash": "dd31982e",
+      "keyFunctions": [
+        "discoverGeminiModels",
+        "stopAll",
+        "loadPersisted",
+        "normalizeWorkerHttpBase",
+        "resolveWorkerHttpBase",
+        "scrubDigestPublicText",
+        "buildPublicDevDigest",
+        "syncDigestAndWorkerHub",
+        "scheduleDigestAndWorkerSync",
+        "saveCfg",
+        "saveHistory",
+        "pushMsg",
+        "classifyPatchTier",
+        "callOpenAiCompat",
+        "callGeminiDirect",
+        "handleAutopilotTurn",
+        "resolvePendingPatch",
+        "startGeminiDevSession",
+        "sendUserChat",
+        "getHansMasterSpec",
+        "sanitizeHairBlueprint",
+        "pushHairBlueprintToLiveTab",
+        "generateHairBlueprint",
+        "critiqueCharacterVisualSheet",
+        "generateCharacterDesign",
+        "applyVerifiedPatch",
+        "mergeKnowledgeObjects",
+        "loadHansKnowledge"
+      ],
+      "catalogs": [
+        "FREE_FALLBACK_ORDER",
+        "DEFAULT_MODELS"
+      ]
+    },
+    {
+      "file": "hans_extension/ide_core.js",
+      "kb": 80,
+      "lines": 1522,
+      "hash": "4c0563c0",
+      "keyFunctions": [
+        "syncLiveCoreState",
+        "rollbackLastExtPatch",
+        "openHandleDb",
+        "saveHandleToIdb",
+        "loadHandleFromIdb",
+        "ipcDaemonCall",
+        "fnv1aHash",
+        "scrubSecrets",
+        "persistPatchSession",
+        "recordHealth",
+        "restartAgyDaemon",
+        "scheduleAgyAutoHeal",
+        "setAgyState",
+        "logPatch",
+        "daemonCall",
+        "walkDirHandle",
+        "saveSnapshotToIdb",
+        "loadSnapshotFromIdb",
+        "hydrateFromHandle",
+        "tryAutoRestoreSavedFolder",
+        "tryGestureReconnect",
+        "reconnectSavedFolder",
+        "mountFolderPicker",
+        "hotReloadSidePanelModules",
+        "writeFilesToDisk",
+        "syncFilesFromDaemon",
+        "ensureFilesLoaded",
+        "ensureSandbox"
+      ],
+      "catalogs": [
+        "DAEMON_BASES"
+      ]
+    },
+    {
+      "file": "hans_extension/ide_diagnostics.js",
+      "kb": 126,
+      "lines": 1975,
+      "hash": "28e9aa3e",
+      "keyFunctions": [
+        "withTimeout",
+        "fastSyntaxCheck",
+        "recordLiveConsole",
+        "buildWorkspaceIndex",
+        "readFileLines",
+        "runGrep",
+        "buildTargetedContextPacket",
+        "probeLiveGameTab",
+        "waitForLiveGameReady",
+        "runLivePlaytest",
+        "buildDiagnosticReceipt",
+        "buildAuditPacket",
+        "buildCleanupPacket",
+        "buildGameBalanceAudit",
+        "buildFullTestSuite",
+        "loadPerfBaselines",
+        "updateAndComparePerfBaselines",
+        "formatPerfBaselines",
+        "buildDomainAudit",
+        "buildSaveCompatAudit",
+        "buildEconomySimAudit",
+        "analyzePatchImpact",
+        "verifyStaticWorkspaceGates",
+        "runHansSelfTest",
+        "captureCharacterVisualSheet",
+        "runBrowserTabAction"
+      ],
+      "catalogs": [
+        "CORE_ORDER",
+        "ALIAS_MAP"
+      ]
+    },
+    {
+      "file": "hans_extension/ide_forge.js",
+      "kb": 39,
+      "lines": 719,
+      "hash": "4863e4d6",
+      "keyFunctions": [
+        "hashStr",
+        "makeRng",
+        "pickPalette",
+        "buildGenome",
+        "renderCandidate",
+        "buildSlotGuideBase64",
+        "autoCutoutAndInkCanvas",
+        "renderStagePreview",
+        "init"
+      ],
+      "catalogs": [
+        "CATS",
+        "PALETTES",
+        "SLOT_ANCHORS"
+      ]
+    },
+    {
+      "file": "hans_extension/ide_sandbox.html",
+      "kb": 2,
+      "lines": 51,
+      "hash": "e52123c6",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/manifest.json",
+      "kb": 1,
+      "lines": 46,
+      "hash": "b37423c3",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/popup.html",
+      "kb": 4,
+      "lines": 74,
+      "hash": "6274d52f",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/popup.js",
+      "kb": 6,
+      "lines": 145,
+      "hash": "a87d6b59",
+      "keyFunctions": [
+        "setStatus",
+        "hasBlacklistedId",
+        "sendBg",
+        "refreshStatus"
+      ],
+      "catalogs": [
+        "BLACKLISTED_WEBHOOK_IDS"
+      ]
+    },
+    {
+      "file": "hans_extension/sidepanel.html",
+      "kb": 17,
+      "lines": 230,
+      "hash": "2aaa90cb",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_extension/sidepanel.js",
+      "kb": 42,
+      "lines": 732,
+      "hash": "22c5d7a1",
+      "keyFunctions": [
+        "copyTextReliable",
+        "sysNote",
+        "openPlaytestModal",
+        "buildStandaloneState",
+        "ideCmd",
+        "applyIdeState",
+        "refreshTab",
+        "collectSidePanelUiSnapshot",
+        "submitMsg",
+        "runPacketQuery",
+        "connectKeepalivePort"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_native_host.py",
+      "kb": 4,
+      "lines": 118,
+      "hash": "d771f5a9",
+      "keyFunctions": [
+        "_read_msg",
+        "_send_msg",
+        "_ping_daemon",
+        "_trigger_daemon_start_agy",
+        "_spawn_daemon",
+        "main"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "index.html",
+      "kb": 30,
+      "lines": 317,
+      "hash": "b19ca974",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "install_hans_native_host.py",
+      "kb": 3,
+      "lines": 78,
+      "hash": "15983194",
+      "keyFunctions": [
+        "_make_launcher",
+        "_target_dirs",
+        "main"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "rs_hans_ui_rules.json",
+      "kb": 1,
+      "lines": 1,
+      "hash": "741638a5",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "runestone_ide.html",
+      "kb": 736,
+      "lines": 12946,
+      "hash": "cec9d5d7",
+      "keyFunctions": [
+        "fnv1aHash",
+        "logMsg",
+        "positionDrawerNearBar",
+        "syncIdePatcherPosition",
+        "togglePatcherDrawer",
+        "closeHansPopup",
+        "switchHansTab",
+        "setGamePointerMode",
+        "toggleHansPointer",
+        "clearHansTarget",
+        "pushHansHistory",
+        "syncRulesToGame",
+        "hansUndo",
+        "hansRedo",
+        "renderHansChatUi",
+        "writeAntigravityTaskFile",
+        "handleHansMessage",
+        "submitHansChat",
+        "tryDirectIframeBridge",
+        "scanProjectFiles",
+        "getNestedFileHandle",
+        "pickProjectFolder",
+        "startAntigravityDiskWatcher",
+        "findMatchingCloseBrace",
+        "extractFunctionsFromSnippet",
+        "replaceFunctionInFileSource",
+        "applySmartPatch",
+        "saveAllFilesToDisk"
+      ],
+      "catalogs": [
+        "FILE_LIST",
+        "CORE_FILES",
+        "DEFAULT_FLASH_MODELS",
+        "TAB_RENDERER_MAP",
+        "DEFAULT_MAPS",
+        "KIT_DEFS",
+        "DEFAULT_MODELS"
+      ]
+    },
+    {
+      "file": "ui_renderer.js",
+      "kb": 987,
+      "lines": 12058,
+      "hash": "42fbbc12",
+      "keyFunctions": [
+        "openCharCreationModal",
+        "closeCharCreationModal",
+        "selectIdentityOption",
+        "setCharCreationStep",
+        "setCreationRaceCultureFilter",
+        "selectStarterVocationChoice",
+        "renderCharCreationModal",
+        "switchMainTab",
+        "scoreBountyKill",
+        "enterMapRoom",
+        "renderActiveTab",
+        "setMapSubTab",
+        "setStandardMapView",
+        "closeStdAtlasOnBackdrop",
+        "travelMapQuickTarget",
+        "injectLiveAbyssalGateHpBars",
+        "renderMapTab",
+        "buildWorldAtlasCatalog",
+        "handleWorldAtlasAction",
+        "drawOsrsWorldAtlasCanvas",
+        "startGroupSlayerTask",
+        "startDungeonContractRaid",
+        "getMaxAllowedContractFloor",
+        "ensureActivitiesPartyState",
+        "selectActivitiesCard",
+        "travelToPartyDestination",
+        "openActivityParty",
+        "updateHostedPartyLeaderSetting"
+      ],
+      "catalogs": [
+        "PATH_MAP",
+        "BAD_WH"
+      ]
+    },
+    {
+      "file": "wiki_codex.js",
+      "kb": 351,
+      "lines": 1426,
+      "hash": "7c0bec13",
+      "keyFunctions": [
+        "syncSixtyFourStylesWikiCodex",
+        "syncMasterWikiFullCodexV2",
+        "syncHansArchitectWikiCodex",
+        "organizeMasterWikiCodexV3",
+        "syncLongHaulPacingAndPetRarityWiki",
+        "buildComplete21SkillsWikiSection",
+        "syncPantheonAndSixteenPrincesLoreWiki"
+      ],
+      "catalogs": [
+        "WIKI_MASTER_ARTICLES",
+        "SECTION_MAP",
+        "CANONICAL_ORDER"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d.js",
+      "kb": 45,
+      "lines": 686,
+      "hash": "ef25d273",
+      "keyFunctions": [
+        "makeSmoothOutlineMesh",
+        "applyBorderlandsShader",
+        "makeGrainTex",
+        "hookStageTerrain"
+      ],
+      "catalogs": [
+        "BIOME_PALETTES"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_actors.js",
+      "kb": 59,
+      "lines": 817,
+      "hash": "e0497dee",
+      "keyFunctions": [
+        "screenToWorld",
+        "buildNpcMesh",
+        "buildMonsterMesh",
+        "buildPetMesh",
+        "drawOverlayLabel",
+        "wrapActorsAndPets",
+        "animateActorsFrame",
+        "initActors"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "world_25d/world_25d_creator.js",
+      "kb": 38,
+      "lines": 506,
+      "hash": "69277d65",
+      "keyFunctions": [
+        "ensurePedestal",
+        "renderCreatorPedestal",
+        "injectCreatorStyleControls",
+        "wrapCreatorHooks",
+        "initCreator"
+      ],
+      "catalogs": [
+        "LORE_THEMES",
+        "HORN_RACES"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_face.js",
+      "kb": 30,
+      "lines": 426,
+      "hash": "ab15c906",
+      "keyFunctions": [
+        "paintTaperedBrow",
+        "paintWhiteOutlineEye",
+        "makeChibiFaceTextures"
+      ],
+      "catalogs": [
+        "RS25D_FACE"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_hair.js",
+      "kb": 52,
+      "lines": 650,
+      "hash": "06b77b3b",
+      "keyFunctions": [
+        "readActiveHairBlueprint",
+        "makeBorderlandsHairAtlas",
+        "sweepRibbon",
+        "buildBorderlandsHairHook",
+        "applyRaceTraitsHook",
+        "wrap2DPlayerSprite",
+        "initHair"
+      ],
+      "catalogs": [
+        "GROWSTONE_HAIR_PRESETS",
+        "RS25D_HAIR_STUDIO",
+        "RS25D_HAIR"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_hero.js",
+      "kb": 23,
+      "lines": 240,
+      "hash": "c8f432b2",
+      "keyFunctions": [
+        "sculptSdfMesh",
+        "getRaceSpec",
+        "getTierColors"
+      ],
+      "catalogs": [
+        "TIER_COLORS",
+        "RACE_SPECS",
+        "RS25D_HERO"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_map.js",
+      "kb": 298,
+      "lines": 2736,
+      "hash": "a8f889f8",
+      "keyFunctions": [
+        "initMapLayer",
+        "rebuildVisibleChunks",
+        "renderMapDrivenFrame",
+        "buildRS25DFloorAtlas",
+        "buildCalderonColosseumAndStreets",
+        "buildCalderonBazaarAndCityBlocks",
+        "buildReachTownSetDressing",
+        "buildFrostholdAndHarborTowns",
+        "buildHarborTowns25D",
+        "buildCabinInteriorSetDressing",
+        "batchStaticGroup25D"
+      ],
+      "catalogs": [
+        "MAP_THEMES",
+        "BIOME_PAL",
+        "KIT_SPLAT_HEX"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_props.js",
+      "kb": 120,
+      "lines": 1239,
+      "hash": "4a4da2d1",
+      "keyFunctions": [
+        "classifyProp",
+        "makePropMesh",
+        "wrapInteractiveObjects",
+        "animatePropsFrame",
+        "initProps",
+        "buildWalkInHallPart1Mesh",
+        "buildWalkInHallPart2Mesh",
+        "buildCustomPropOverride25D"
+      ],
+      "catalogs": [
+        "WALKIN_SPECS"
+      ]
+    },
+    {
+      "file": "world_25d/world_25d_rig.js",
+      "kb": 126,
+      "lines": 1495,
+      "hash": "fe54898c",
+      "keyFunctions": [
+        "makeInkMat",
+        "makeInkedPlateTex",
+        "makeChibiFaceTextures",
+        "makeLoftCage",
+        "makePlateCage",
+        "mirrorGeoX",
+        "addG",
+        "buildHeroRig",
+        "resolvePlayerGear",
+        "updateHeroFrame",
+        "initRig"
+      ],
+      "catalogs": [
+        "RACE_BASE_OUTFITS",
+        "ARMOR_PALETTES",
+        "TIER_BLADE_HEX",
+        "TIER_WTRIM_HEX",
+        "TIER_BOW_HEX",
+        "TIER_ORB_HEX"
+      ]
+    }
+  ]
+}

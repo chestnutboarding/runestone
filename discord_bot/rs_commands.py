@@ -10,8 +10,12 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 from rs_core import (
+    fetch_worker_hiscores,
+    fetch_worker_world_state,
     format_discord_message,
     is_channel_private,
+    resolve_worker_secret,
+    resolve_worker_url,
     scrub_secrets,
 )
 from rs_anticheat import build_player_forensic_dossier
@@ -51,6 +55,14 @@ def register_handlers(bot):
                     f"{message.author.display_name} (@{message.author.name})",
                     format_discord_message(message, bot.user.id, extra_sec),
                 )
+                relay_ch_id = bot.get_guild_setting(message.guild.id, "game_log_channel_id")
+                if not priv and (
+                    (relay_ch_id and int(relay_ch_id) == message.channel.id)
+                    or message.channel.name.lower() in ("world-chat", "game-chat", "runestone-chat")
+                ):
+                    clean_rel = (message.clean_content or "").strip()
+                    if clean_rel and not clean_rel.startswith("/"):
+                        asyncio.create_task(bot.relay_discord_chat_to_worker(message.author.display_name, clean_rel, f"#{message.channel.name}"))
             except Exception:
                 pass
 
@@ -73,7 +85,8 @@ def register_handlers(bot):
                     autonomous_mode=False,
                 )
             if reply and "[pass]" not in reply.lower():
-                for chunk in [reply[i:i + 1950] for i in range(0, len(reply), 1950)]:
+                clean_dm_reply = scrub_secrets(reply, extra_secrets=extra_sec, is_developer=is_dev)
+                for chunk in [clean_dm_reply[i:i + 1950] for i in range(0, len(clean_dm_reply), 1950)]:
                     await message.reply(chunk, mention_author=False)
             return
 
@@ -98,10 +111,14 @@ def register_handlers(bot):
             # Optional autonomous chime-in for direct RuneStone questions in non-log channels
             if not bot.get_guild_setting(message.guild.id, "chime_in_enabled", False):
                 return
-            log_ch_ids = {
-                bot.get_guild_setting(message.guild.id, k)
-                for k in ("game_log_channel_id", "market_log_channel_id", "abyssal_gate_channel_id", "anticheat_channel_id")
-            }
+            log_ch_ids = set()
+            for k in ("game_log_channel_id", "market_log_channel_id", "abyssal_gate_channel_id", "anticheat_channel_id"):
+                val = bot.get_guild_setting(message.guild.id, k)
+                if val:
+                    try:
+                        log_ch_ids.add(int(val))
+                    except (TypeError, ValueError):
+                        pass
             if message.channel.id in log_ch_ids or "?" not in txt_raw or len(txt_raw) < 10:
                 return
 
@@ -176,19 +193,59 @@ def register_handlers(bot):
         await interaction.response.defer()
         active = bot.db.get_active_players(within_seconds=1800, limit=25)
         gates = bot.db.get_kv("live_abyssal_gates", {}) or {}
+        if not active:
+            w_state = await fetch_worker_world_state(bot.session, bot)
+            for lp in (w_state.get("live_players") or [])[:20]:
+                if isinstance(lp, dict) and lp.get("name"):
+                    active.append({
+                        "display_name": lp.get("name"),
+                        "combat_level": lp.get("combatLevel", 3),
+                        "vocation": lp.get("vocation", "Adventurer"),
+                        "current_room": lp.get("room", "Calderon"),
+                        "current_floor": lp.get("floor", 0),
+                    })
+            if not (gates.get("active")) and isinstance(w_state.get("abyssal_gates"), dict):
+                gates = w_state["abyssal_gates"]
         embed = discord.Embed(
             title="RuneStone — Live World Status",
             color=discord.Color.dark_gold(),
             timestamp=datetime.now(timezone.utc),
         )
         if active:
-            lines = [
-                f"- **{p['display_name']}** — Cmb `{p['combat_level']}` | {p['vocation'] or 'Adventurer'} | `{p['current_room'] or 'Calderon'}` (Fl. `{p['current_floor']}`)"
-                for p in active[:15]
-            ]
+            lines = []
+            for p in active[:15]:
+                try:
+                    cmb_v = int(float(p.get("combat_level") if p.get("combat_level") is not None else 3))
+                except (TypeError, ValueError):
+                    cmb_v = 3
+                try:
+                    fl_v = int(float(p.get("current_floor") if p.get("current_floor") is not None else 0))
+                except (TypeError, ValueError):
+                    fl_v = 0
+                lines.append(
+                    f"- **{p['display_name']}** — Cmb `{cmb_v}` | {p.get('vocation') or 'Adventurer'} | `{p.get('current_room') or 'Calderon'}` (Fl. `{fl_v}`)"
+                )
             embed.add_field(name=f"Active Adventurers ({len(active)})", value="\n".join(lines)[:1024], inline=False)
         else:
             embed.add_field(name="Active Adventurers", value="No live player sessions reported in the last 30 minutes.", inline=False)
+        try:
+            cloud_hs = await fetch_worker_hiscores(bot.session, bot)
+        except Exception:
+            cloud_hs = []
+        if isinstance(cloud_hs, list) and cloud_hs:
+            top_lines = []
+            for r in cloud_hs[:5]:
+                if not isinstance(r, dict):
+                    continue
+                try:
+                    raw_xp = int(float(r.get("total_xp") or 0))
+                except (TypeError, ValueError):
+                    raw_xp = 0
+                top_lines.append(
+                    f"- **{r.get('display_name') or r.get('username_key') or 'Hero'}** — Total `{r.get('total_level', 21)}` | Cmb `{r.get('combat_level', 3)}` | XP `{raw_xp:,}`"
+                )
+            if top_lines:
+                embed.add_field(name="Top Cloud Hiscores", value="\n".join(top_lines)[:1024], inline=False)
 
         act_gates = gates.get("active") or []
         if act_gates:
@@ -255,10 +312,14 @@ def register_handlers(bot):
             ]
             embed.add_field(name="14-Day Price Benchmarks", value="\n".join(b_lines)[:1024], inline=False)
         if recent:
-            r_lines = [
-                f"- <t:{r['ts_sec']}:R> `{r['event_kind'].upper()}` **{r['item_name']}** (T{r['item_tier']}) x`{r['qty']:,}` @ `{r['unit_price_gp']:,} GP`"
-                for r in recent[:10]
-            ]
+            r_lines = []
+            for r in recent[:10]:
+                ek = str(r.get("event_kind") or "list").upper()
+                seller_n = str(r.get("seller_name") or "").strip()
+                buyer_n = str(r.get("buyer_name") or "").strip()
+                who = f"{buyer_n} <- {seller_n}" if (ek == "BUY" and buyer_n and seller_n) else (buyer_n if ek == "BUY" and buyer_n else (seller_n or buyer_n))
+                who_str = f" ({who})" if who else ""
+                r_lines.append(f"- <t:{r['ts_sec']}:R> `{ek}` **{r['item_name']}** (T{r['item_tier']}) x`{r['qty']:,}` @ `{r['unit_price_gp']:,} GP`{who_str}")
             embed.add_field(name="Recent Activity", value="\n".join(r_lines)[:1024], inline=False)
         await interaction.followup.send(embed=embed)
 
@@ -278,6 +339,7 @@ def register_handlers(bot):
         embed.add_field(name="Public Commands", value="\n".join(pub_lines), inline=False)
         if is_dev:
             dev_lines = [
+                "- `/worker <action> [value]` — Check or configure Cloudflare Worker Guide & live world sync",
                 "- `/ide <action> [target]` — Emergency IDE receipt, errors, backups, rollback & job cancel",
                 "- `/anticheat [player]` — View open botter/RWT anomaly flags or pull a player dossier",
                 "- `/settings` — Configure RuneStone log, market, gate, dev-console & anti-cheat channels",
@@ -287,6 +349,47 @@ def register_handlers(bot):
         await interaction.response.send_message(embed=embed, ephemeral=is_dev)
 
     # ---------------- OWNER-ONLY SLASH COMMANDS ----------------
+
+    @bot.tree.command(name="worker", description="OWNER ONLY: Inspect or configure Cloudflare Worker live world & Hans Guide sync")
+    @app_commands.describe(action="Worker action", value="Worker URL (https://...) or HANS_ADMIN_SECRET when setting config")
+    @app_commands.choices(action=[
+        app_commands.Choice(name="Status & Guide Health", value="status"),
+        app_commands.Choice(name="Force Poll Worker Feed Now", value="sync"),
+        app_commands.Choice(name="Set Worker URL", value="set_url"),
+        app_commands.Choice(name="Set Worker Bridge Secret", value="set_secret"),
+    ])
+    async def worker_cmd(interaction: discord.Interaction, action: str, value: str = ""):
+        if not bot.is_developer(interaction.user):
+            await interaction.response.send_message("I would tell you, but I'd have to kill you.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        if action == "set_url":
+            clean_u = re.sub(r"/(?:ws|party/[^?]*|api/.*)$", "", value.strip().rstrip("/"))
+            if clean_u.startswith("wss://"):
+                clean_u = "https://" + clean_u[6:]
+            bot.config["worker_url"] = clean_u
+            bot.save_config()
+            await bot._poll_worker_hub_once()
+            await interaction.followup.send(f"Saved Cloudflare Worker URL: `{clean_u or '(cleared)'}` (cursor `{bot._worker_feed_cursor}`).", ephemeral=True)
+            return
+        if action == "set_secret":
+            bot.config["worker_secret"] = value.strip()
+            bot.save_config()
+            await bot._poll_worker_hub_once()
+            await interaction.followup.send(f"Updated Worker bridge secret (`{'SET' if value.strip() else 'CLEARED'}`) and polled feed (cursor `{bot._worker_feed_cursor}`).", ephemeral=True)
+            return
+        if action == "sync":
+            await bot._poll_worker_hub_once()
+        w_url = resolve_worker_url(bot)
+        has_sec = bool(resolve_worker_secret(bot))
+        w_state = await fetch_worker_world_state(bot.session, bot) if w_url else {}
+        msg = (
+            f"**Worker Base URL:** `{w_url or 'NOT SET (use /worker set_url or RS_WORKER_URL)'}`\n"
+            f"**Bridge Secret Configured:** `{'YES' if has_sec else 'NO'}` | **Feed Cursor:** `{bot._worker_feed_cursor}`\n"
+            f"**Cloud Guide Ready:** `{w_state.get('guideReady', False)}` | **Model:** `{w_state.get('model', 'n/a')}` | **Dev Digest Synced:** `{w_state.get('hasDevDigest', False)}`\n"
+            f"**Live Online Players on Worker:** `{w_state.get('onlinePlayers', 0)}`"
+        )
+        await interaction.followup.send(msg, ephemeral=True)
 
     @bot.tree.command(name="ide", description="OWNER ONLY: Inspect or recover the local Hans IDE via hans_agy_daemon.py")
     @app_commands.describe(

@@ -4,6 +4,7 @@ Stores synced RuneStone Wiki chapters, multi-player live state, game/chat/market
 Discord channel rolling history, cross-platform Hans chat memory, IDE receipts, and anti-cheat flags.
 """
 import json
+import math
 import os
 import re
 import sqlite3
@@ -28,6 +29,30 @@ _WIKI_LORE_HINTS = frozenset({
 })
 
 
+def _safe_int(val, default: int = 0) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return int(f)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val, default: float = 0.0) -> float:
+    if val is None or val == "":
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f
+    except (TypeError, ValueError):
+        return default
+
+
 class RuneStoneDatabase:
     def __init__(self, db_path: str = DB_FILE):
         self.db_path = db_path
@@ -37,6 +62,7 @@ class RuneStoneDatabase:
         with self._lock:
             self.conn.execute("PRAGMA journal_mode=WAL;")
             self.conn.execute("PRAGMA synchronous=NORMAL;")
+            self.conn.execute("PRAGMA busy_timeout=5000;")
             self._init_schema()
 
     def _init_schema(self):
@@ -199,7 +225,7 @@ class RuneStoneDatabase:
             return
         pid = str(snap.get("player_id") or snap.get("id") or snap.get("name") or "local_dev").strip()
         name = str(snap.get("display_name") or snap.get("name") or pid).strip()
-        now_s = int(snap.get("ts_sec") or time.time())
+        now_s = _safe_int(snap.get("ts_sec"), int(time.time()))
         with self._lock:
             self.conn.execute(
                 """
@@ -235,13 +261,13 @@ class RuneStoneDatabase:
                     str(snap.get("god") or ""),
                     str(snap.get("vocation") or ""),
                     str(snap.get("home_reach") or ""),
-                    int(snap.get("combat_level") or 3),
-                    int(snap.get("total_level") or 21),
-                    int(snap.get("total_xp") or 0),
+                    _safe_int(snap.get("combat_level"), 3),
+                    _safe_int(snap.get("total_level"), 21),
+                    _safe_int(snap.get("total_xp"), 0),
                     str(snap.get("current_room") or ""),
-                    int(snap.get("current_floor") or 0),
-                    int(snap.get("gold") or 0),
-                    int(snap.get("rebirths") or 0),
+                    _safe_int(snap.get("current_floor"), 0),
+                    _safe_int(snap.get("gold"), 0),
+                    _safe_int(snap.get("rebirths"), 0),
                     now_s,
                     json.dumps(snap, default=str)[:24000],
                 ),
@@ -249,16 +275,17 @@ class RuneStoneDatabase:
             self.conn.commit()
 
     def get_active_players(self, within_seconds: int = 900, limit: int = 40) -> list:
-        cutoff = int(time.time()) - max(30, int(within_seconds))
+        cutoff = int(time.time()) - max(30, _safe_int(within_seconds, 900))
+        lim = max(1, min(_safe_int(limit, 40), 200))
         with self._lock:
             rows = self.conn.execute(
                 """
                 SELECT player_id, display_name, race, god, vocation, home_reach, combat_level,
-                       total_level, current_room, current_floor, gold, rebirths, last_seen_ts
+                       total_level, total_xp, current_room, current_floor, gold, rebirths, last_seen_ts
                 FROM players WHERE last_seen_ts >= ?
                 ORDER BY last_seen_ts DESC LIMIT ?
                 """,
-                (cutoff, limit),
+                (cutoff, lim),
             ).fetchall()
             return [dict(r) for r in rows]
 
@@ -272,9 +299,10 @@ class RuneStoneDatabase:
                 (q, q),
             ).fetchone()
             if not row:
+                esc_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 row = self.conn.execute(
-                    "SELECT * FROM players WHERE display_name_low LIKE ? ORDER BY last_seen_ts DESC LIMIT 1",
-                    (f"%{q}%",),
+                    "SELECT * FROM players WHERE display_name_low LIKE ? ESCAPE '\\' ORDER BY last_seen_ts DESC LIMIT 1",
+                    (f"%{esc_q}%",),
                 ).fetchone()
             if not row:
                 return None
@@ -286,7 +314,9 @@ class RuneStoneDatabase:
             return out
 
     def record_game_event(self, event: dict, commit: bool = True) -> int:
-        ts_s = int(event.get("ts_sec") or time.time())
+        if not isinstance(event, dict):
+            return 0
+        ts_s = _safe_int(event.get("ts_sec"), int(time.time()))
         pid = str(event.get("player_id") or event.get("player_name") or "unknown").strip()
         pname = str(event.get("player_name") or pid).strip()
         etype = str(event.get("event_type") or "log").strip().lower()
@@ -305,14 +335,17 @@ class RuneStoneDatabase:
                 self.conn.commit()
             return int(cur.lastrowid)
 
-    def query_game_events(self, event_type: str = "", player_query: str = "", channel_or_zone: str = "", keyword: str = "", hours: int = 24, limit: int = 60) -> list:
-        cutoff = int(time.time()) - max(1, int(hours)) * 3600
+    def query_game_events(self, event_type: str = "", player_query: str = "", channel_or_zone: str = "", keyword: str = "", hours: int = 24, limit: int = 60, player_id: str = "") -> list:
+        cutoff = int(time.time()) - max(1, _safe_int(hours, 24)) * 3600
         clauses = ["ts_sec >= ?"]
         params = [cutoff]
         if event_type and event_type.lower() not in ("all", "*"):
             clauses.append("event_type = ?")
             params.append(event_type.strip().lower())
-        if player_query:
+        if player_id:
+            clauses.append("LOWER(player_id) = ?")
+            params.append(str(player_id).strip().lower())
+        elif player_query:
             clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ?)")
             pq = player_query.strip().lower()
             params.extend([pq, f"%{pq}%"])
@@ -324,7 +357,7 @@ class RuneStoneDatabase:
             kw = f"%{keyword.strip().lower()}%"
             params.extend([kw, kw])
         sql = f"SELECT * FROM game_events WHERE {' AND '.join(clauses)} ORDER BY ts_sec DESC, id DESC LIMIT ?"
-        params.append(max(1, min(int(limit), 200)))
+        params.append(max(1, min(_safe_int(limit, 60), 200)))
         with self._lock:
             rows = self.conn.execute(sql, params).fetchall()
             out = []
@@ -337,12 +370,33 @@ class RuneStoneDatabase:
                 out.append(d)
             return out
 
+    def count_game_events(self, event_type: str = "", player_query: str = "", hours: int = 1, player_id: str = "") -> int:
+        cutoff = int(time.time()) - max(1, _safe_int(hours, 1)) * 3600
+        clauses = ["ts_sec >= ?"]
+        params = [cutoff]
+        if event_type and event_type.lower() not in ("all", "*"):
+            clauses.append("event_type = ?")
+            params.append(event_type.strip().lower())
+        if player_id:
+            clauses.append("LOWER(player_id) = ?")
+            params.append(str(player_id).strip().lower())
+        elif player_query:
+            clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ?)")
+            pq = player_query.strip().lower()
+            params.extend([pq, f"%{pq}%"])
+        sql = f"SELECT COUNT(*) AS cnt FROM game_events WHERE {' AND '.join(clauses)}"
+        with self._lock:
+            row = self.conn.execute(sql, params).fetchone()
+            return int(row["cnt"]) if row else 0
+
     def record_market_log(self, entry: dict, commit: bool = True) -> int:
-        ts_s = int(entry.get("ts_sec") or time.time())
+        if not isinstance(entry, dict):
+            return 0
+        ts_s = _safe_int(entry.get("ts_sec"), int(time.time()))
         item_name = str(entry.get("item_name") or "Unknown Item").strip()
-        qty = max(1, int(entry.get("qty") or 1))
-        unit_gp = max(0, int(entry.get("unit_price_gp") or 0))
-        total_gp = int(entry.get("total_gp") or (unit_gp * qty))
+        qty = max(1, _safe_int(entry.get("qty"), 1))
+        unit_gp = max(0, _safe_int(entry.get("unit_price_gp"), 0))
+        total_gp = _safe_int(entry.get("total_gp"), unit_gp * qty)
         with self._lock:
             cur = self.conn.execute(
                 """
@@ -357,7 +411,7 @@ class RuneStoneDatabase:
                     str(entry.get("event_kind") or "list").strip().lower(),
                     item_name,
                     item_name.lower(),
-                    int(entry.get("item_tier") or 1),
+                    _safe_int(entry.get("item_tier"), 1),
                     qty,
                     unit_gp,
                     total_gp,
@@ -373,7 +427,7 @@ class RuneStoneDatabase:
             return int(cur.lastrowid)
 
     def query_market_logs(self, item_query: str = "", player_query: str = "", days: int = 14, limit: int = 50) -> dict:
-        cutoff = int(time.time()) - max(1, int(days)) * 86400
+        cutoff = int(time.time()) - max(1, _safe_int(days, 14)) * 86400
         clauses = ["ts_sec >= ?"]
         params = [cutoff]
         if item_query and item_query.lower() not in ("all", "*"):
@@ -387,7 +441,7 @@ class RuneStoneDatabase:
         with self._lock:
             rows = self.conn.execute(
                 f"SELECT * FROM market_logs WHERE {where} ORDER BY ts_sec DESC LIMIT ?",
-                params + [max(1, min(int(limit), 150))],
+                params + [max(1, min(_safe_int(limit, 50), 150))],
             ).fetchall()
             bench_rows = self.conn.execute(
                 f"""
@@ -412,7 +466,7 @@ class RuneStoneDatabase:
                 (msg_id, ts_sec, guild_id, channel_id, channel_name, is_private, author_id, author_name, content)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (str(msg_id), int(ts_sec), str(guild_id), str(channel_id), str(channel_name), 1 if is_private else 0, str(author_id), str(author_name), str(content)[:2000]),
+                (str(msg_id), _safe_int(ts_sec, int(time.time())), str(guild_id), str(channel_id), str(channel_name), 1 if is_private else 0, str(author_id), str(author_name), str(content)[:2000]),
             )
             self.conn.commit()
 
@@ -434,7 +488,7 @@ class RuneStoneDatabase:
         with self._lock:
             rows = self.conn.execute(
                 f"SELECT ts_sec, channel_name, author_name, content, is_private FROM discord_messages WHERE {' AND '.join(clauses)} ORDER BY ts_sec DESC LIMIT ?",
-                params + [max(1, min(int(limit), 100))],
+                params + [max(1, min(_safe_int(limit, 35), 100))],
             ).fetchall()
             out = [dict(r) for r in rows]
             out.reverse()
@@ -597,8 +651,9 @@ class RuneStoneDatabase:
             if score > 0:
                 scored.append((score, r))
         scored.sort(key=lambda x: x[0], reverse=True)
+        lim = max(1, min(_safe_int(limit, 4), 20))
         matches = []
-        for idx, (_, r) in enumerate(scored[:limit]):
+        for idx, (_, r) in enumerate(scored[:lim]):
             budget = 28000 if idx == 0 else 6000
             matches.append({
                 "id": r["article_id"],
@@ -624,7 +679,7 @@ class RuneStoneDatabase:
         with self._lock:
             rows = self.conn.execute(
                 f"SELECT ts_sec, source, actor_name, prompt, answer FROM cross_chat_history WHERE {where} ORDER BY ts_sec DESC LIMIT ?",
-                (max(1, min(int(limit), 40)),),
+                (max(1, min(_safe_int(limit, 12), 40)),),
             ).fetchall()
             out = [dict(r) for r in rows]
             out.reverse()
@@ -654,18 +709,26 @@ class RuneStoneDatabase:
             if not row:
                 return None
             d = dict(row)
-            d["errors"] = json.loads(d.pop("errors_json") or "[]")
-            d["meta"] = json.loads(d.pop("meta_json") or "{}")
+            try:
+                d["errors"] = json.loads(d.pop("errors_json") or "[]")
+            except Exception:
+                d["errors"] = []
+            try:
+                d["meta"] = json.loads(d.pop("meta_json") or "{}")
+            except Exception:
+                d["meta"] = {}
             return d
 
     def insert_anticheat_flag(self, flag: dict) -> int:
+        if not isinstance(flag, dict):
+            return 0
         dedupe_key = str(flag.get("dedupe_key") or "")
         now_s = int(time.time())
         with self._lock:
             if dedupe_key:
                 existing = self.conn.execute(
                     "SELECT id FROM anticheat_flags WHERE dedupe_key=? AND ts_sec >= ? LIMIT 1",
-                    (dedupe_key, now_s - 3600),
+                    (dedupe_key, now_s - 21600),
                 ).fetchone()
                 if existing:
                     return 0
@@ -681,7 +744,7 @@ class RuneStoneDatabase:
                     str(flag.get("player_name") or "unknown"),
                     str(flag.get("category") or "anomaly"),
                     str(flag.get("severity") or "medium"),
-                    float(flag.get("score") or 0.0),
+                    _safe_float(flag.get("score"), 0.0),
                     str(flag.get("summary") or "")[:600],
                     json.dumps(flag.get("evidence") or {}, default=str)[:6000],
                     dedupe_key,
@@ -703,7 +766,7 @@ class RuneStoneDatabase:
         with self._lock:
             rows = self.conn.execute(
                 f"SELECT * FROM anticheat_flags WHERE {' AND '.join(clauses)} ORDER BY ts_sec DESC LIMIT ?",
-                params + [max(1, min(int(limit), 100))],
+                params + [max(1, min(_safe_int(limit, 30), 100))],
             ).fetchall()
             out = []
             for r in rows:
@@ -718,8 +781,11 @@ class RuneStoneDatabase:
     def update_anticheat_flag_status(self, flag_id: int, new_status: str) -> bool:
         if new_status not in ("open", "reviewed", "dismissed", "confirmed"):
             return False
+        fid = _safe_int(flag_id, -1)
+        if fid <= 0:
+            return False
         with self._lock:
-            cur = self.conn.execute("UPDATE anticheat_flags SET status=? WHERE id=?", (new_status, int(flag_id)))
+            cur = self.conn.execute("UPDATE anticheat_flags SET status=? WHERE id=?", (new_status, fid))
             self.conn.commit()
             return cur.rowcount > 0
 

@@ -62,6 +62,7 @@ const BIOME_PALETTES = {
   };
 
 function makeSmoothOutlineMesh(srcGeo, width, inkCol) {
+  const api = window.RS25D || {};
   const wIn = width ?? 0.015, colIn = inkCol ?? 0x07050a;
   const posAttr = srcGeo?.attributes?.position, nrmAttr = srcGeo?.attributes?.normal;
   if (!posAttr || !nrmAttr) return new THREE.Group();
@@ -214,6 +215,7 @@ function makeGrainTex(size, base, amp, cracks = false) {
     }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t._rsShared = true; t.userData._rsShared = true;
   if (seed > 0) { t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; }
   return t;
 }
@@ -221,23 +223,6 @@ function makeGrainTex(size, base, amp, cracks = false) {
 function hookStageTerrain() {
   if (api.isReady() && !api._inkPostInstalled) {
     api._inkPostInstalled = true;
-    const wrap = document.getElementById('stageCanvasWrap'), c2d = document.getElementById('stageCanvas');
-    if (!api._rsFastRendererSwapped && wrap && c2d && typeof THREE !== 'undefined') {
-      api._rsFastRendererSwapped = true;
-      try {
-        const oldR = api.renderer, fastR = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-        fastR.setPixelRatio(1); fastR.shadowMap.enabled = false; fastR.shadowMap.autoUpdate = false;
-        fastR.toneMapping = THREE.NoToneMapping; fastR.outputEncoding = THREE.sRGBEncoding;
-        const nel = fastR.domElement; nel.id = 'stage3dCanvas';
-        nel.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block;';
-        if (oldR && oldR.domElement && oldR.domElement.parentNode) oldR.domElement.parentNode.removeChild(oldR.domElement);
-        wrap.insertBefore(nel, c2d);
-        if (oldR && typeof oldR.dispose === 'function') oldR.dispose();
-        nel.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); api._contextLost = true; }, false);
-        nel.addEventListener('webglcontextrestored', () => { api._contextLost = false; api._lastW = 0; api._lastH = 0; if (window.RS25D_MAP) { window.RS25D_MAP._lastKey = ''; window.RS25D_MAP._lastFastFloorKey = ''; } }, false);
-        api.renderer = fastR; api._lastW = 0; api._lastH = 0;
-      } catch (e) {}
-    }
     const renderer = api.renderer, scene = api.scene;
     renderer.setPixelRatio(1); renderer.toneMapping = THREE.NoToneMapping; renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.shadowMap.enabled = false; renderer.shadowMap.autoUpdate = false;
@@ -322,9 +307,11 @@ function hookStageTerrain() {
           const stripes = 8, sw = W / stripes, cA = opts.colA || '#9e3422', cB = opts.colB || '#d1c3ac';
           for (let i = 0; i < stripes; i++) { g.fillStyle = i % 2 === 0 ? cA : cB; g.fillRect(i * sw, 0, sw, H); g.strokeStyle = '#0b090c'; g.lineWidth = 3.0; g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, H); g.stroke(); }
           g.fillStyle = 'rgba(12,9,10,0.34)'; g.fillRect(0, H - 22, W, 22);
-          g.strokeStyle = 'rgba(11,9,12,0.50)'; g.lineWidth = 1.6;
+          g.strokeStyle = 'rgba(11,9,12,0.54)'; g.lineWidth = 1.7;
           for (let i = 0; i < stripes; i++) { g.beginPath(); g.moveTo(i * sw + sw * 0.5, 6); g.lineTo(i * sw + sw * 0.5, H - 16); g.stroke(); }
-          g.strokeStyle = '#0b090c'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, H - 2); g.lineTo(W, H - 2); g.stroke();
+          g.strokeStyle = 'rgba(11,9,12,0.45)'; g.lineWidth = 1.5;
+          for (let i = 0; i < stripes; i++) { const sx = i * sw + 6; g.beginPath(); g.moveTo(sx, H - 20); g.lineTo(sx + 8, H - 8); g.stroke(); }
+          g.strokeStyle = '#0b090c'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(0, H - 2); g.lineTo(W, H - 2); g.stroke();
         } else if (kind === 'woven_rug') {
           g.fillStyle = '#ddd5c8'; g.fillRect(0, 0, W, H);
           g.strokeStyle = 'rgba(14,10,16,0.16)'; g.lineWidth = 1.2;
@@ -340,6 +327,8 @@ function hookStageTerrain() {
           g.lineWidth = 2.0; g.strokeRect(18, 18, W - 36, H - 36);
           g.strokeStyle = 'rgba(11,8,14,0.44)'; g.lineWidth = 1.5;
           for (let i = 0; i < 20; i++) { const hx = ((i * 59) % (W - 44)) + 22, hy = ((i * 83) % (H - 44)) + 22; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(hx + t * 4, hy); g.lineTo(hx + t * 4 + 7, hy + 7); g.stroke(); } }
+          g.strokeStyle = '#0b090c'; g.lineWidth = 2.0;
+          [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]].forEach(([cxR, cyR]) => { g.beginPath(); g.arc(cxR, cyR, 4.2, 0, Math.PI * 2); g.stroke(); });
         } else if (kind === 'felt_cloth') {
           g.fillStyle = '#d6dcd4'; g.fillRect(0, 0, W, H);
           g.strokeStyle = 'rgba(10,16,12,0.14)'; g.lineWidth = 1.1;
@@ -388,7 +377,7 @@ function hookStageTerrain() {
     if (!wrap || !c2d) return false;
 
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { return false; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, powerPreference: 'default', preserveDrawingBuffer: false }); } catch (e) { return false; }
     renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = false;
     renderer.shadowMap.autoUpdate = false;
@@ -403,8 +392,78 @@ function hookStageTerrain() {
     c2d.style.zIndex = '1';
     c2d.style.background = 'transparent';
     wrap.insertBefore(el, c2d);
-    el.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); api._contextLost = true; }, false);
-    el.addEventListener('webglcontextrestored', () => { api._contextLost = false; api._lastW = 0; api._lastH = 0; if (window.RS25D_MAP) { window.RS25D_MAP._lastKey = ''; window.RS25D_MAP._lastFastFloorKey = ''; } }, false);
+    const markContextRestored = () => {
+      api._contextLost = false;
+      api._lastW = 0;
+      api._lastH = 0;
+      if (window.RS25D_MAP) { window.RS25D_MAP._lastKey = ''; window.RS25D_MAP._lastFastFloorKey = ''; }
+      if (window.RS25D_PROPS) { window.RS25D_PROPS._lastKey = ''; }
+      try {
+        if (api.renderer && typeof api.renderer.setSize === 'function') {
+          const w = api._cachedWrapW || api._lastW || 800, h = api._cachedWrapH || api._lastH || 420;
+          api.renderer.setSize(w, h, false);
+        }
+        if (typeof state !== 'undefined' && state && state.charCreated && typeof renderStageCanvas === 'function') {
+          window._rsWarmupFrameDrawn = false;
+          renderStageCanvas(performance.now());
+        }
+      } catch (e) {}
+    };
+    el.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      api._contextLost = true;
+      setTimeout(() => {
+        if (api._contextLost && !api._gpuDisposed && api.renderer && typeof api.renderer.getContext === 'function') {
+          const gl = api.renderer.getContext();
+          if (gl && typeof gl.isContextLost === 'function' && !gl.isContextLost()) {
+            markContextRestored();
+          }
+        }
+      }, 1200);
+    }, false);
+    el.addEventListener('webglcontextrestored', markContextRestored, false);
+    api.recoverContext = () => {
+      if (api._gpuDisposed) return false;
+      if (api.renderer && typeof api.renderer.getContext === 'function') {
+        const gl = api.renderer.getContext();
+        if (gl && typeof gl.isContextLost === 'function' && !gl.isContextLost()) {
+          markContextRestored();
+          return true;
+        }
+      }
+      return false;
+    };
+    api.disposeGpu = function () {
+      if (api._gpuDisposed) return;
+      api._gpuDisposed = true;
+      api._contextLost = true;
+      try { if (api._wrapResizeObs) { api._wrapResizeObs.disconnect(); api._wrapResizeObs = null; } } catch (e) {}
+      try {
+        if (api.scene) {
+          api.scene.traverse((obj) => {
+            if (obj && obj.geometry && typeof obj.geometry.dispose === 'function') { try { obj.geometry.dispose(); } catch (_) {} }
+            const mats = obj && obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+            for (const m of mats) {
+              if (!m) continue;
+              if (m.map && typeof m.map.dispose === 'function') { try { m.map.dispose(); } catch (_) {} }
+              if (m.emissiveMap && typeof m.emissiveMap.dispose === 'function') { try { m.emissiveMap.dispose(); } catch (_) {} }
+              if (typeof m.dispose === 'function') { try { m.dispose(); } catch (_) {} }
+            }
+          });
+        }
+      } catch (e) {}
+      try {
+        if (api.renderer) {
+          if (typeof api.renderer.forceContextLoss === 'function') api.renderer.forceContextLoss();
+          if (typeof api.renderer.dispose === 'function') api.renderer.dispose();
+        }
+      } catch (e) {}
+    };
+    if (!api._unloadHookInstalled) {
+      api._unloadHookInstalled = true;
+      window.addEventListener('pagehide', () => api.disposeGpu(), { once: true });
+      window.addEventListener('beforeunload', () => api.disposeGpu(), { once: true });
+    }
 
     if (!document.getElementById('rs25dVig')) {
       const vig = document.createElement('div');
@@ -448,7 +507,7 @@ function hookStageTerrain() {
       color: c, map: api.stoneTexList[idx], bumpMap: api.stoneTexList[idx], bumpScale: 0.028, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.14
     }), { hatch: 0.55, crease: 0.25, cel: 0.55, rim: 0.12, wrap: 0.06 }));
     const pebbleGeo = new THREE.DodecahedronGeometry(0.055, 0);
-    const pebbleMat = applyBorderlandsShader(new THREE.MeshStandardMaterial({ color: 0x3b3746, roughness: 0.94, envMapIntensity: 0.18 }), { hatch: 0.5, crease: 0.5 });
+    const pebbleMat = applyBorderlandsShader(new THREE.MeshStandardMaterial({ color: 0x3b3746, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.18 }), { hatch: 0.5, crease: 0.5 });
 
     for (let gx = -9; gx <= 9; gx++) for (let gz = -7; gz <= 7; gz++) {
       const hHash = Math.abs((gx * 37 + gz * 19) ^ (gx * 13 + gz * 7));
@@ -477,7 +536,7 @@ function hookStageTerrain() {
 
     const brazier = new THREE.Group(); brazier.position.set(3.2, 0, -2.0);
     const bStandGeo = new THREE.LatheGeometry([new THREE.Vector2(0.01,0),new THREE.Vector2(0.46,0),new THREE.Vector2(0.34,0.22),new THREE.Vector2(0.42,0.52),new THREE.Vector2(0.32,0.52),new THREE.Vector2(0.01,0.38)], 12);
-    const bStand = new THREE.Mesh(bStandGeo, applyBorderlandsShader(new THREE.MeshStandardMaterial({ color: 0x2a262e, roughness: 0.95, metalness: 0.0 }), { hatch: 0.65, crease: 0.6 }));
+    const bStand = new THREE.Mesh(bStandGeo, applyBorderlandsShader(new THREE.MeshStandardMaterial({ color: 0x2a262e, roughness: 0.96, metalness: 0.0 }), { hatch: 0.65, crease: 0.6 }));
     bStand.castShadow = bStand.receiveShadow = true; bStand.add(makeSmoothOutlineMesh(bStandGeo, 0.018));
     const bEmberGeo = new THREE.ConeGeometry(0.24, 0.58, 7);
     const bEmber = new THREE.Mesh(bEmberGeo, new THREE.MeshBasicMaterial({ color: 0xff701a })); bEmber.position.y = 0.72;
@@ -499,7 +558,7 @@ function hookStageTerrain() {
       const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx;
     })();
     const runeGeo = new THREE.CylinderGeometry(0.16, 0.34, 1.24, 5);
-    const runeStone = new THREE.Mesh(runeGeo, applyBorderlandsShader(new THREE.MeshStandardMaterial({ map: runeFaceTex, emissiveMap: runeFaceTex, emissive: 0x38bdf8, emissiveIntensity: 1.35, roughness: 0.95, metalness: 0.0 }), { hatch: 0.55, crease: 0.5 }));
+    const runeStone = new THREE.Mesh(runeGeo, applyBorderlandsShader(new THREE.MeshStandardMaterial({ map: runeFaceTex, emissiveMap: runeFaceTex, emissive: 0x38bdf8, emissiveIntensity: 1.35, roughness: 0.96, metalness: 0.0 }), { hatch: 0.55, crease: 0.5 }));
     runeStone.position.y = 0.84; runeStone.castShadow = true; runeStone.add(makeSmoothOutlineMesh(runeGeo, 0.020));
     const runeLight = new THREE.PointLight(0x38bdf8, 1.85, 8.5, 1.5); runeLight.position.set(-3.2, 1.05, -2.0);
     obelisk.add(obBase, runeStone); propGroup.add(obelisk, runeLight);
@@ -570,7 +629,11 @@ function hookStageTerrain() {
   };
 
   api.renderFrame = function (st, theme, geo) {
-    if (!api.isReady() || api._contextLost) return;
+    if (!api.isReady() || api._gpuDisposed) return;
+    if (api._contextLost && typeof api.recoverContext === 'function') api.recoverContext();
+    if (api._contextLost) return;
+    if (typeof document !== 'undefined' && document.hidden && !window.__hansPlaytestBackup && window._rsWarmupFrameDrawn) return;
+    api._lastRenderAt = performance.now();
     hookStageTerrain();
     api.syncBiomePalette(st);
 

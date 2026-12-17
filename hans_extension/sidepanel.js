@@ -139,6 +139,7 @@
           chatTarget = apSt.target;
           if (!ap.getPointedTarget()) ap.setPointedTarget(apSt.target);
         }
+        if (typeof ap.syncAutopilotWatchdogState === 'function') ap.syncAutopilotWatchdogState(apSt);
       }
     } else if (cmd === 'mount_folder') {
       res = await core.mountFolderPicker(Boolean(pl.forceNew));
@@ -520,7 +521,13 @@
     $('msgInput').value = '';
     try {
       const r = await ideCmd('chat_send', { text: txt, autoSnap: Boolean($('chkAutoSnap').checked), sidePanelUi: collectSidePanelUiSnapshot() });
-      if (!r || !r.ok) sysNote('⚠️ ' + ((r && r.error) || 'Could not reach RuneStone tab.'));
+      if (!r || !r.ok) {
+        if ($('msgInput') && !$('msgInput').value.trim()) $('msgInput').value = txt;
+        sysNote('⚠️ ' + ((r && r.error) || 'Could not reach RuneStone tab.'));
+      }
+    } catch (e) {
+      if ($('msgInput') && !$('msgInput').value.trim()) $('msgInput').value = txt;
+      throw e;
     } finally {
       submitBusy = false;
       if ($('btnSend')) $('btnSend').disabled = false;

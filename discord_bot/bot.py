@@ -29,6 +29,8 @@ from rs_core import (
     is_channel_private,
     record_diagnostic_error,
     resolve_guild_member,
+    resolve_worker_secret,
+    resolve_worker_url,
     scrub_secrets,
 )
 from rs_db import RuneStoneDatabase
@@ -61,6 +63,8 @@ class RuneStoneHansBot(discord.Client):
         self._queued_http_cmds = []
         self._bridge_channel_id = None
         self._bridge_transport = "http"
+        self._worker_feed_cursor = int(self.db.get_kv("worker_feed_cursor", 0) or 0)
+        self._worker_poll_task = None
 
         self.load_config()
 
@@ -327,8 +331,10 @@ class RuneStoneHansBot(discord.Client):
                     item = str(m.get("item_name") or "Item")
                     qty = int(m.get("qty") or 1)
                     ugp = int(m.get("unit_price_gp") or 0)
-                    seller = str(m.get("seller_name") or "Unknown")
-                    lines.append(f"- `[{kind}]` **{item}** x`{qty:,}` @ `{ugp:,} GP` ({seller})")
+                    seller = str(m.get("seller_name") or "").strip()
+                    buyer = str(m.get("buyer_name") or "").strip()
+                    actor_lbl = f"{buyer} <- {seller}" if (kind == "BUY" and buyer and seller) else (buyer if kind == "BUY" and buyer else (seller or buyer or "Unknown"))
+                    lines.append(f"- `[{kind}]` **{item}** x`{qty:,}` @ `{ugp:,} GP` ({actor_lbl})")
                 if lines:
                     try:
                         await ch.send("\n".join(lines)[:1950], allowed_mentions=discord.AllowedMentions.none())
@@ -352,6 +358,26 @@ class RuneStoneHansBot(discord.Client):
                     emb.add_field(name="Evidence", value=f"```json\n{json.dumps(fl.get('evidence') or {}, default=str)[:900]}\n```", inline=False)
                     try:
                         await ac_ch.send(embed=emb)
+                    except Exception:
+                        pass
+
+        if isinstance(abyssal_gates, dict):
+            active_gates = [g for g in (abyssal_gates.get("active") or []) if isinstance(g, dict) and g.get("princeName")]
+            cur_keys = [f"{g.get('princeName')}:{g.get('sectorName', 'Outer Marches')}" for g in active_gates]
+            prev_keys = set(self.db.get_kv("announced_abyssal_gates", []) or [])
+            new_gates = [g for g, k in zip(active_gates, cur_keys) if k not in prev_keys]
+            if set(cur_keys) != prev_keys:
+                self.db.set_kv("announced_abyssal_gates", cur_keys[:12])
+            if new_gates and self.get_guild_setting(gid, "forward_abyssal_gates", True):
+                g_ch_id = self.get_guild_setting(gid, "abyssal_gate_channel_id")
+                g_ch = guild.get_channel(int(g_ch_id)) if g_ch_id else None
+                if g_ch:
+                    g_lines = [
+                        f"- **{g.get('princeName')}** tore open an Abyssal Gate in **{g.get('sectorName', 'The Outer Marches')}** (Wave `{g.get('wave', 1)}/{g.get('totalWaves', 5)}`)"
+                        for g in new_gates[:4]
+                    ]
+                    try:
+                        await g_ch.send("**Public Abyssal Gate Alert**\n" + "\n".join(g_lines), allowed_mentions=discord.AllowedMentions.none())
                     except Exception:
                         pass
 
@@ -404,7 +430,7 @@ class RuneStoneHansBot(discord.Client):
 
         new_flags = evaluate_ingested_events(self.db, events, market_entries)
         counts["flags"] = len(new_flags)
-        if events or market_entries or new_flags:
+        if events or market_entries or new_flags or isinstance(body.get("abyssal_gates"), dict):
             asyncio.create_task(self._forward_ingested_items(events, market_entries, new_flags, body.get("abyssal_gates")))
         return counts
 
@@ -570,22 +596,15 @@ class RuneStoneHansBot(discord.Client):
             if not prompt:
                 return web.json_response({"ok": False, "error": "Empty prompt"}, status=400)
             source = str(body.get("source") or "ingame").strip().lower()
-            actor = str(body.get("player_name") or "Developer").strip()
-            is_owner = bool(body.get("is_owner", False))
+            actor = str(body.get("player_name") or "Adventurer").strip()
             live_ctx = str(body.get("live_context") or "")
-            fired_trigs = await self.fire_matching_triggers(prompt, source=source) if is_owner else []
-            if fired_trigs:
-                notes = [f'Sent "{f["content"]}" to {f["target"]} (trigger #{f["id"]} executed).' for f in fired_trigs]
-                if len(prompt.split()) <= 6:
-                    return web.json_response({"ok": True, "answer": " ".join(notes)})
-                live_ctx = ("[TRIGGER ALREADY EXECUTED BY BOT — DO NOT POST AGAIN]: " + " ".join(notes) + "\n" + live_ctx).strip()
             answer = await generate_hans_reply(
                 self,
                 prompt,
                 source=source,
                 actor_name=actor,
-                actor_discord_id=DEVELOPER_DISCORD_ID if is_owner else "",
-                is_developer=is_owner,
+                actor_discord_id="",
+                is_developer=False,
                 guild=self.get_primary_guild(),
                 live_game_context=live_ctx,
             )
@@ -615,12 +634,150 @@ class RuneStoneHansBot(discord.Client):
             except Exception as exc:
                 print(f"[HansWebHub] Port {port_cand} bind error: {exc}")
 
+    async def relay_discord_chat_to_worker(self, author_name: str, text: str, channel_name: str = "discord") -> bool:
+        base = resolve_worker_url(self)
+        sec = resolve_worker_secret(self)
+        if not base or not sec or not self.session:
+            return False
+        clean_txt = scrub_secrets(str(text or "").strip(), self.get_extra_secrets())[:320]
+        if not clean_txt:
+            return False
+        headers = {"Content-Type": "application/json", "X-Discord-Bridge": sec}
+        payload = {"author": str(author_name or "Discord")[:28], "text": clean_txt, "channel": str(channel_name or "discord")[:24]}
+        try:
+            async with self.session.post(f"{base}/api/discord/relay", headers=headers, json=payload, timeout=8) as resp:
+                return resp.status == 200
+        except Exception as exc:
+            record_diagnostic_error("relay_discord_chat_to_worker", str(exc))
+            return False
+
+    async def _poll_worker_hub_once(self):
+        base = resolve_worker_url(self)
+        if not base or not self.session:
+            return
+        sec = resolve_worker_secret(self)
+        headers = {"X-Discord-Bridge": sec} if sec else {}
+        url = f"{base}/api/discord/feed?since={int(self._worker_feed_cursor or 0)}" if sec else f"{base}/api/world/state"
+        try:
+            async with self.session.get(url, headers=headers, timeout=10) as resp:
+                if resp.status == 401 and sec:
+                    async with self.session.get(f"{base}/api/world/state", timeout=8) as pub_resp:
+                        if pub_resp.status != 200:
+                            return
+                        data = await pub_resp.json()
+                elif resp.status == 200:
+                    data = await resp.json()
+                else:
+                    return
+        except Exception:
+            return
+        if not isinstance(data, dict) or not data.get("ok"):
+            return
+        prev_cursor = int(self._worker_feed_cursor or 0)
+        srv_cursor = data.get("cursor")
+        if isinstance(srv_cursor, int) and 0 <= srv_cursor < prev_cursor:
+            prev_cursor = 0
+        max_seq = max(prev_cursor, int(srv_cursor) if isinstance(srv_cursor, int) else 0)
+        players = []
+        for lp in (data.get("live_players") or []):
+            if not isinstance(lp, dict) or not lp.get("name"):
+                continue
+            players.append({
+                "player_id": re.sub(r"[^a-z0-9_-]+", "_", str(lp.get("name")).lower()) or "adventurer",
+                "display_name": lp.get("name"),
+                "race": lp.get("race") or "",
+                "vocation": lp.get("vocation") or "vanguard",
+                "combat_level": int(lp.get("combatLevel") or 3),
+                "total_level": int(lp.get("totalLevel") or 21),
+                "total_xp": int(lp.get("totalXp") or 0),
+                "current_room": lp.get("room") or "calderon",
+                "current_floor": int(lp.get("floor") or 0),
+                "rebirths": int(lp.get("rebirths") or 0),
+                "ts_sec": int((lp.get("updatedAt") or (time.time() * 1000)) // 1000),
+            })
+        raw_events = data.get("events") if isinstance(data.get("events"), list) else (data.get("recent_events") or [])
+        events = []
+        for ev in raw_events:
+            if not isinstance(ev, dict) or not ev.get("text"):
+                continue
+            seq = int(ev.get("seq") or 0)
+            if seq and seq <= prev_cursor:
+                continue
+            if seq > max_seq:
+                max_seq = seq
+            events.append({
+                "ts_sec": int((ev.get("ts") or (time.time() * 1000)) // 1000),
+                "player_id": re.sub(r"[^a-z0-9_-]+", "_", str(ev.get("player") or "adventurer").lower()),
+                "player_name": ev.get("player") or "Adventurer",
+                "event_type": ev.get("kind") or "event",
+                "channel_or_zone": ev.get("channel") or "public",
+                "summary": ev.get("text") or "",
+            })
+        raw_market = data.get("market_logs") if isinstance(data.get("market_logs"), list) else (data.get("recent_market") or [])
+        market = []
+        for ml in raw_market:
+            if not isinstance(ml, dict):
+                continue
+            seq = int(ml.get("seq") or 0)
+            if seq and seq <= prev_cursor:
+                continue
+            if seq > max_seq:
+                max_seq = seq
+            ugp = int(ml.get("unitPrice") or 0)
+            qty = max(1, int(ml.get("qty") or 1))
+            m_kind = str(ml.get("kind") or "list").lower()
+            seller_nm = str(ml.get("seller") or ("" if m_kind == "buy" else (ml.get("actor") or ""))).strip()
+            buyer_nm = str(ml.get("buyer") or (ml.get("actor") if m_kind == "buy" else "")).strip()
+            if not seller_nm and not buyer_nm:
+                seller_nm = str(ml.get("actor") or "Merchant").strip()
+            market.append({
+                "ts_sec": int((ml.get("ts") or (time.time() * 1000)) // 1000),
+                "event_kind": m_kind,
+                "item_name": ml.get("item") or "Stone",
+                "item_tier": int(ml.get("tier") or 1),
+                "qty": qty,
+                "unit_price_gp": ugp,
+                "total_gp": ugp * qty,
+                "seller_name": seller_nm,
+                "buyer_name": buyer_nm,
+            })
+        if max_seq != self._worker_feed_cursor:
+            self._worker_feed_cursor = max_seq
+            self.db.set_kv("worker_feed_cursor", max_seq)
+        if not self.db.get_kv("worker_dev_digest", "") or (int(time.time()) - int(self.db.get_kv("worker_dev_digest_ts", 0) or 0)) >= 300:
+            try:
+                async with self.session.get(f"{base}/api/hans/digest", timeout=8) as d_resp:
+                    if d_resp.status == 200:
+                        d_json = await d_resp.json()
+                        if isinstance(d_json, dict) and d_json.get("ok") and d_json.get("devDigest"):
+                            self.db.set_kv("worker_dev_digest", scrub_secrets(str(d_json["devDigest"])[:26000]))
+                            self.db.set_kv("worker_dev_digest_ts", int(time.time()))
+            except Exception:
+                pass
+        bundle = {"players": players, "events": events, "market_logs": market}
+        if isinstance(data.get("abyssal_gates"), dict):
+            bundle["abyssal_gates"] = data["abyssal_gates"]
+        if players or events or market or bundle.get("abyssal_gates"):
+            await self._ingest_bundle(bundle)
+
+    async def _worker_sync_loop(self):
+        await self.wait_until_ready()
+        while not self.is_closed():
+            try:
+                await self._poll_worker_hub_once()
+            except Exception as exc:
+                record_diagnostic_error("_worker_sync_loop", str(exc))
+            await asyncio.sleep(15.0)
+
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
         await self._start_web_hub()
+        self._worker_poll_task = asyncio.create_task(self._worker_sync_loop())
         await self.tree.sync()
 
     async def close(self):
+        if self._worker_poll_task and not self._worker_poll_task.done():
+            self._worker_poll_task.cancel()
         if self._daemon_ws is not None and not self._daemon_ws.closed:
             try:
                 await self._daemon_ws.close()
@@ -638,7 +795,7 @@ class RuneStoneHansBot(discord.Client):
 
 if __name__ == "__main__":
     if not DISCORD_TOKEN:
-        raise SystemExit("[FATAL] DISCORD_TOKEN is empty in rs_core.py.")
+        raise SystemExit("[FATAL] DISCORD_TOKEN is not set. Export DISCORD_TOKEN in Wispbyte environment variables or discord_bot/.env.")
     _lock = acquire_single_instance_lock()
     client = RuneStoneHansBot()
     register_handlers(client)

@@ -8,6 +8,18 @@ import statistics
 import time
 
 
+def _safe_int(val, default: int = 0) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return int(f)
+    except (TypeError, ValueError):
+        return default
+
+
 def _safe_cv(values: list) -> float:
     if len(values) < 5:
         return 1.0
@@ -26,6 +38,8 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
     new_flags = []
     touched_players = {}
     for ev in (events or []):
+        if not isinstance(ev, dict):
+            continue
         pid = str(ev.get("player_id") or "").strip()
         pname = str(ev.get("player_name") or pid).strip()
         if pid and pid.lower() not in ("unknown", "system"):
@@ -33,7 +47,7 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
 
     for pid, pname in touched_players.items():
         # 1. Botter Cadence Detector (inhumanly uniform intervals across >= 20 action events)
-        recent_actions = db.query_game_events(player_query=pid, hours=4, limit=80)
+        recent_actions = db.query_game_events(player_id=pid, hours=4, limit=80)
         action_ts = sorted(
             int(r["ts_sec"])
             for r in recent_actions
@@ -61,7 +75,7 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
                         new_flags.append(flag)
 
         # 2. Continuous Unbroken Uptime Detector (>16h continuous active ticks with no gap > 10m)
-        day_events = db.query_game_events(player_query=pid, hours=24, limit=200)
+        day_events = db.query_game_events(player_id=pid, hours=24, limit=200)
         all_ts = sorted(set(int(r["ts_sec"]) for r in day_events))
         if len(all_ts) >= 30:
             run_start = all_ts[0]
@@ -90,16 +104,19 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
                     new_flags.append(flag)
 
         # 3. Abnormal Kill/XP Rate Spike Detector (flags extreme burst velocity)
-        hour_kills = [r for r in recent_actions if r.get("event_type") == "kill" and r["ts_sec"] >= int(time.time()) - 3600]
-        if len(hour_kills) >= 1200:
+        if hasattr(db, "count_game_events"):
+            hour_kills_cnt = db.count_game_events(event_type="kill", player_id=pid, hours=1)
+        else:
+            hour_kills_cnt = len([r for r in recent_actions if r.get("event_type") == "kill" and r["ts_sec"] >= int(time.time()) - 3600])
+        if hour_kills_cnt >= 1200:
             flag = {
                 "player_id": pid,
                 "player_name": pname,
                 "category": "abnormal_kill_rate",
-                "severity": "critical" if len(hour_kills) >= 2400 else "high",
-                "score": min(100.0, round(len(hour_kills) / 25.0, 1)),
-                "summary": f"{pname} recorded {len(hour_kills)} kills in the last 60 minutes.",
-                "evidence": {"kills_last_hour": len(hour_kills)},
+                "severity": "critical" if hour_kills_cnt >= 2400 else "high",
+                "score": min(100.0, round(hour_kills_cnt / 25.0, 1)),
+                "summary": f"{pname} recorded {hour_kills_cnt} kills in the last 60 minutes.",
+                "evidence": {"kills_last_hour": hour_kills_cnt},
                 "dedupe_key": f"killrate:{pid}:{int(time.time() // 3600)}",
             }
             fid = db.insert_anticheat_flag(flag)
@@ -109,10 +126,13 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
 
     # 4. RWT / Lopsided Trade & Market Gold-Funneling Detector
     for m in (market_entries or []):
+        if not isinstance(m, dict):
+            continue
         kind = str(m.get("event_kind") or "").lower()
         item_name = str(m.get("item_name") or "").strip()
-        unit_gp = int(m.get("unit_price_gp") or 0)
-        total_gp = int(m.get("total_gp") or (unit_gp * max(1, int(m.get("qty") or 1))))
+        unit_gp = _safe_int(m.get("unit_price_gp"), 0)
+        qty_val = max(1, _safe_int(m.get("qty"), 1))
+        total_gp = _safe_int(m.get("total_gp"), unit_gp * qty_val)
         seller_id = str(m.get("seller_id") or m.get("seller_name") or "").strip()
         seller_name = str(m.get("seller_name") or seller_id or "Unknown").strip()
         buyer_id = str(m.get("buyer_id") or m.get("buyer_name") or "").strip()
@@ -121,8 +141,8 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
 
         # Direct player-to-player lopsided trade
         if kind == "trade":
-            given_gp = int(payload.get("seller_value_gp") or total_gp or 0)
-            recv_gp = int(payload.get("buyer_value_gp") or 0)
+            given_gp = _safe_int(payload.get("seller_value_gp"), total_gp)
+            recv_gp = _safe_int(payload.get("buyer_value_gp"), 0)
             big, small = max(given_gp, recv_gp), min(given_gp, recv_gp)
             if big >= 5_000_000 and (small == 0 or (big / max(1, small)) >= 10.0):
                 ratio_str = "one-way" if small == 0 else f"{big / small:.1f}x"
@@ -144,7 +164,13 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
         # Market price manipulation / gold funneling (>5x median price on high-GP buyout)
         elif kind in ("buy", "sell", "filled") and item_name and total_gp >= 2_500_000 and unit_gp > 0:
             hist = db.query_market_logs(item_query=item_name, days=14, limit=40)
-            prices = [int(r["unit_price_gp"]) for r in hist.get("recent_entries") or [] if int(r.get("unit_price_gp") or 0) > 0]
+            item_low = item_name.lower()
+            prices = [
+                _safe_int(r.get("unit_price_gp"), 0)
+                for r in (hist.get("recent_entries") or [])
+                if str(r.get("item_name_low") or r.get("item_name") or "").strip().lower() == item_low
+                and _safe_int(r.get("unit_price_gp"), 0) > 0
+            ]
             if len(prices) >= 6:
                 med = statistics.median(prices)
                 if med > 0 and unit_gp >= med * 5.0:
@@ -169,10 +195,13 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
 
 def build_player_forensic_dossier(db, player_query: str, hours: int = 72) -> dict:
     """Builds a compact owner-only investigation packet for Hans to analyze a suspect player."""
+    safe_hours = max(1, _safe_int(hours, 72))
     player = db.get_player(player_query)
-    pid = player["player_id"] if player else player_query
-    events = db.query_game_events(player_query=pid, hours=hours, limit=120)
-    market = db.query_market_logs(player_query=player_query, days=max(1, hours // 24), limit=40)
+    if player:
+        events = db.query_game_events(player_id=player["player_id"], hours=safe_hours, limit=120)
+    else:
+        events = db.query_game_events(player_query=player_query, hours=safe_hours, limit=120)
+    market = db.query_market_logs(player_query=player_query, days=max(1, safe_hours // 24), limit=40)
     flags = db.query_anticheat_flags(status="all", player_query=player_query, limit=25)
 
     type_counts = {}

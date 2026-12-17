@@ -1343,14 +1343,30 @@ function resizeStageCanvas() {
       }
       if (typeof window.renderStageCanvas === 'function' && !window.renderStageCanvas._rsFramePaced) {
         const origRenderStage = window.renderStageCanvas;
-        let lastStageMs = 0;
+        let lastStageMs = 0, hiddenWakeArmed = false, loginPollTimer = 0;
+        if (typeof document !== 'undefined' && !window._rsStageVisWakeInstalled) {
+          window._rsStageVisWakeInstalled = true;
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && hiddenWakeArmed) {
+              hiddenWakeArmed = false;
+              (window._rsNativeRaf || requestAnimationFrame)(window.renderStageCanvas);
+            }
+          });
+        }
         const pacedRenderStage = function (...args) {
           const isBgPlaytest = Boolean(window.__hansPlaytestBackup);
           const allowWarmup = !window._rsWarmupFrameDrawn && (typeof state === 'undefined' || state.isLoggedIn);
-          if ((typeof state !== 'undefined' && !state.isLoggedIn) || (typeof document !== 'undefined' && document.hidden && !isBgPlaytest && !allowWarmup)) {
-            setTimeout(() => (window._rsNativeRaf || requestAnimationFrame)(window.renderStageCanvas), 120);
+          if (typeof document !== 'undefined' && document.hidden && !isBgPlaytest && !allowWarmup) {
+            hiddenWakeArmed = true;
             return;
           }
+          if (typeof state !== 'undefined' && !state.isLoggedIn) {
+            if (!loginPollTimer) {
+              loginPollTimer = setTimeout(() => { loginPollTimer = 0; (window._rsNativeRaf || requestAnimationFrame)(window.renderStageCanvas); }, 250);
+            }
+            return;
+          }
+          hiddenWakeArmed = false;
           const nowMs = performance.now();
           if (!isBgPlaytest && !allowWarmup && nowMs - lastStageMs < 13.5) { requestAnimationFrame(window.renderStageCanvas); return; }
           lastStageMs = nowMs;
@@ -1553,6 +1569,7 @@ canvas.addEventListener('contextmenu', (e) => {
   });
 
   const menu = document.getElementById('osrsContextMenu');
+  if (!menu) return;
   menu.style.left = `${Math.min(rect.width - 185, mx)}px`;
   menu.style.top = `${Math.min(rect.height - 120, my)}px`;
 
@@ -1576,6 +1593,7 @@ canvas.addEventListener('contextmenu', (e) => {
 
   itemsHtml += `<div class="osrs-context-item" onclick="hideContextMenu()">Cancel</div>`;
   menu.innerHTML = itemsHtml;
+  menu.style.display = 'block';
   menu.classList.remove('hidden');
 });
 
@@ -1630,12 +1648,12 @@ function getRoomOtherPlayers() {
       mkNpc('vaelen', 'Arch-Prelate Vaelen', 'Basilica High Prelate', 49.0, 49.0, '#7dd3fc', 'highelf', 'male', 'magic', { svcLbl: 'Inspect Ascended Vows', svcAct: 'vows' }),
       mkNpc('kaelen', 'Marshal Kaelen', 'Slayer Grandmaster', 49.5, 80.5, '#f87171', 'nord', 'male', 'melee', { guildId: 'slayers', svcLbl: "Slayer Trials & Trophy Shop", svcAct: 'guild_npc:slayers:trials_shop' }),
       mkNpc('malygos', 'Vicar Malygos', 'Crucible Rite Alchemist', 53.0, 84.0, '#fb923c', 'darkelf', 'male', 'magic', { guildId: 'slayers', svcLbl: 'Crucible Rites (16 Strains)', svcAct: 'guild_npc:slayers:rites' }),
-      mkNpc('gormund', 'Barkeep Gormund', 'Cinder-Cask Tapmaster', 43.0, 82.0, '#fbbf24', 'dwarf', 'male', 'melee', { svcLbl: 'Check Active Abyssal Gates', svcAct: 'gates' }),
-      mkNpc('vane', 'Hound-Master Vane', 'Frontier Scout', 40.0, 86.5, '#a3e635', 'woodelf', 'male', 'ranged', { svcLbl: 'Outer Marches Gate Radar', svcAct: 'gates' }),
-      mkNpc('lyra', 'Courtesan Lyra', 'Lodge Crimson Suite Hostess', 28.5, 81.5, '#f472b6', 'woodelf', 'female', 'ranged', { svcLbl: 'Crimson Suite (+5% HP 24h • 25k GP)', svcAct: 'velvet:tier_rose' }),
-      mkNpc('camilla', 'Hostess Camilla', 'Lodge Velvet Canopy Hostess', 25.5, 88.5, '#fb7185', 'imperial', 'female', 'magic', { svcLbl: 'Velvet Suite (+10% HP & Regen 24h • 100k GP)', svcAct: 'velvet:tier_silk' }),
-      mkNpc('seraphina', 'Madame Seraphina', 'Mistress of the Lodge Suites', 30.5, 95.5, '#e879f9', 'highelf', 'female', 'magic', { svcLbl: 'Sovereign Boudoir (+15% HP & +5% Ward 24h • 500k GP)', svcAct: 'velvet:tier_imperial' }),
-      mkNpc('vivienne', 'Croupier Vivienne', 'Slayer Lodge Roulette Dealer', 46.8, 106.2, '#fde047', 'darkelf', 'female', 'ranged', { svcLbl: 'Play Slayer Lodge Roulette', svcAct: 'roulette' })
+      mkNpc('gormund', 'Barkeep Gormund', 'Cinder-Cask Tapmaster', 47.5, 103.2, '#fbbf24', 'dwarf', 'male', 'melee', { svcLbl: 'Check Active Abyssal Gates', svcAct: 'gates' }),
+      mkNpc('vane', 'Hound-Master Vane', 'Frontier Scout', 42.5, 79.5, '#a3e635', 'woodelf', 'male', 'ranged', { svcLbl: 'Outer Marches Gate Radar', svcAct: 'gates' }),
+      mkNpc('lyra', 'Courtesan Lyra', 'Lodge Crimson Suite Hostess', 22.5, 84.8, '#f472b6', 'woodelf', 'female', 'ranged', { svcLbl: 'Crimson Suite (+5% HP 24h • 25k GP)', svcAct: 'velvet:tier_rose' }),
+      mkNpc('camilla', 'Hostess Camilla', 'Lodge Velvet Canopy Hostess', 31.2, 99.6, '#fb7185', 'imperial', 'female', 'magic', { svcLbl: 'Velvet Suite (+10% HP & Regen 24h • 100k GP)', svcAct: 'velvet:tier_silk' }),
+      mkNpc('seraphina', 'Madame Seraphina', 'Mistress of the Lodge Suites', 48.5, 109.2, '#e879f9', 'highelf', 'female', 'magic', { svcLbl: 'Sovereign Boudoir (+15% HP & +5% Ward 24h • 500k GP)', svcAct: 'velvet:tier_imperial' }),
+      mkNpc('vivienne', 'Croupier Vivienne', 'Slayer Lodge Roulette Dealer', 49.5, 95.0, '#fde047', 'darkelf', 'female', 'ranged', { svcLbl: 'Play Slayer Lodge Roulette', svcAct: 'roulette' })
     );
   } else if (effMode === 'home') {
     const curReach = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag';
@@ -2547,6 +2565,7 @@ function renderStageCanvas() {
       if (window._rsAgiStepTimer) { clearTimeout(window._rsAgiStepTimer); window._rsAgiStepTimer = null; }
       state.stage.onRooftop = false; state.stage.rooftopElevY = 0; state.stage.rooftopAutoLap = false; state.stage._agiAnim = null; state.stage._agiAutoSynced = false;
     }
+    if (pt.seatedAt) { pt.seatedAt = ''; pt.seatType = ''; }
     pt.tx = Math.max(1.2, Math.min(geo.cols - 1.2, pt.x + (kx / kLen) * moveSpeed));
     pt.ty = Math.max(1.8, Math.min(geo.rows - 1.2, pt.y + (ky / kLen) * moveSpeed));
     pt.x = pt.tx; pt.y = pt.ty;
@@ -2630,6 +2649,37 @@ function renderStageCanvas() {
         if (!inCull(op)) return;
         const isNext = (state.stage.rooftopStep || 0) === idx;
         renderQueue.push({ y: op.y, draw: () => { ctx.save(); ctx.translate(op.x, op.y); ctx.fillStyle = '#241e18'; ctx.strokeStyle = isNext ? '#00ff80' : '#fbbf24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(-16, -22, 32, 18, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 8.5px "JetBrains Mono"'; ctx.fillStyle = isNext ? '#00ff80' : '#fde68a'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.textAlign = 'center'; ctx.fillText(`👟 ${ob.lbl}`, 0, -27); ctx.restore(); } });
+      });
+    }
+    if (!(window.RS25D && typeof window.RS25D.isReady === 'function' && window.RS25D.isReady())) {
+      const barSp = tileToScreen(47.5, 101.8);
+      if (inCull(barSp)) {
+        renderQueue.push({
+          y: barSp.y,
+          draw: () => {
+            ctx.save(); ctx.translate(Math.round(barSp.x), Math.round(barSp.y));
+            ctx.fillStyle = '#2b190e'; ctx.fillRect(-54, -14, 108, 16);
+            ctx.fillStyle = '#62422a'; ctx.fillRect(-52, -16, 104, 12);
+            ctx.strokeStyle = '#d4a446'; ctx.lineWidth = 1.4; ctx.strokeRect(-52, -16, 104, 12);
+            ctx.restore();
+          }
+        });
+      }
+      [22, 45, 68].forEach((dg) => {
+        const rad = dg * (Math.PI / 180);
+        const bSp = tileToScreen(66.0 - Math.cos(rad) * 51.2, 66.0 + Math.sin(rad) * 51.2);
+        if (!inCull(bSp)) return;
+        renderQueue.push({
+          y: bSp.y,
+          draw: () => {
+            ctx.save(); ctx.translate(Math.round(bSp.x), Math.round(bSp.y));
+            ctx.fillStyle = '#240c16'; ctx.fillRect(-20, -14, 40, 18);
+            ctx.fillStyle = '#7a2744'; ctx.fillRect(-18, -12, 36, 14);
+            ctx.fillStyle = '#f5ead6'; ctx.fillRect(-16, -11, 10, 12);
+            ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.4; ctx.strokeRect(-18, -12, 36, 14);
+            ctx.restore();
+          }
+        });
       });
     }
     (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []).forEach(lm => {
@@ -4361,6 +4411,7 @@ function handleMonsterKill(tel) {
       const lootGold = Math.max(350, Math.round((targetSack + Math.round(targetCarried * carriedRate)) * bountyMult));
       bs.plunderGold = (Number.isFinite(bs.plunderGold) ? bs.plunderGold : 0) + lootGold;
       state.stage.bountyKills = (Number.isFinite(state.stage.bountyKills) ? state.stage.bountyKills : 0) + 1;
+      state.totalKills = (Number.isFinite(Number(state.totalKills)) ? Math.max(0, Math.floor(Number(state.totalKills))) : 0) + 1;
       if (isBountyTask) {
         const curRed = Math.max(0, Math.min(10, bs.redSkullLevel || state.stage.bloodEmblem || 0));
         const embJump = targetWasSkulled ? 2 : (Math.random() < 0.25 ? 2 : 1);
@@ -5003,7 +5054,7 @@ function updateHud() {
     const task = state.activeArtisanTask;
     const inCombatMode = !inSafe && ['monster', 'dungeon_contract', 'boss', 'arena', 'akaros_vault', 'abyssal_gate'].includes(effMode);
     const combatActive = inCombatMode && (isPlayerInRangeForAction() || (state.combat.respawnTimerSec || 0) > 0);
-    const nearSkillingNode = (effMode === 'home' && state.stage.focusedNodeId && state.autoActionMode > 0) ? getNearbyHomeNode(2.45) : null;
+    const nearSkillingNode = (effMode === 'home' && state.stage.focusedNodeId && state.autoActionMode > 0) ? getNearbyHomeNode(1.95) : null;
     const homeGatheringActive = nearSkillingNode !== null;
     const eqFoodTier = state.bank.equippedFoodTier || 5;
     const bagFoodCnt = (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === eqFoodTier).reduce((a, b) => a + (b.count || 1), 0);
@@ -5889,7 +5940,7 @@ function saveGameStateToStorage(force = false) {
   }
   try {
     ensureSocialHiscoresAndUiState();
-    if (force || now - (window._rsLastHiscoresSyncTs || 0) >= 24000) {
+    if (force || !window._rsPendingHiscorePayload || now - (window._rsLastHiscoresSyncTs || 0) >= 24000) {
       window._rsLastHiscoresSyncTs = now;
       syncGlobalHiscoresLedger(false);
     }
@@ -5911,6 +5962,8 @@ function saveGameStateToStorage(force = false) {
     };
     const payload = {
       version: 2, savedAt: now, charCreated: state.charCreated, classicUiMode: !!state.classicUiMode,
+      stdMenuCollapsed: !!state.stdMenuCollapsed,
+      stdTabPrefs: (state.stdTabPrefs && typeof state.stdTabPrefs === 'object' && !Array.isArray(state.stdTabPrefs)) ? state.stdTabPrefs : {},
       stageHeightVh: Number.isFinite(state.stageHeightVh) ? state.stageHeightVh : 38, stageZoom: Number.isFinite(state.stage?.zoom) ? state.stage.zoom : 1.0,
       pveGroupPref: state.stage?.pveGroupPref || 'party', estateBiome: stageLocation.estateBiome,
       stageLocation, abyssalGates: state.abyssalGates || null, serverAbyssalBuff: state.serverAbyssalBuff || null,
@@ -5942,19 +5995,30 @@ function saveGameStateToStorage(force = false) {
       wildPets: typeof WILD_EVOLVING_PETS !== 'undefined' && Array.isArray(WILD_EVOLVING_PETS) ? WILD_EVOLVING_PETS.map(p => ({ id: p.id, unlocked: p.unlocked, level: p.level, pendingEvoGate: !!p.pendingEvoGate })) : []
     };
     localStorage.setItem(RUNESTONE_SAVE_KEY, JSON.stringify(payload));
-    if (force || now - (window._rsLastAccArchiveSyncTs || 0) >= 30000) {
-      window._rsLastAccArchiveSyncTs = now;
-      try {
-        const rawAccs = JSON.parse(localStorage.getItem('runestone_accounts_v2') || '{}');
-        const accs = (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs)) ? rawAccs : {};
-        const uKey = String(payload.activeAccountUser || '').trim().toLowerCase();
-        if (uKey) {
-          if (!accs[uKey] || typeof accs[uKey] !== 'object' || Array.isArray(accs[uKey])) accs[uKey] = { username: payload.activeAccountUser, password: '' };
-          accs[uKey].saveData = payload;
-          localStorage.setItem('runestone_accounts_v2', JSON.stringify(accs));
-        }
-      } catch (_accErr) {}
-    }
+      if (force || now - (window._rsLastAccArchiveSyncTs || 0) >= 30000) {
+        window._rsLastAccArchiveSyncTs = now;
+        try {
+          const rawAccs = JSON.parse(localStorage.getItem('runestone_accounts_v2') || '{}');
+          const accs = (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs)) ? rawAccs : {};
+          const uKey = String(payload.activeAccountUser || '').trim().toLowerCase();
+          if (uKey) {
+            if (!accs[uKey] || typeof accs[uKey] !== 'object' || Array.isArray(accs[uKey])) accs[uKey] = { username: payload.activeAccountUser, password: '' };
+            accs[uKey].saveData = payload;
+            accs[uKey].updatedAt = now;
+            localStorage.setItem('runestone_accounts_v2', JSON.stringify(accs));
+          }
+        } catch (_accErr) {}
+      }
+      if ((force || now - (window._rsLastCloudSaveFlushTs || 0) >= 20000) && typeof window.syncCloudProfileToWorker === 'function') {
+        window._rsLastCloudSaveFlushTs = now;
+        try {
+          if (typeof syncGlobalHiscoresLedger === 'function' && (force || !window._rsPendingHiscorePayload || now - (window._rsLastHiscoresSyncTs || 0) >= 20000)) {
+            window._rsLastHiscoresSyncTs = now;
+            syncGlobalHiscoresLedger(false);
+          }
+          window.syncCloudProfileToWorker({ isLogout: false, keepalive: Boolean(force) });
+        } catch (_cErr) {}
+      }
   } catch (err) {
     const isQuota = err?.name === 'QuotaExceededError' || /quota/i.test(String(err?.message || ''));
     if (isQuota && !window._rsSaveQuotaWarned && typeof showToast === 'function') {
@@ -5996,6 +6060,20 @@ function loadGameStateFromStorage() {
     if (!data || typeof data !== 'object' || Array.isArray(data)) { enforceTradabilityRules(); return false; }
     if (typeof data.charCreated === 'boolean') state.charCreated = data.charCreated;
     if (typeof data.classicUiMode === 'boolean') state.classicUiMode = data.classicUiMode;
+    if (typeof data.stdMenuCollapsed === 'boolean') state.stdMenuCollapsed = data.stdMenuCollapsed;
+    if (data.stdTabPrefs && typeof data.stdTabPrefs === 'object' && !Array.isArray(data.stdTabPrefs)) {
+      const cleanPrefs = {};
+      Object.entries(data.stdTabPrefs).forEach(([tk, tv]) => {
+        if (!tv || typeof tv !== 'object' || Array.isArray(tv)) return;
+        const wPx = Number(tv.wPx), hVh = Number(tv.hVh);
+        cleanPrefs[tk] = {
+          wPx: Number.isFinite(wPx) ? Math.max(320, Math.min(1800, Math.round(wPx))) : undefined,
+          hVh: Number.isFinite(hVh) ? Math.max(26, Math.min(78, +hVh.toFixed(1))) : undefined,
+          dock: ['left', 'center', 'right'].includes(tv.dock) ? tv.dock : undefined
+        };
+      });
+      state.stdTabPrefs = cleanPrefs;
+    }
     if (Number.isFinite(data.stageHeightVh)) state.stageHeightVh = Math.max(20, Math.min(85, data.stageHeightVh));
     if (Number.isFinite(data.stageZoom) && state.stage) state.stage.zoom = Math.max(0.55, Math.min(2.25, data.stageZoom));
     if (typeof data.pveGroupPref === 'string' && state.stage) state.stage.pveGroupPref = data.pveGroupPref;
@@ -6639,7 +6717,7 @@ function getContractTotalWavesForFloor(floor) {
 // ============================================================================
 // 14. UNIFIED OVERWORLD, CAPITAL, MARCHES, CABIN & DUNGEON CLICK DISPATCHER
 // ============================================================================
-window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx, gy, halfW = 0.62, heightY = 1.55, padPx = 3) {
+window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx, gy, halfW = 0.48, heightY = 1.45, padPx = 0) {
   if (typeof canvas === 'undefined' || !canvas) return false;
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return false;
@@ -6651,10 +6729,10 @@ window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx
     const wp = typeof api3d.tileToWorld === 'function' ? api3d.tileToWorld(gx, gy) : { x: gx * tw, z: gy * tz };
     const sY = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(gx, gy) : 0;
     const v = window._rsHitV || (window._rsHitV = new THREE.Vector3());
-    const hw = Math.max(0.28, halfW), hh = Math.max(0.20, heightY), hz = hw * (tz / Math.max(0.5, tw));
+    const hw = Math.max(0.16, halfW * 0.58), hh = Math.max(0.18, heightY * 0.88), hz = hw * 0.78;
     const pts = hh <= 0.65
-      ? [[wp.x - hw, sY + 0.08, wp.z], [wp.x + hw, sY + 0.08, wp.z], [wp.x, sY + 0.08, wp.z - hz], [wp.x, sY + 0.08, wp.z + hz], [wp.x, sY + hh, wp.z]]
-      : [[wp.x, sY, wp.z], [wp.x, sY + hh, wp.z], [wp.x - hw, sY + hh * 0.45, wp.z], [wp.x + hw, sY + hh * 0.45, wp.z], [wp.x, sY + hh * 0.45, wp.z + hz * 0.55], [wp.x, sY + hh * 0.45, wp.z - hz * 0.55]];
+      ? [[wp.x - hw, sY + 0.06, wp.z], [wp.x + hw, sY + 0.06, wp.z], [wp.x, sY + 0.06, wp.z - hz], [wp.x, sY + 0.06, wp.z + hz], [wp.x, sY + hh, wp.z]]
+      : [[wp.x, sY + 0.05, wp.z], [wp.x, sY + hh, wp.z], [wp.x - hw, sY + hh * 0.48, wp.z], [wp.x + hw, sY + hh * 0.48, wp.z], [wp.x, sY + hh * 0.48, wp.z + hz * 0.45], [wp.x, sY + hh * 0.48, wp.z - hz * 0.45]];
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, valid = 0;
     for (let i = 0; i < pts.length; i++) {
       v.set(pts[i][0], pts[i][1], pts[i][2]).project(api3d.camera);
@@ -6665,14 +6743,15 @@ window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx
       valid++;
     }
     if (valid < 2) return false;
-    return rawMx >= minX - padPx && rawMx <= maxX + padPx && rawMy >= minY - padPx && rawMy <= maxY + padPx;
+    const effPad = padPx > 0 ? Math.min(1, padPx) : 0;
+    return rawMx >= minX - effPad && rawMx <= maxX + effPad && rawMy >= minY - effPad && rawMy <= maxY + effPad;
   }
   const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
   const zoom = Math.max(0.55, Math.min(2.25, state?.stage?.zoom || 1.0));
   const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom;
   const my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom;
   const sp = tileToScreen(gx, gy);
-  return Math.hypot(mx - sp.x, my - (sp.y - Math.min(18, heightY * 8))) < Math.max(10, halfW * 20);
+  return Math.hypot(mx - sp.x, my - (sp.y - Math.min(16, heightY * 7))) < Math.max(8, halfW * 14);
 };
 function handleStageCanvasClick(e) {
   if (!state.charCreated || !e) return;
@@ -6702,7 +6781,7 @@ function handleStageCanvasClick(e) {
   const mx = canvas.width * 0.50 + (cMx - canvas.width * 0.50) / zoom;
   const my = canvas.height * 0.54 + (cMy - canvas.height * 0.54) / zoom;
 
-  const hit3d = (gx, gy, hw = 0.72, hy = 1.65) => window.hitTestStageEntity3D(e.clientX, e.clientY, gx, gy, hw, hy, 3);
+  const hit3d = (gx, gy, hw = 0.56, hy = 1.55) => window.hitTestStageEntity3D(e.clientX, e.clientY, gx, gy, hw, hy, 0);
   const prevAutoLap = Boolean(state.stage.rooftopAutoLap);
   state.followingActorName = null;
   state.stage.pendingInteraction = null;
@@ -6714,8 +6793,8 @@ function handleStageCanvasClick(e) {
     state.autoActionMode = 0;
     state.spawnerProgressSec = 0;
     if (typeof window.getStageBuildingSignposts === 'function') {
-      const hitSg = window.getStageBuildingSignposts().find(sg => hit3d(sg.gx, sg.gy, 0.52, 2.15));
-      if (hitSg) { window.openBuildingSignpostModal(hitSg.id); return; }
+      const hitSg = window.getStageBuildingSignposts().find(sg => hit3d(sg.gx, sg.gy, 0.42, 2.0));
+      if (hitSg) { window.queueWalkToOverworldInteractive(hitSg.gx, +(hitSg.gy + 0.9).toFixed(2), 'open_signpost', hitSg.id); return; }
     }
     const agiCourse = window.CALDERON_CAPITAL_LAYOUT?.agilityCourse;
     if (agiCourse && Array.isArray(agiCourse.obstacles)) {
@@ -6743,9 +6822,30 @@ function handleStageCanvasClick(e) {
       else if (hit.kind === 'crypt_stairs') window.queueWalkToOverworldInteractive(hit.gx, hit.gy + 1.0, 'enter_basilica_crypt', 'dark_brethren', {});
       else if (hit.kind === 'colosseum_stairs') window.queueWalkToOverworldInteractive(hit.galleryX || hit.gx, hit.galleryY || hit.gy, 'climb_gallery', hit.id);
       else if (hit.kind === 'reach_gate') window.queueWalkToOverworldInteractive(hit.gx, hit.gy, 'enter_wilds', hit.cardinal || 'S', { spawnX: hit.wildsX, spawnY: hit.wildsY });
+      else if (hit.kind === 'guild_hall' || hit.kind === 'clan_citadel') window.queueWalkToOverworldInteractive(hit.gx, hit.gy + 1.2, 'enter_guild', hit.guildId || hit.id);
+      else if (hit.kind === 'roulette_table') window.queueWalkToOverworldInteractive(hit.gx, +(hit.gy + 1.15).toFixed(2), 'open_roulette', hit.tableId || 1);
+      else if (hit.kind === 'blackjack_table') window.queueWalkToOverworldInteractive(hit.gx, +(hit.gy + 1.15).toFixed(2), 'open_blackjack', hit.tableId || 1);
+      else if (hit.kind === 'poker_table') window.queueWalkToOverworldInteractive(hit.gx, +(hit.gy + 1.15).toFixed(2), 'open_poker', hit.tableId || 1);
+      else if (hit.kind === 'lodge_seat') window.queueWalkToOverworldInteractive(hit.gx, hit.gy, 'sit_lodge_seat', hit.id, { gx: hit.gx, gy: hit.gy, faceYaw: hit.faceYaw || 0, seatType: hit.seatType || 'chair', lbl: hit.lbl || 'Bar Stool' });
+      else if (typeof triggerContextPortal === 'function') triggerContextPortal(hit.kind, hit.id, hit.gx, hit.gy);
       return;
     }
+    if (state.stage.mode === 'crypt') {
+      if (hit3d(10.5, 14.5, 0.95, 2.0) && typeof executeOverworldPortalOrCourseAction === 'function') {
+        executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 });
+        showToast('🏛️ Ascended the Crypt steps back into Calderon Grand Basilica!', 'border-sky-400');
+        return;
+      }
+      const shrines = typeof getDarkBrethrenPrinceShrines === 'function' ? getDarkBrethrenPrinceShrines() : [];
+      const hitSh = shrines.find((sh) => hit3d(sh.gx, sh.gy, 0.65, 1.45));
+      if (hitSh && typeof interactDarkBrethrenPrinceShrine === 'function') {
+        interactDarkBrethrenPrinceShrine(hitSh.covId);
+        return;
+      }
+    }
     state.stage.onRooftop = false;
+    state.stage.playerTile.seatedAt = '';
+    state.stage.playerTile.seatType = '';
     state.stage.playerTile.tx = coords.gx;
     state.stage.playerTile.ty = coords.gy;
     updateHud();
@@ -6774,6 +6874,16 @@ function handleStageCanvasClick(e) {
 
     const hitWs = (window.OUTER_MARCHES_LAYOUT?.wayshrines || []).find(ws => hit3d(ws.gx, ws.gy, 0.85, 2.3));
     if (hitWs) { window.queueWalkToOverworldInteractive(hitWs.gx, hitWs.gy + 1.4, 'open_wayshrine', hitWs.id); return; }
+
+    const wildMobs = Array.isArray(state.stage?.wildMonsters) ? state.stage.wildMonsters : [];
+    const hitWildMob = wildMobs.find((mob) => mob && hit3d(mob.gx, mob.gy, 0.62, 1.50));
+    if (hitWildMob && typeof hitWildMob.idx === 'number') {
+      state.stage.activeMonsterIdx = hitWildMob.idx;
+      state.stage.manualTargetMonsterIdx = hitWildMob.idx;
+      showToast(`🎯 Locked Aggro: ${hitWildMob.shortName || hitWildMob.name || 'Wild Foe'}`, 'border-amber-400');
+      updateHud();
+      return;
+    }
 
     state.stage.playerTile.tx = coords.gx;
     state.stage.playerTile.ty = coords.gy;
@@ -6880,8 +6990,8 @@ function handleStageCanvasClick(e) {
     for (let i = 0; i < HOME_NODES.length; i++) {
       const n = HOME_NODES[i];
       if (!n) continue;
-      const hw = n.id === 'house' ? 1.55 : (n.act === 'fishing' ? 0.85 : 0.82);
-      const hy = n.id === 'house' ? 2.35 : (n.act === 'fishing' ? 0.35 : 1.65);
+      const hw = n.id === 'house' ? 1.35 : (n.act === 'fishing' ? 0.65 : 0.62);
+      const hy = n.id === 'house' ? 2.25 : (n.act === 'fishing' ? 0.35 : 1.55);
       const gDist = Math.hypot(coords.gx - n.gx, coords.gy - n.gy);
       if (hit3d(n.gx, n.gy, hw, hy) && gDist < bestGridD) { bestGridD = gDist; node = n; }
     }
@@ -6890,6 +7000,12 @@ function handleStageCanvasClick(e) {
       if (node.id === 'house') {
         state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.spawnerProgressSec = 0;
         window.queueWalkToOverworldInteractive(node.gx, node.gy + 1.3, 'enter_own_cabin', rId);
+        updateHud();
+        return;
+      }
+      if ((node.act === 'smithing' || node.act === 'fletching' || node.act === 'runecrafting' || node.act === 'crafting') && typeof window.openArtisanStationFromWorld === 'function') {
+        state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.spawnerProgressSec = 0;
+        window.openArtisanStationFromWorld(node.id, node.gx, node.gy, node.label || node.id, false);
         updateHud();
         return;
       }
@@ -6952,13 +7068,10 @@ function handleStageCanvasClick(e) {
       return;
     }
     const g = GUILDS_DATA.find(x => x.id === state.stage.guildId) || GUILDS_DATA[0];
-    const npc = g.npcs.find(n => hit3d(n.gx, n.gy, 0.56, 1.55));
+    const npc = g.npcs.find(n => hit3d(n.gx, n.gy, 0.44, 1.45));
     if (npc) {
-      state.stage.playerTile.tx = Math.max(1.5, npc.gx - 1.0); state.stage.playerTile.ty = npc.gy;
-      state.questMainView = 'guilds'; state.questHubCard = 'guild_' + g.id; state.questSubTab = g.id;
-      if (state.classicUiMode) syncClassicUiLayout('OPEN_VIEWPORT', 'quests_full'); else switchMainTab('quests');
-      showToast(`🏛️ ${npc.name}: Opened ${g.name}!`, 'border-amber-400');
-      updateHud(); return;
+      window.queueWalkToOverworldInteractive(Math.max(1.5, npc.gx - 1.0), npc.gy, 'talk_guild_npc', g.id, { npcName: npc.name, guildName: g.name });
+      return;
     }
   }
 
@@ -7301,16 +7414,31 @@ function initAccountAndLoginSystem(action, mode) {
     }
     state.activeAccountUser = acc.username;
     try { sessionStorage.setItem(SESS_KEY, String(acc.username || '').toLowerCase()); } catch (e) {}
-    if (acc.saveData) {
+    if (acc.sessionToken) {
+      window._rsCloudSessionToken = acc.sessionToken;
+      try { localStorage.setItem('runestone_cloud_session_token_v1', acc.sessionToken); } catch (e) {}
+    } else if (!window._rsCloudSessionToken) {
+      try {
+        const savedTok = localStorage.getItem('runestone_cloud_session_token_v1') || '';
+        if (savedTok) window._rsCloudSessionToken = savedTok;
+      } catch (e) {}
+    }
+    if (acc.saveData && typeof acc.saveData === 'object' && !Array.isArray(acc.saveData) && Object.keys(acc.saveData).length > 0) {
+      const hasCloudSource = Boolean(acc._fromCloud);
       let keepLiveSave = false;
       try {
         const cur = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
         const curOwner = String(cur?.activeAccountUser || cur?.identity?.name || '').toLowerCase();
-        if (cur && curOwner === String(acc.username || '').toLowerCase() && (Number(cur.savedAt) || 0) >= (Number(acc.saveData.savedAt) || 0)) {
+        const targetOwner = String(acc.username || '').toLowerCase();
+        if (cur && curOwner === targetOwner && JSON.stringify(cur) === JSON.stringify(acc.saveData)) {
+          keepLiveSave = true;
+        } else if (!hasCloudSource && cur && curOwner === targetOwner && (Number(cur.savedAt) || 0) > (Number(acc.saveData.savedAt) || 0)) {
           keepLiveSave = true;
         }
       } catch (e) {}
-      if (!keepLiveSave) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(acc.saveData)); } catch (e) {} }
+      if (!keepLiveSave) {
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(acc.saveData)); } catch (e) {}
+      }
       loadGameStateFromStorage();
       if (typeof computeTelemetry === 'function') computeTelemetry();
       if (typeof setupStageEnemy === 'function') setupStageEnemy();
@@ -7327,18 +7455,29 @@ function initAccountAndLoginSystem(action, mode) {
     if (typeof resizeStageCanvas === 'function') resizeStageCanvas();
     if (typeof updateHud === 'function') updateHud();
     if (typeof renderActiveTab === 'function') renderActiveTab();
+    if (state.charCreated) {
+      if (!window._rsPendingHiscorePayload && typeof syncGlobalHiscoresLedger === 'function') {
+        try { syncGlobalHiscoresLedger(false); } catch (e) {}
+      }
+      if (typeof window.syncCloudProfileToWorker === 'function') {
+        try { window.syncCloudProfileToWorker({ isLogout: false }); } catch (e) {}
+      }
+    }
     showToast(welcomeMsg, 'border-emerald-500');
   };
   if (action === 'DELETE_ACCOUNT') {
-    if (accounts[mode]) {
-      const delName = accounts[mode].username || mode;
-      delete accounts[mode];
+    const targetKey = String(mode || '').trim().toLowerCase();
+    if (targetKey && accounts[targetKey]) {
+      const delName = accounts[targetKey].username || targetKey;
+      delete accounts[targetKey];
       try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
-      if ((state.activeAccountUser || '').toLowerCase() === mode) {
+      if ((state.activeAccountUser || '').toLowerCase() === targetKey) {
+        state.activeAccountUser = '';
+        window._rsCloudSessionToken = '';
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-        try { sessionStorage.removeItem(SESS_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(SESS_KEY); localStorage.removeItem('runestone_cloud_session_token_v1'); } catch (e) {}
       }
-      showToast(`🗑️ Deleted saved character "${delName}".`, 'border-amber-400');
+      showToast(`🗑️ Removed local quick-login cache for "${delName}".`, 'border-amber-400');
     }
     initAccountAndLoginSystem('RENDER');
     return;
@@ -7363,19 +7502,66 @@ function initAccountAndLoginSystem(action, mode) {
     const rawUser = uInp ? uInp.value.trim().slice(0, 20) : '', rawPass = pInp ? pInp.value.trim() : '';
     if (!rawUser) { if (errBox) errBox.textContent = 'Please enter an Account Username.'; return; }
     const uKey = rawUser.toLowerCase();
+    const hasCloudWorker = typeof window.getRuneStoneWorkerHttpBase === 'function' && Boolean(window.getRuneStoneWorkerHttpBase());
     if (mode === 'create') {
-      if (accounts[uKey]) { if (errBox) errBox.textContent = 'That username already exists! Choose "Existing User" to log in.'; return; }
-      state.activeAccountUser = rawUser;
-      try { sessionStorage.setItem(SESS_KEY, uKey); } catch (e) {}
-      state.identity = { name: rawUser, gender: null, race: null, god: null, biome: null, starterPet: null };
-      state.charCreated = false;
-      accounts[uKey] = { username: rawUser, password: rawPass, saveData: null };
-      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
-      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-      state.isLoggedIn = true; syncAuthGateDom(true);
-      if (typeof openCharCreationModal === 'function') openCharCreationModal();
-      if (typeof resizeStageCanvas === 'function') resizeStageCanvas();
-      showToast(`🔥 Account "${rawUser}" created! Complete your 4-Step Character Creation below.`, 'border-emerald-500');
+      if (accounts[uKey] && !hasCloudWorker) { if (errBox) errBox.textContent = 'That username already exists! Choose "Existing User" to log in.'; return; }
+      const finishCreate = (cloudData) => {
+        if (cloudData && cloudData.ok === false && !cloudData.unconfigured) {
+          if (errBox) errBox.textContent = cloudData.error || 'Could not register cloud account.';
+          return;
+        }
+        if (cloudData && cloudData.ok && cloudData.sessionToken) {
+          window._rsCloudSessionToken = cloudData.sessionToken;
+          try { localStorage.setItem('runestone_cloud_session_token_v1', cloudData.sessionToken); } catch (e) {}
+        }
+        state.activeAccountUser = rawUser;
+        try { sessionStorage.setItem(SESS_KEY, uKey); } catch (e) {}
+        state.identity = { name: rawUser, gender: null, race: null, god: null, biome: null, starterPet: null };
+        state.charCreated = false;
+        accounts[uKey] = { username: rawUser, password: rawPass, sessionToken: (cloudData && cloudData.sessionToken) || '', saveData: null, _fromCloud: Boolean(cloudData && cloudData.ok) };
+        try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        state.isLoggedIn = true; syncAuthGateDom(true);
+        if (typeof openCharCreationModal === 'function') openCharCreationModal();
+        if (typeof resizeStageCanvas === 'function') resizeStageCanvas();
+        showToast(`🔥 Account "${rawUser}" created! Complete your 4-Step Character Creation below.`, 'border-emerald-500');
+      };
+      if (hasCloudWorker && typeof window.cloudAuthLoginOrRegister === 'function') {
+        window.cloudAuthLoginOrRegister(rawUser, rawPass, 'register').then(finishCreate).catch(() => finishCreate(null));
+        return;
+      }
+      finishCreate(null);
+      return;
+    }
+    if (hasCloudWorker && typeof window.cloudAuthLoginOrRegister === 'function') {
+      window.cloudAuthLoginOrRegister(rawUser, rawPass, 'login').then((cRes) => {
+        if (cRes && cRes.ok) {
+          if (cRes.sessionToken) {
+            window._rsCloudSessionToken = cRes.sessionToken;
+            try { localStorage.setItem('runestone_cloud_session_token_v1', cRes.sessionToken); } catch (e) {}
+          }
+          const hasCloudKeys = cRes.profile?.save_json && typeof cRes.profile.save_json === 'object' && !Array.isArray(cRes.profile.save_json) && Object.keys(cRes.profile.save_json).length > 0;
+          const cloudSave = hasCloudKeys ? Object.assign({}, cRes.profile.save_json, { savedAt: Date.now() }) : (accounts[uKey]?.saveData || null);
+          const mergedAcc = { username: cRes.username || rawUser, password: rawPass, sessionToken: cRes.sessionToken || window._rsCloudSessionToken || '', saveData: cloudSave, _fromCloud: hasCloudKeys };
+          accounts[uKey] = mergedAcc;
+          try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+          enterAuthenticatedSession(mergedAcc, `👑 Welcome back to RuneStone, ${mergedAcc.username}!`);
+          return;
+        }
+        if (cRes && !cRes.unconfigured) {
+          if (errBox) errBox.textContent = cRes.error || 'Invalid cloud username or password.';
+          return;
+        }
+        const acc = accounts[uKey];
+        if (!acc) { if (errBox) errBox.textContent = 'Account not found! Click "New User" to create an account.'; return; }
+        if (acc.password && acc.password !== rawPass) { if (errBox) errBox.textContent = 'Invalid password. Please try again.'; return; }
+        enterAuthenticatedSession(acc, `👑 Welcome back to RuneStone, ${acc.username}!`);
+      }).catch(() => {
+        const acc = accounts[uKey];
+        if (!acc) { if (errBox) errBox.textContent = 'Account not found! Click "New User" to create an account.'; return; }
+        if (acc.password && acc.password !== rawPass) { if (errBox) errBox.textContent = 'Invalid password. Please try again.'; return; }
+        enterAuthenticatedSession(acc, `👑 Welcome back to RuneStone, ${acc.username}!`);
+      });
       return;
     }
     const acc = accounts[uKey];
@@ -7385,7 +7571,32 @@ function initAccountAndLoginSystem(action, mode) {
     return;
   }
   if (action === 'QUICK_LOGIN') {
-    if (accounts[mode]) enterAuthenticatedSession(accounts[mode], `👑 Logged in as ${accounts[mode].username}!`);
+    if (accounts[mode]) {
+      const qAcc = accounts[mode];
+      const hasCloudWorker = typeof window.getRuneStoneWorkerHttpBase === 'function' && Boolean(window.getRuneStoneWorkerHttpBase());
+      if (hasCloudWorker && typeof window.cloudAuthLoginOrRegister === 'function') {
+        window.cloudAuthLoginOrRegister(qAcc.username, qAcc.password || '', 'login').then((cRes) => {
+          if (cRes && cRes.ok) {
+            if (cRes.sessionToken) {
+              window._rsCloudSessionToken = cRes.sessionToken;
+              try { localStorage.setItem('runestone_cloud_session_token_v1', cRes.sessionToken); } catch (e) {}
+            }
+            const hasCloudKeys = cRes.profile?.save_json && typeof cRes.profile.save_json === 'object' && !Array.isArray(cRes.profile.save_json) && Object.keys(cRes.profile.save_json).length > 0;
+            const cloudSave = hasCloudKeys ? Object.assign({}, cRes.profile.save_json, { savedAt: Date.now() }) : (qAcc.saveData || null);
+            const merged = Object.assign({}, qAcc, { username: cRes.username || qAcc.username, saveData: cloudSave, _fromCloud: hasCloudKeys });
+            accounts[mode] = merged;
+            try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+            enterAuthenticatedSession(merged, `👑 Logged in as ${merged.username}!`);
+            return;
+          }
+          enterAuthenticatedSession(qAcc, `👑 Logged in as ${qAcc.username}!`);
+        }).catch(() => {
+          enterAuthenticatedSession(qAcc, `👑 Logged in as ${qAcc.username}!`);
+        });
+      } else {
+        enterAuthenticatedSession(qAcc, `👑 Logged in as ${qAcc.username}!`);
+      }
+    }
     return;
   }
   if (!state.isLoggedIn && !action) {
@@ -7395,7 +7606,30 @@ function initAccountAndLoginSystem(action, mode) {
     const firstAcc = savedList.length === 1 ? accounts[savedList[0]] : null;
     const autoKey = (sessKey && accounts[sessKey] && typeof accounts[sessKey] === 'object') ? sessKey : (firstAcc && typeof firstAcc === 'object' && !firstAcc.password && firstAcc.saveData ? savedList[0] : '');
     if (autoKey) {
-      enterAuthenticatedSession(accounts[autoKey], `👑 Welcome back to RuneStone, ${accounts[autoKey].username}!`);
+      const autoAcc = accounts[autoKey];
+      const hasCloudWorker = typeof window.getRuneStoneWorkerHttpBase === 'function' && Boolean(window.getRuneStoneWorkerHttpBase());
+      if (hasCloudWorker && typeof window.cloudAuthLoginOrRegister === 'function') {
+        window.cloudAuthLoginOrRegister(autoAcc.username, autoAcc.password || '', 'login').then((cRes) => {
+          if (cRes && cRes.ok) {
+            if (cRes.sessionToken) {
+              window._rsCloudSessionToken = cRes.sessionToken;
+              try { localStorage.setItem('runestone_cloud_session_token_v1', cRes.sessionToken); } catch (e) {}
+            }
+            const hasCloudKeys = cRes.profile?.save_json && typeof cRes.profile.save_json === 'object' && !Array.isArray(cRes.profile.save_json) && Object.keys(cRes.profile.save_json).length > 0;
+            const cloudSave = hasCloudKeys ? Object.assign({}, cRes.profile.save_json, { savedAt: Date.now() }) : (autoAcc.saveData || null);
+            const mergedAuto = Object.assign({}, autoAcc, { username: cRes.username || autoAcc.username, sessionToken: cRes.sessionToken || autoAcc.sessionToken || window._rsCloudSessionToken || '', saveData: cloudSave, _fromCloud: hasCloudKeys });
+            accounts[autoKey] = mergedAuto;
+            try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+            enterAuthenticatedSession(mergedAuto, `👑 Welcome back to RuneStone, ${mergedAuto.username}!`);
+            return;
+          }
+          enterAuthenticatedSession(autoAcc, `👑 Welcome back to RuneStone, ${autoAcc.username}!`);
+        }).catch(() => {
+          enterAuthenticatedSession(autoAcc, `👑 Welcome back to RuneStone, ${autoAcc.username}!`);
+        });
+        return;
+      }
+      enterAuthenticatedSession(autoAcc, `👑 Welcome back to RuneStone, ${autoAcc.username}!`);
       return;
     }
   }
@@ -7403,29 +7637,33 @@ function initAccountAndLoginSystem(action, mode) {
   if (state.isLoggedIn) return;
   const view = state.loginScreenView || 'title', savedKeys = Object.keys(accounts);
   loginModal.classList.remove('hidden');
-  loginModal.style.cssText = 'position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center, rgba(28,18,22,0.95) 0%, rgba(10,8,12,0.99) 100%);opacity:1;visibility:visible;pointer-events:auto;overflow-y:auto;';
-  loginModal.innerHTML = `<div class="max-w-md w-full flex flex-col items-center space-y-4" style="width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;">
-    <div class="w-full flex items-center justify-between px-2" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 8px;"><div class="text-2xl animate-pulse">🔥</div><div class="text-center"><h1 class="text-2xl sm:text-3xl font-extrabold tracking-widest uppercase osrs-text-yellow">RUNESTONE</h1><div class="text-[10px] mono osrs-text-orange uppercase">2-Bit Ink & Stone Idle MMORPG</div></div><div class="text-2xl animate-pulse">🔥</div></div>
-    <div class="ink-card w-full p-5 border-2 border-[#060408] bg-[#1b1711] shadow-[4px_4px_0_#060408] space-y-4 text-center" style="width:100%;padding:20px;background:#1b1711 !important;background-image:none !important;border:2px solid #060408;box-shadow:4px 4px 0 #060408;color:#f3ead8;text-align:center;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;">
+  loginModal.style.cssText = 'position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 25%, #232d47 0%, #101522 55%, #07090f 100%);opacity:1;visibility:visible;pointer-events:auto;overflow-y:auto;';
+  loginModal.innerHTML = `<div style="width:100%;max-width:480px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:18px;">
+    <div style="width:100%;text-align:center;padding:6px 12px;">
+      <div style="display:inline-block;padding:3px 12px;background:#ffd23f;color:#07090f;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;font-size:11px;font-weight:900;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">INK &amp; STONE IDLE MMORPG</div>
+      <h1 style="margin:0;font-size:clamp(32px,6vw,44px);font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:#ffd23f;text-shadow:3px 3px 0 #07090f,-1px -1px 0 #07090f,1px -1px 0 #07090f,-1px 1px 0 #07090f;">RUNESTONE</h1>
+      <div style="margin-top:4px;font-size:13px;font-weight:600;color:#c6d0e2;">Enter the First Crucible — Calderon Awaits</div>
+    </div>
+    <div style="width:100%;padding:24px;background:linear-gradient(180deg,#1e2638 0%,#141926 100%);border:3px solid #07090f;border-top:5px solid #ffd23f;border-radius:6px;box-shadow:7px 7px 0 #07090f;color:#f6f4ec;text-align:center;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;">
       ${view === 'title' ? `
-        <div class="space-y-1"><div class="text-sm font-extrabold osrs-text-yellow uppercase" style="font-size:15px;font-weight:800;margin-bottom:4px;">Welcome to RuneStone</div><div class="text-[11px] text-amber-100/80" style="font-size:12px;color:#d6c7ae;">Select an option below to enter the First Crucible</div></div>
-        <div class="grid grid-cols-2 gap-3 pt-1" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:4px;">
-          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'create')" class="ink-btn py-3 px-3 font-extrabold text-xs uppercase osrs-text-yellow" style="padding:12px;cursor:pointer;font-weight:800;font-size:12px;">✨ New User<div style="font-size:10px;color:#d6c7ae;font-weight:400;margin-top:3px;">Create Account</div></button>
-          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'login')" class="ink-btn py-3 px-3 font-extrabold text-xs uppercase tab-active" style="padding:12px;cursor:pointer;font-weight:800;font-size:12px;">🗝️ Existing User<div style="font-size:10px;color:#f3ead8;font-weight:400;margin-top:3px;">Log In</div></button>
+        <div><div style="font-size:18px;font-weight:900;color:#ffd23f;text-transform:uppercase;letter-spacing:0.04em;text-shadow:2px 2px 0 #07090f;">Choose Your Path</div><div style="font-size:13px;color:#c6d0e2;margin-top:4px;">Create a fresh adventurer or continue a saved hero.</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'create')" class="ink-btn" style="padding:14px 12px;cursor:pointer;font-weight:900;font-size:14px;color:#ffd23f;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;">✨ New Hero<div style="font-size:11.5px;color:#c6d0e2;font-weight:600;margin-top:4px;text-shadow:none;">Create Account</div></button>
+          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'login')" class="ink-btn tab-active" style="padding:14px 12px;cursor:pointer;font-weight:900;font-size:14px;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;">🗝️ Log In<div style="font-size:11.5px;color:#fff6e5;font-weight:600;margin-top:4px;text-shadow:none;">Existing Account</div></button>
         </div>
-        ${savedKeys.length > 0 ? `<div class="pt-3 border-t border-[#4a4336] space-y-1.5 text-left" style="padding-top:12px;border-top:1px solid #4a4336;display:flex;flex-direction:column;gap:8px;text-align:left;"><div class="text-[10px] font-extrabold uppercase osrs-text-orange text-center" style="font-size:11px;font-weight:800;text-align:center;">⚡ Saved Accounts on This Device:</div><div style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;">${savedKeys.map(k => {
-          const a = accounts[k], cmb = a.saveData?.skills ? 'Saved Character' : 'Unfinished Setup';
-          return `<div style="width:100%;background:#14110c;border:1px solid #5b5243;border-radius:2px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;"><button onclick="initAccountAndLoginSystem('QUICK_LOGIN', '${k}')" style="flex:1;background:transparent;border:0;color:#f3ead8;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;font-size:12px;cursor:pointer;text-align:left;"><span class="osrs-text-yellow" style="font-weight:700;">👑 ${a.username}</span><span class="mono osrs-text-green" style="font-size:11px;">${cmb} ➡️</span></button><button onclick="initAccountAndLoginSystem('DELETE_ACCOUNT', '${k}')" data-tip-title="Delete ${a.username}" data-tip-desc="Permanently removes this saved character from this device." style="padding:8px 10px;background:#3b0d0d;border:0;border-left:1px solid #5b5243;color:#fca5a5;font-size:12px;font-weight:700;cursor:pointer;">🗑️</button></div>`;
+        ${savedKeys.length > 0 ? `<div style="padding-top:14px;border-top:2px solid #2e3852;display:flex;flex-direction:column;gap:8px;text-align:left;"><div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#38bdf8;text-align:center;">⚡ Quick Resume on This Device</div><div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;">${savedKeys.map(k => {
+          const a = accounts[k], cmb = a.saveData?.skills ? 'Ready to Play' : 'Setup Needed';
+          return `<div style="width:100%;background:#111622;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;border-radius:4px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;"><button onclick="initAccountAndLoginSystem('QUICK_LOGIN', '${k}')" style="flex:1;background:transparent;border:0;color:#f6f4ec;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;cursor:pointer;text-align:left;"><span style="font-weight:800;color:#ffd23f;">👑 ${a.username}</span><span class="mono" style="font-size:12px;font-weight:700;color:#2ee59d;">${cmb} →</span></button><button onclick="initAccountAndLoginSystem('DELETE_ACCOUNT', '${k}')" data-tip-title="Delete ${a.username}" data-tip-desc="Permanently removes this saved character from this device." style="padding:11px 12px;background:#451219;border:0;border-left:2px solid #07090f;color:#fca5a5;font-size:13px;font-weight:800;cursor:pointer;">🗑️</button></div>`;
         }).join('')}</div></div>` : ''}
       ` : `
-        <div class="space-y-1"><div class="text-sm font-extrabold osrs-text-yellow uppercase" style="font-size:15px;font-weight:800;">${view === 'create' ? '✨ Create New RuneStone Account' : '🗝️ Existing User Log In'}</div><div id="osrsLoginErrorMsg" style="font-size:11px;font-weight:700;color:#f87171;min-height:16px;"></div></div>
-        <div style="display:flex;flex-direction:column;gap:10px;text-align:left;font-size:12px;">
-          <div><label class="osrs-text-orange" style="display:block;font-size:10px;text-transform:uppercase;font-weight:700;margin-bottom:4px;">Account Username:</label><input id="osrsLoginUserInp" type="text" value="${state.identity.name || ''}" placeholder="Enter Username..." class="osrs-text-yellow mono" style="width:100%;box-sizing:border-box;background:#120f0a;border:1px solid #5b5243;padding:8px 10px;font-weight:700;" /></div>
-          <div><label class="osrs-text-orange" style="display:block;font-size:10px;text-transform:uppercase;font-weight:700;margin-bottom:4px;">Password (Optional):</label><input id="osrsLoginPassInp" type="password" placeholder="Optional PIN / Password..." class="osrs-text-yellow mono" style="width:100%;box-sizing:border-box;background:#120f0a;border:1px solid #5b5243;padding:8px 10px;" /></div>
+        <div><div style="font-size:17px;font-weight:900;color:#ffd23f;text-transform:uppercase;text-shadow:2px 2px 0 #07090f;">${view === 'create' ? '✨ Create New Account' : '🗝️ Sign In to RuneStone'}</div><div id="osrsLoginErrorMsg" style="font-size:12.5px;font-weight:700;color:#f87171;min-height:18px;margin-top:4px;"></div></div>
+        <div style="display:flex;flex-direction:column;gap:12px;text-align:left;">
+          <div><label style="display:block;font-size:12px;text-transform:uppercase;font-weight:800;color:#38bdf8;margin-bottom:5px;letter-spacing:0.04em;">Hero / Account Name</label><input id="osrsLoginUserInp" type="text" value="${state.identity.name || ''}" placeholder="Enter your username..." class="mono" style="width:100%;box-sizing:border-box;background:#0f131f;color:#f6f4ec;border:2.5px solid #07090f;border-radius:4px;padding:10px 12px;font-size:14px;font-weight:700;box-shadow:inset 2px 2px 0 #07090f;" /></div>
+          <div><label style="display:block;font-size:12px;text-transform:uppercase;font-weight:800;color:#38bdf8;margin-bottom:5px;letter-spacing:0.04em;">Password (Optional)</label><input id="osrsLoginPassInp" type="password" placeholder="Leave blank for quick local play..." class="mono" style="width:100%;box-sizing:border-box;background:#0f131f;color:#f6f4ec;border:2.5px solid #07090f;border-radius:4px;padding:10px 12px;font-size:14px;box-shadow:inset 2px 2px 0 #07090f;" /></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:6px;">
-          <button onclick="initAccountAndLoginSystem('SUBMIT_AUTH', '${view}')" class="ink-btn tab-active" style="padding:10px;cursor:pointer;font-weight:800;font-size:12px;">${view === 'create' ? '🔥 Create & Start' : '✅ Log In'}</button>
-          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'title')" class="ink-btn" style="padding:10px;cursor:pointer;font-weight:700;font-size:12px;">Cancel</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:4px;">
+          <button onclick="initAccountAndLoginSystem('SUBMIT_AUTH', '${view}')" class="ink-btn tab-active" style="padding:12px;cursor:pointer;font-weight:900;font-size:13.5px;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;">${view === 'create' ? '🔥 Create & Play' : '✅ Log In'}</button>
+          <button onclick="initAccountAndLoginSystem('SWITCH_VIEW', 'title')" class="ink-btn" style="padding:12px;cursor:pointer;font-weight:800;font-size:13.5px;border:2.5px solid #07090f;box-shadow:3px 3px 0 #07090f;">← Back</button>
         </div>
       `}
     </div>
@@ -7600,7 +7838,9 @@ function syncClassicUiLayout(action, viewportKey) {
     topStoneTabs = document.createElement('div');
     topStoneTabs.id = 'classicTopStoneTabs';
     topStoneTabs.className = 'hidden bg-[#221d15] border-b border-[#4a4336] p-1 grid grid-cols-7 gap-1 flex-shrink-0';
-    bottomDeckWrapper.insertBefore(topStoneTabs, tabContentEl);
+    const _deckAnchor = document.getElementById('stdPopupPanel') || tabContentEl;
+    if (_deckAnchor && _deckAnchor.parentElement === bottomDeckWrapper) bottomDeckWrapper.insertBefore(topStoneTabs, _deckAnchor);
+    else bottomDeckWrapper.appendChild(topStoneTabs);
   } else {
     topStoneTabs.className = 'hidden bg-[#221d15] border-b border-[#4a4336] p-1 grid grid-cols-7 gap-1 flex-shrink-0';
   }
@@ -7688,46 +7928,46 @@ function syncClassicUiLayout(action, viewportKey) {
       if (stdVitalsRow) stdVitalsRow.style.display = 'none';
       if (stdNavBar) stdNavBar.style.display = 'none';
     } else {
-      const savedMenuVh = Number.isFinite(Number(state.stdMenuHeightVh))
-        ? Math.max(14, Math.min(76, Number(state.stdMenuHeightVh)))
-        : Math.max(18, Math.min(68, 86 - (Number(state.stageHeightVh) || 40)));
-      state.stdMenuHeightVh = savedMenuVh;
-      topStageWrapper.className = 'relative w-full flex-1 min-h-[120px] bg-[#120f0b] flex flex-col';
+      topStageWrapper.className = 'relative w-full flex-1 min-h-[160px] bg-[#0d1018] flex flex-col';
       topStageWrapper.style.flex = '1 1 0%';
       topStageWrapper.style.width = '100%';
       topStageWrapper.style.minWidth = '';
       topStageWrapper.style.height = '';
-      topStageWrapper.style.minHeight = '120px';
+      topStageWrapper.style.minHeight = '160px';
       topStageWrapper.style.maxHeight = 'none';
       topStageWrapper.style.borderBottom = '';
-      bottomDeckWrapper.className = 'relative flex-shrink-0 flex flex-col bg-[#14110c] overflow-hidden';
+      bottomDeckWrapper.className = 'relative flex-shrink-0 flex flex-col bg-[#121622]';
       bottomDeckWrapper.style.flex = '0 0 auto';
       bottomDeckWrapper.style.width = '100%';
       bottomDeckWrapper.style.maxWidth = '';
       bottomDeckWrapper.style.height = '';
       const isCol = Boolean(state.stdMenuCollapsed);
-      tabContentEl.className = `overflow-y-auto p-2.5${isCol ? ' std-menu-collapsed' : ''}`;
-      tabContentEl.style.flex = '0 0 auto';
-      tabContentEl.style.height = `${savedMenuVh}vh`;
-      tabContentEl.style.minHeight = '96px';
-      tabContentEl.style.maxHeight = '76vh';
-
+      const popupPanel = document.getElementById('stdPopupPanel');
       const stdDrawerHeader = document.getElementById('stdDrawerHeader');
-      if (stdDrawerHeader) {
-        stdDrawerHeader.classList.toggle('hidden', isCol);
-        stdDrawerHeader.style.display = isCol ? 'none' : 'flex';
-        if (stdDrawerHeader.nextElementSibling !== tabContentEl) {
-          bottomDeckWrapper.insertBefore(stdDrawerHeader, tabContentEl);
+      if (popupPanel) {
+        tabContentEl.className = 'flex-1 min-h-0 overflow-y-auto p-3';
+        tabContentEl.style.flex = '1 1 0%';
+        tabContentEl.style.height = '';
+        tabContentEl.style.minHeight = '0';
+        tabContentEl.style.maxHeight = '';
+        if (tabContentEl.parentElement !== popupPanel) popupPanel.appendChild(tabContentEl);
+        if (stdDrawerHeader) {
+          stdDrawerHeader.classList.remove('hidden');
+          stdDrawerHeader.style.display = 'flex';
+          if (stdDrawerHeader.parentElement !== popupPanel) popupPanel.insertBefore(stdDrawerHeader, tabContentEl);
         }
-      }
-      if (stdMenuResizeHandle) {
-        stdMenuResizeHandle.style.display = 'flex';
-        stdMenuResizeHandle.classList.toggle('collapsed', isCol);
-        stdMenuResizeHandle.title = isCol ? 'Double-tap or drag up to expand menu' : 'Drag to resize • Double-tap to collapse menu';
-        const anchorEl = stdDrawerHeader || tabContentEl;
-        if (stdMenuResizeHandle.nextElementSibling !== anchorEl) {
-          bottomDeckWrapper.insertBefore(stdMenuResizeHandle, anchorEl);
+        if (stdMenuResizeHandle) {
+          stdMenuResizeHandle.style.display = 'flex';
+          stdMenuResizeHandle.classList.remove('collapsed');
+          stdMenuResizeHandle.title = 'Drag to resize • Double-tap to close pop-up';
+          if (stdMenuResizeHandle.parentElement !== popupPanel) popupPanel.insertBefore(stdMenuResizeHandle, stdDrawerHeader || tabContentEl);
         }
+        popupPanel.classList.toggle('std-menu-collapsed', isCol);
+        if (typeof applyStandardPopupGeometry === 'function') {
+          applyStandardPopupGeometry(state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map'));
+        }
+      } else {
+        tabContentEl.className = `overflow-y-auto p-2.5${isCol ? ' std-menu-collapsed' : ''}`;
       }
       if (stdNavBar && bottomDeckWrapper.lastElementChild !== stdNavBar) {
         const ccMod = document.getElementById('charCreationModal');
@@ -7837,95 +8077,110 @@ function initUiResizerAndBackdropClickEngine() {
     });
   }
 
-  if (stdMenuResizeHandle && tabContentEl && !stdMenuResizeHandle._rsDragBound) {
-    stdMenuResizeHandle._rsDragBound = true;
-    let isDraggingMenu = false;
-    let activePointerId = null;
-    let dragStartY = 0;
-    let didDragMove = false;
-    let lastTapAt = 0;
-    let lastRawMenuPx = 200;
+  const popupPanelEl = document.getElementById('stdPopupPanel');
+  if (popupPanelEl && !popupPanelEl._rsPopupResizeBound) {
+    popupPanelEl._rsPopupResizeBound = true;
+    let dragMode = null, activePointerId = null, activeHandleEl = null;
+    let startX = 0, startY = 0, startW = 520, startH = 420, didDragMove = false, lastTapAt = 0;
+    const getEffTabId = () => (state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map'));
 
-    const applyMenuDragY = (clientY) => {
-      const vpH = Math.max(360, window.innerHeight || document.documentElement.clientHeight || 600);
-      const drawerHdr = document.getElementById('stdDrawerHeader');
-      const hdrH = (drawerHdr && drawerHdr.style.display !== 'none' && !drawerHdr.classList.contains('hidden')) ? drawerHdr.offsetHeight : 32;
-      const navH = (stdNavBar && stdNavBar.style.display !== 'none') ? stdNavBar.offsetHeight : 0;
-      const handleH = stdMenuResizeHandle.offsetHeight || 14;
-      const vitalsH = (stdVitalsRow && stdVitalsRow.style.display !== 'none') ? stdVitalsRow.offsetHeight : 0;
-      const minStagePx = Math.max(120, vitalsH + 88);
-      const maxMenuPx = Math.max(110, vpH - minStagePx - hdrH - navH - handleH);
-      const rawMenuPx = vpH - clientY - hdrH - navH - Math.round(handleH * 0.5);
-      lastRawMenuPx = rawMenuPx;
-      if (state.stdMenuCollapsed && rawMenuPx > 54) {
-        state.stdMenuCollapsed = false;
-        tabContentEl.classList.remove('std-menu-collapsed');
-        stdMenuResizeHandle.classList.remove('collapsed');
-        if (drawerHdr) { drawerHdr.classList.remove('hidden'); drawerHdr.style.display = 'flex'; }
-        if (stdNavBar) stdNavBar.classList.remove('drawer-collapsed');
-        const colBtn = document.getElementById('stdCollapseToggleBtn');
-        if (colBtn) colBtn.textContent = '▾';
-      }
-      const clampedPx = Math.max(96, Math.min(maxMenuPx, rawMenuPx));
-      const menuVh = +((clampedPx / vpH) * 100).toFixed(1);
-      state.stdMenuHeightVh = menuVh;
-      state.stageHeightVh = Math.max(16, Math.min(80, +(100 - menuVh - ((superH + navH + handleH) / vpH) * 100).toFixed(1)));
-      tabContentEl.style.height = `${menuVh}vh`;
-      if (typeof resizeStageCanvas === 'function') resizeStageCanvas();
-    };
-
-    const stopDrag = (e) => {
-      if (!isDraggingMenu) return;
-      const wasMove = didDragMove;
-      isDraggingMenu = false;
-      activePointerId = null;
-      didDragMove = false;
-      stdMenuResizeHandle.classList.remove('dragging');
-      tabContentEl.classList.remove('dragging-menu');
-      document.body.style.cursor = '';
-      if (!wasMove && e && e.type === 'pointerup') {
-        const now = Date.now();
-        if (now - lastTapAt <= 320) {
-          lastTapAt = 0;
-          setStandardMenuCollapsed(!state.stdMenuCollapsed);
-          return;
-        }
-        lastTapAt = now;
-        return;
-      }
-      if (wasMove && lastRawMenuPx < 54) {
-        setStandardMenuCollapsed(true);
-        return;
-      }
-      if (typeof resizeStageCanvas === 'function') resizeStageCanvas();
-      saveGameStateToStorage(true);
-    };
-
-    stdMenuResizeHandle.addEventListener('pointerdown', (e) => {
+    const beginResize = (mode, handleEl, e) => {
       if (state.classicUiMode || !state.charCreated) return;
-      isDraggingMenu = true;
-      activePointerId = e.pointerId;
-      dragStartY = e.clientY;
-      didDragMove = false;
-      lastRawMenuPx = state.stdMenuCollapsed ? 0 : (tabContentEl.offsetHeight || 200);
-      stdMenuResizeHandle.classList.add('dragging');
-      tabContentEl.classList.add('dragging-menu');
-      document.body.style.cursor = 'ns-resize';
-      try { stdMenuResizeHandle.setPointerCapture(e.pointerId); } catch (_) {}
+      const rect = popupPanelEl.getBoundingClientRect();
+      dragMode = mode; activeHandleEl = handleEl; activePointerId = e.pointerId;
+      startX = e.clientX; startY = e.clientY; startW = rect.width || 520; startH = rect.height || 400; didDragMove = false;
+      popupPanelEl.classList.add('dragging-menu');
+      if (handleEl) handleEl.classList.add('dragging');
+      document.body.style.cursor = mode === 'top' ? 'ns-resize' : (mode === 'left' || mode === 'right' ? 'ew-resize' : (mode === 'tl' ? 'nwse-resize' : 'nesw-resize'));
+      try { if (handleEl) handleEl.setPointerCapture(e.pointerId); } catch (_) {}
       e.preventDefault();
-    });
+    };
 
-    stdMenuResizeHandle.addEventListener('pointermove', (e) => {
-      if (!isDraggingMenu || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-      if (state.classicUiMode || !state.charCreated) { stopDrag(); return; }
-      if (!didDragMove && Math.abs(e.clientY - dragStartY) < 6) return;
+    const moveResize = (e) => {
+      if (!dragMode || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      if (state.classicUiMode || !state.charCreated) { endResize(); return; }
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (!didDragMove && Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
       didDragMove = true;
-      applyMenuDragY(e.clientY);
+      const vpW = Math.max(320, window.innerWidth || 1024), vpH = Math.max(360, window.innerHeight || 720);
+      const navH = (stdNavBar && stdNavBar.style.display !== 'none') ? stdNavBar.offsetHeight : 46;
+      const tabId = getEffTabId();
+      if (!state.stdTabPrefs || typeof state.stdTabPrefs !== 'object') state.stdTabPrefs = {};
+      const cur = Object.assign({}, getDefaultStdTabPopupPref(tabId), state.stdTabPrefs[tabId] || {});
+      if (dragMode === 'top' || dragMode === 'tl' || dragMode === 'tr') {
+        const nextH = Math.max(190, Math.min(Math.max(220, vpH - navH - 72), startH - dy));
+        cur.hVh = +((nextH / vpH) * 100).toFixed(1);
+        popupPanelEl.style.height = `${nextH}px`;
+      }
+      if (vpW > 768 && (dragMode === 'left' || dragMode === 'right' || dragMode === 'tl' || dragMode === 'tr')) {
+        const mult = (cur.dock || 'right') === 'center' ? 2 : 1;
+        const deltaW = (dragMode === 'left' || dragMode === 'tl') ? (-dx * mult) : (dx * mult);
+        const nextW = Math.max(320, Math.min(Math.max(340, vpW - 24), Math.round(startW + deltaW)));
+        cur.wPx = nextW;
+        popupPanelEl.style.width = `${nextW}px`;
+        const prevPaneSize = popupPanelEl.dataset.paneSize || '';
+        const nextPaneSize = nextW < 460 ? 'compact' : (nextW < 720 ? 'narrow' : 'wide');
+        popupPanelEl.dataset.paneSize = nextPaneSize;
+        if (tabContentEl) tabContentEl.dataset.paneSize = nextPaneSize;
+        if (typeof renderStandardSuperTabs === 'function') renderStandardSuperTabs(tabId);
+        if (prevPaneSize !== nextPaneSize && typeof window.syncStandardNavBarSizing === 'function') {
+          window.syncStandardNavBarSizing();
+        }
+      }
+      state.stdTabPrefs[tabId] = cur;
       e.preventDefault();
-    });
+    };
 
-    stdMenuResizeHandle.addEventListener('pointerup', stopDrag);
-    stdMenuResizeHandle.addEventListener('pointercancel', stopDrag);
+    const endResize = (e) => {
+      if (!dragMode) return;
+      const wasMove = didDragMove, wasTop = dragMode === 'top';
+      const relEl = activeHandleEl, relPid = activePointerId;
+      dragMode = null; activePointerId = null; didDragMove = false;
+      popupPanelEl.classList.remove('dragging-menu');
+      if (relEl) {
+        relEl.classList.remove('dragging');
+        try { if (relPid !== null && relEl.hasPointerCapture(relPid)) relEl.releasePointerCapture(relPid); } catch (_) {}
+      }
+      activeHandleEl = null; document.body.style.cursor = '';
+      if (!wasMove && wasTop && e && e.type === 'pointerup') {
+        const now = Date.now();
+        if (now - lastTapAt <= 320) { lastTapAt = 0; setStandardMenuCollapsed(true); return; }
+        lastTapAt = now; return;
+      }
+      if (wasMove) {
+        if (wasTop && popupPanelEl.getBoundingClientRect().height < 195 && (e?.clientY || 0) > window.innerHeight - 130) {
+          const tabId = getEffTabId();
+          const vpH = Math.max(360, window.innerHeight || 720);
+          if (!state.stdTabPrefs || typeof state.stdTabPrefs !== 'object') state.stdTabPrefs = {};
+          const cur = Object.assign({}, getDefaultStdTabPopupPref(tabId), state.stdTabPrefs[tabId] || {});
+          cur.hVh = +((Math.max(220, startH) / vpH) * 100).toFixed(1);
+          state.stdTabPrefs[tabId] = cur;
+          setStandardMenuCollapsed(true); return;
+        }
+        saveGameStateToStorage(true);
+      }
+    };
+
+    const bindH = (el, mode) => {
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => beginResize(mode, el, e));
+      el.addEventListener('pointermove', moveResize);
+      el.addEventListener('pointerup', endResize);
+      el.addEventListener('pointercancel', endResize);
+    };
+    bindH(stdMenuResizeHandle, 'top');
+    bindH(document.getElementById('stdPopupEdgeL'), 'left');
+    bindH(document.getElementById('stdPopupEdgeR'), 'right');
+    bindH(document.getElementById('stdPopupCornerTL'), 'tl');
+    bindH(document.getElementById('stdPopupCornerTR'), 'tr');
+    window.addEventListener('resize', () => {
+      if (typeof state !== 'undefined' && !state.classicUiMode && state.charCreated && typeof applyStandardPopupGeometry === 'function') {
+        applyStandardPopupGeometry(getEffTabId());
+      }
+      if (typeof window.syncStandardNavBarSizing === 'function') {
+        window.syncStandardNavBarSizing();
+      }
+    });
   }
 
   if (!window._rsUiEnhancementsBound) {
@@ -10332,7 +10587,12 @@ function startFriendlyRoomDuel(playerName, isHostOverride) {
   renderOsrsDuelRulesModal();
 }
 
-function enterDungeonFromLobbyGate() {
+function enterDungeonFromLobbyGate(immediate = false) {
+  const pt = state.stage?.playerTile;
+  if (!immediate && state.stage?.mode === 'dungeon_lobby' && pt && Math.hypot(pt.x - 24.5, pt.y - 10.0) > 1.45 && typeof window.queueWalkToOverworldInteractive === 'function') {
+    window.queueWalkToOverworldInteractive(24.5, 10.0, 'enter_dungeon_lobby_gate', 'lobby_gate');
+    return;
+  }
   if (window._rsAgiStepTimer) { clearTimeout(window._rsAgiStepTimer); window._rsAgiStepTimer = null; }
   state.stage.rooftopAutoLap = false;
   state.stage.onRooftop = false;
@@ -10428,9 +10688,15 @@ function initLocalSocialAndLobbyEngine() {
     if (hitNpc) { showToast('⚠️ You can only duel real Players, not NPCs!', 'border-rose-500'); return; }
     return fn.apply(this, arguments);
   };
-  window.openArtisanStationFromWorld = function openArtisanStationFromWorld(stationId, gx, gy, lbl, salvageMode = false) {
+  window.openArtisanStationFromWorld = function openArtisanStationFromWorld(stationId, gx, gy, lbl, salvageMode = false, immediate = false) {
+    const pt = state.stage?.playerTile;
+    const ax = gx, ay = +(gy + 1.0).toFixed(2);
+    if (!immediate && pt && Math.hypot(pt.x - ax, pt.y - ay) > 1.45 && typeof window.queueWalkToOverworldInteractive === 'function') {
+      state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.spawnerProgressSec = 0;
+      window.queueWalkToOverworldInteractive(ax, ay, 'open_artisan_station', stationId, { gx, gy, lbl, salvageMode: Boolean(salvageMode) });
+      return;
+    }
     state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.spawnerProgressSec = 0;
-    state.stage.playerTile.tx = gx; state.stage.playerTile.ty = +(gy + 1.0).toFixed(2);
     state.bagBankMode = false; state.bagArtisanMode = !salvageMode; state.bagSalvageMode = Boolean(salvageMode);
     if (state.classicUiMode) { state.classicRightTab = 'bag'; state.classicBagSubView = 'bag'; renderActiveTab(); }
     else switchMainTab('bag');
@@ -10442,30 +10708,50 @@ function initLocalSocialAndLobbyEngine() {
   window.sendLocalTradeRequest = sendLocalTradeRequest; window.sendLocalDuelRequest = guardNoNpcDuel(sendLocalDuelRequest);
   window.startFriendlyRoomDuel = guardNoNpcDuel(startFriendlyRoomDuel); window.enterDungeonFromLobbyGate = enterDungeonFromLobbyGate;
 
-  if (typeof canvas !== 'undefined' && canvas && !canvas._rsOverworldContextV5Bound) {
-    canvas._rsOverworldContextV5Bound = true; canvas._rsOverworldContextV4Bound = true;
-    canvas.addEventListener('contextmenu', (e) => {
+  const _ctxTargets = [];
+  if (typeof canvas !== 'undefined' && canvas) _ctxTargets.push(canvas);
+  if (typeof document !== 'undefined') {
+    const _domStageCnv = document.getElementById('stageCanvas');
+    if (_domStageCnv && !_ctxTargets.includes(_domStageCnv)) _ctxTargets.push(_domStageCnv);
+  }
+  _ctxTargets.forEach((_ctxCnv) => {
+    if (!_ctxCnv || _ctxCnv._rsOverworldContextV5Bound) return;
+    _ctxCnv._rsOverworldContextV5Bound = true; _ctxCnv._rsOverworldContextV4Bound = true;
+    _ctxCnv.addEventListener('contextmenu', (e) => {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!state.charCreated) return;
-      const rect = canvas.getBoundingClientRect(), rawMx = e.clientX - rect.left, rawMy = e.clientY - rect.top;
-      const scaleX = rect.width > 0 ? (canvas.width / rect.width) : 1, scaleY = rect.height > 0 ? (canvas.height / rect.height) : 1;
+      const activeCnv = (e.currentTarget && e.currentTarget.getBoundingClientRect) ? e.currentTarget : canvas;
+      const rect = activeCnv.getBoundingClientRect(), rawMx = e.clientX - rect.left, rawMy = e.clientY - rect.top;
+      if (!state?.charCreated) {
+        const menu = document.getElementById('osrsContextMenu');
+        if (menu) {
+          menu.style.left = `${Math.min(rect.width - 185, Math.max(6, rawMx))}px`;
+          menu.style.top = `${Math.min(rect.height - 120, Math.max(6, rawMy))}px`;
+          menu.innerHTML = `<div class="osrs-context-header">Choose Option</div><div class="osrs-context-item" onclick="hideContextMenu()">Cancel</div>`;
+          menu.style.display = 'block';
+          menu.classList.remove('hidden');
+        }
+        return;
+      }
+      const scaleX = rect.width > 0 ? (activeCnv.width / rect.width) : 1, scaleY = rect.height > 0 ? (activeCnv.height / rect.height) : 1;
       const coords = screenToGridCoords(rawMx * scaleX, rawMy * scaleY), zoom = Math.max(0.55, Math.min(2.25, state.stage.zoom || 1.0));
-      const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom;
+      const mx = activeCnv.width * 0.50 + (rawMx * scaleX - activeCnv.width * 0.50) / zoom, my = activeCnv.height * 0.54 + (rawMy * scaleY - activeCnv.height * 0.54) / zoom;
       const api3d = window.RS25D, ptRef = state.stage?.playerTile || { x: 18, y: 10 };
       const hit3dOr2d = (gx, gy, radiusPx, yTop) => {
-        const hw = radiusPx <= 40 ? 0.56 : radiusPx <= 44 ? 0.68 : radiusPx <= 48 ? 0.85 : 1.12;
+        const hw = radiusPx <= 40 ? 0.44 : radiusPx <= 44 ? 0.56 : radiusPx <= 48 ? 0.72 : 0.96;
         return typeof window.hitTestStageEntity3D === 'function'
-          ? window.hitTestStageEntity3D(e.clientX, e.clientY, gx, gy, hw, yTop ?? 1.5, 3)
+          ? window.hitTestStageEntity3D(e.clientX, e.clientY, gx, gy, hw, yTop ?? 1.5, 0)
           : false;
       };
       const mode = state.stage.mode;
       let clickedActor = null;
       getRoomOtherPlayers().forEach((pl) => { if (hit3dOr2d(pl.gx, pl.gy, 42, 1.5)) clickedActor = pl; });
       const clickedSelf = !clickedActor && hit3dOr2d(ptRef.x, ptRef.y, 38, 1.5);
-      let html = `<div class="osrs-context-header">Choose Option</div>`;
+      const safeWalkX = Number.isFinite(coords?.gx) ? coords.gx.toFixed(2) : '52.00';
+      const safeWalkY = Number.isFinite(coords?.gy) ? coords.gy.toFixed(2) : '64.00';
+      let html = `<div class="osrs-context-header">Choose Option</div><div class="osrs-context-item" onclick="hideContextMenu(); if(typeof walkHereFromContext==='function'){walkHereFromContext(${safeWalkX},${safeWalkY});}else if(state?.stage?.playerTile){state.followingActorName=null;state.stage.playerTile.tx=${safeWalkX};state.stage.playerTile.ty=${safeWalkY};}">Walk here</div>`;
       if (typeof window.getStageBuildingSignposts === 'function') {
         window.getStageBuildingSignposts().forEach((sg) => {
-          if (hit3dOr2d(sg.gx, sg.gy, 44, 2.4)) html += `<div class="osrs-context-item" onclick="hideContextMenu(); openBuildingSignpostModal('${sg.id}')">Read <span class="text-[#00ff80]">${sg.shortLbl} Signpost</span></div>`;
+          if (hit3dOr2d(sg.gx, sg.gy, 44, 2.4)) html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${sg.gx}, ${(sg.gy + 0.9).toFixed(2)}, 'open_signpost', '${sg.id}')">Read <span class="text-[#00ff80]">${sg.shortLbl} Signpost</span></div>`;
         });
       }
       const appendCourseCtx = (crs) => {
@@ -10504,14 +10790,14 @@ function initLocalSocialAndLobbyEngine() {
       } else if (mode === 'home' || mode === 'town' || mode === 'town_idle_skip') {
         const rId = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag', rLayout = window.syncReachStationLayout(rId);
         (rLayout?.portals || []).forEach((prt) => {
-          if (prt.walkIn || prt.kind === 'guild_hall' || !hit3dOr2d(prt.gx, prt.gy, prt.kind === 'artisan_station' ? 42 : 46, prt.kind === 'artisan_station' ? 1.4 : 2.0)) return;
+          if (prt.walkIn || !hit3dOr2d(prt.gx, prt.gy, prt.kind === 'artisan_station' ? 42 : 46, prt.kind === 'artisan_station' ? 1.4 : 2.0)) return;
           if (prt.kind === 'artisan_station') {
             const safeLbl = String(prt.shortLbl || prt.lbl || 'Artisan Station').replace(/[\x27\x22<>]/g, '');
             html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.openArtisanStationFromWorld('${prt.id}', ${prt.gx}, ${prt.gy}, '${safeLbl}', false)">Use <span class="text-[#ffff00]">${safeLbl}</span></div>`;
             html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.openArtisanStationFromWorld('${prt.id}', ${prt.gx}, ${prt.gy}, '${safeLbl}', true)">Salvage <span class="text-[#00ff80]">${safeLbl}</span></div>`;
             return;
           }
-          const pAct = prt.kind === 'calderon_gate' || prt.kind === 'reach_gate' ? 'enter_wilds' : prt.kind === 'guild_door' ? 'enter_guild' : prt.kind === 'ge' ? 'open_ge' : 'open_bank';
+          const pAct = prt.kind === 'calderon_gate' || prt.kind === 'reach_gate' ? 'enter_wilds' : (prt.kind === 'guild_door' || prt.kind === 'guild_hall') ? 'enter_guild' : prt.kind === 'ge' ? 'open_ge' : 'open_bank';
           html += `<div class="osrs-context-item" onclick="triggerContextPortal('${pAct}', '${prt.guildId || prt.id}', ${prt.gx}, ${prt.gy}, ${prt.wildsX || 18}, ${prt.wildsY || 13})"><span class="text-[#ffff00]">${prt.optLbl || prt.lbl}</span></div>`;
         });
         appendCourseCtx(rLayout?.rooftops);
@@ -10575,10 +10861,10 @@ function initLocalSocialAndLobbyEngine() {
       if (menu) {
         menu.style.left = `${Math.min(rect.width - 220, Math.max(6, rawMx))}px`;
         menu.style.top = `${Math.min(rect.height - 190, Math.max(6, rawMy))}px`;
-        menu.innerHTML = html; menu.classList.remove('hidden');
+        menu.innerHTML = html; menu.style.display = 'block'; menu.classList.remove('hidden');
       }
     }, true);
-  }
+  });
   if (typeof state !== 'undefined') window.state = state;
   if (!window.getStageBuildingSignposts) {
     window.getStageBuildingSignposts = function () {
@@ -10587,7 +10873,7 @@ function initLocalSocialAndLobbyEngine() {
       const listInside = (b) => npcs.filter(n => Math.abs(n.gx - b.gx) <= (b.wTiles || 8) * 0.55 && Math.abs(n.gy - b.gy) <= (b.dTiles || 5) * 0.55).map(n => `${n.name} — ${n.svcLbl || n.role || 'Steward'}`);
       if (m === 'calderon' || ((m === 'town' || m === 'town_idle_skip') && state.stage.kingdomId === 'calderon')) {
         const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [], out = [];
-        const spots = { basilica_threshold: [52.5, 57.4, 48.0, 51.0, ['Basilica Crypt Stairwell -> Dark Brethren & 16 Prince Shrines']], calderon_slayer_hall: [54.5, 74.6, 48.0, 81.0, ['Slayer Contracts, 16 Crucible Rites & Frontier Gate Rumors']], velvet_veil_brothel: [77.5, 74.6, 83.0, 81.0, ['24h Vitality Suites & Live House Roulette Tables (#1 & #2)']] };
+        const spots = { basilica_threshold: [52.5, 57.4, 44.5, 44.5, ['Arch-Prelate Vaelen — Pantheon Vows & Wayshrines', 'Basilica Crypt Stairwell -> Dark Brethren & 16 Prince Shrines']], calderon_slayer_hall: [54.5, 74.6, 44.5, 86.5, ['Slayer Contracts, 16 Crucible Rites & Cinder-Cask Bar', '24h Velvet Canopy Suites & Hans Casino (Poker, Blackjack, Roulette)']], calderon_clan_citadel: [77.5, 74.6, 86.5, 86.5, ['Clan Tributes, Clan Boss Rallies & Sovereign War Table']] };
         lms.forEach((b) => {
           const sp = spots[b.id]; if (!sp) return;
           out.push({ id: 'sign_' + b.id, kind: 'building_sign', gx: sp[0], gy: sp[1], walkX: sp[2], walkY: sp[3], title: b.lbl, shortLbl: b.shortLbl || b.lbl, desc: b.desc || '', services: [...listInside(b), ...sp[4]] });
@@ -11054,7 +11340,7 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
       }
       const infoNow = resolveActiveCourse(), f0Now = infoNow.course?.obstacles?.[0];
       const dist = Math.hypot(pt.x - pi.gx, pt.y - pi.gy), distF0 = (pi.actionKind === 'rooftop_obs' && f0Now) ? Math.hypot(pt.x - f0Now.gx, pt.y - f0Now.gy) : dist;
-      const trigR = pi.actionKind === 'rooftop_obs' ? 3.65 : 2.45;
+      const trigR = pi.actionKind === 'rooftop_obs' ? 3.65 : 1.45;
       if (pi.actionKind === 'rooftop_obs') {
         if (pi._mvX === undefined || Math.hypot(pt.x - pi._mvX, pt.y - pi._mvY) > 0.14) { pi._mvX = pt.x; pi._mvY = pt.y; pi._mvMs = nowMs; if (pi._rerouting && Math.hypot(pt.x - pt.tx, pt.y - pt.ty) < 0.65) { pi._rerouting = false; pt._walkPath = null; pt._pathTx = -999; pt.tx = pi.gx; pt.ty = pi.gy; } }
         else if (nowMs - (pi._mvMs || pi.queuedMs) > 1050) {
@@ -11108,8 +11394,8 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
     }
     if (window._rsAgiStepTimer) { clearTimeout(window._rsAgiStepTimer); window._rsAgiStepTimer = null; }
     state.stage.rooftopAutoLap = false; state.stage._agiAutoSynced = false; state.stage._agiAnim = null;
-    if (Math.hypot(pt.x - gx, pt.y - gy) <= 2.55) { state.stage.pendingInteraction = null; executeOverworldPortalOrCourseAction(kind, tgtId, Object.assign(eObj, { immediate: true })); return; }
-    state.followingActorName = null; pt._walkPath = null; pt._pathTx = -999; pt.tx = gx; pt.ty = gy; state.stage.pendingInteraction = { gx, gy, actionKind: kind, targetId: tgtId, queuedMs: performance.now(), extra: eObj };
+    if (Math.hypot(pt.x - gx, pt.y - gy) <= 1.45) { state.stage.pendingInteraction = null; executeOverworldPortalOrCourseAction(kind, tgtId, Object.assign(eObj, { immediate: true })); return; }
+    state.followingActorName = null; pt._walkPath = null; pt._pathTx = -999; pt._pathTy = -999; pt.tx = gx; pt.ty = gy; state.stage.pendingInteraction = { gx, gy, actionKind: kind, targetId: tgtId, queuedMs: performance.now(), extra: eObj };
   };
   if (actionKind === 'init_watcher') return;
   const opts = extra || {};
@@ -11120,6 +11406,37 @@ function executeOverworldPortalOrCourseAction(actionKind, targetId, extra) {
   }
   if (actionKind !== 'rooftop_obs') { if (window._rsAgiStepTimer) { clearTimeout(window._rsAgiStepTimer); window._rsAgiStepTimer = null; } state.agilityAutoRun = false; state.stage.onRooftop = false; state.stage.rooftopElevY = 0; state.stage._agiAnim = null; state.stage._agiAutoSynced = false; state.stage.pendingInteraction = null; }
   if (actionKind === 'walk_into_building') { state.stage.focusedNodeId = ''; if (Number.isFinite(opts.insideX) && Number.isFinite(opts.insideY)) { state.stage.playerTile.tx = opts.insideX; state.stage.playerTile.ty = opts.insideY; } updateHud(); return; }
+  if (actionKind === 'open_signpost') { if (typeof window.openBuildingSignpostModal === 'function') window.openBuildingSignpostModal(targetId); return; }
+  if (actionKind === 'open_roulette') { if (typeof openVelvetRouletteModal === 'function') openVelvetRouletteModal(Number(targetId) || 1); return; }
+  if (actionKind === 'open_blackjack') { if (typeof openLodgeBlackjackModal === 'function') openLodgeBlackjackModal(); return; }
+  if (actionKind === 'open_poker') { if (typeof openLodgePokerModal === 'function') openLodgePokerModal(Number(targetId) || 1); return; }
+  if (actionKind === 'sit_lodge_seat') {
+    const sid = String(targetId || 'lodge_seat');
+    const pkSeatMatch = sid.match(/^lodge_poker_(\d+)_seat_(\d)$/);
+    if (pkSeatMatch) window._rsActivePokerTable = Number(pkSeatMatch[1]) || 1;
+    if (state.stage?.playerTile) {
+      state.stage.playerTile.movePath = null;
+      state.stage.playerTile._walkPath = null;
+      if (Number.isFinite(opts.gx)) state.stage.playerTile.x = state.stage.playerTile.tx = opts.gx;
+      if (Number.isFinite(opts.gy)) state.stage.playerTile.y = state.stage.playerTile.ty = opts.gy;
+      if (Number.isFinite(opts.faceYaw)) state.stage.playerTile.facingYaw = opts.faceYaw;
+      state.stage.playerTile.seatedAt = sid;
+      state.stage.playerTile.seatType = opts.seatType || (sid.includes('stool') ? 'stool' : 'chair');
+    }
+    showToast(`💺 Seated on ${opts.lbl || 'Bar Stool'}. Click any tile or move to stand up.`, 'border-amber-400');
+    return;
+  }
+  if (actionKind === 'talk_npc') { if (typeof openTownNpcDialogueModal === 'function') openTownNpcDialogueModal(targetId, 0, true); return; }
+  if (actionKind === 'open_banker') { if (typeof clickBankerNpcDirect === 'function') clickBankerNpcDirect(targetId, true); return; }
+  if (actionKind === 'open_artisan_station') { if (typeof window.openArtisanStationFromWorld === 'function') window.openArtisanStationFromWorld(targetId, opts.gx, opts.gy, opts.lbl, Boolean(opts.salvageMode), true); return; }
+  if (actionKind === 'commune_shrine') { if (typeof interactDarkBrethrenPrinceShrine === 'function') interactDarkBrethrenPrinceShrine(targetId, true); return; }
+  if (actionKind === 'enter_dungeon_lobby_gate') { if (typeof enterDungeonFromLobbyGate === 'function') enterDungeonFromLobbyGate(true); return; }
+  if (actionKind === 'talk_guild_npc') {
+    state.questMainView = 'guilds'; state.questHubCard = 'guild_' + targetId; state.questSubTab = targetId;
+    if (state.classicUiMode) syncClassicUiLayout('OPEN_VIEWPORT', 'quests_full'); else switchMainTab('quests');
+    showToast(`🏛️ ${opts.npcName || 'Guild Master'}: Opened ${opts.guildName || 'Guild Hall'}!`, 'border-amber-400');
+    updateHud(); return;
+  }
   if (actionKind === 'enter_basilica_crypt') { state.stage.focusedNodeId = ''; state.stage._dbEnteredFrom = 'basilica'; enterGuildHall('dark_brethren'); showToast('🩸 Descended the Basilica Crypt stairs into the Dark Brethren Sanctuary!', 'border-purple-400'); return; }
   if (actionKind === 'enter_wilds') {
     state.stage.rooftopAutoLap = false; state.stage.focusedNodeId = ''; state.stage.activeAbyssalGateId = null; state.stage.mode = 'wilds'; const geoW = getStageMapGeometry('wilds');
@@ -14589,6 +14906,32 @@ function drawInteractiveWorldObject(kind, obj, spos, isFocused, hTier = 1) {
     ctx.fillStyle = '#0f1410';
     for (let gx = -12; gx <= 10; gx += 6) ctx.fillRect(gx, -6, 3, 12);
     drawLabelPill(lbl, -16, '#bef264');
+  } else if (kind === 'roulette_table') {
+    ctx.fillStyle = '#2d1c10'; ctx.fillRect(-22, -13, 44, 18);
+    ctx.fillStyle = '#155e36'; ctx.fillRect(-19, -11, 38, 14);
+    ctx.strokeStyle = '#d4a446'; ctx.lineWidth = 1.5; ctx.strokeRect(-19, -11, 38, 14);
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-9, -4, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, -8, 15, 8);
+    drawLabelPill(lbl || 'Roulette (Hans)', -18, '#34d399');
+  } else if (kind === 'blackjack_table') {
+    ctx.fillStyle = '#2d1c10'; ctx.beginPath(); ctx.ellipse(0, -4, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#155e36'; ctx.beginPath(); ctx.ellipse(0, -4, 17, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.4; ctx.stroke();
+    drawLabelPill(lbl || 'Blackjack (Hans)', -18, '#fde047');
+  } else if (kind === 'poker_table') {
+    const pTid = Number(obj?.tableId) || 1;
+    ctx.fillStyle = '#2d1c10'; ctx.beginPath(); ctx.ellipse(0, -4, 17, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.ellipse(0, -4, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = pTid >= 3 ? '#fef08a' : '#f59e0b'; ctx.lineWidth = 1.3; ctx.stroke();
+    const pipOffsets = pTid >= 3 ? [[-4, -5], [4, -5], [-4, -2], [4, -2]] : (pTid === 2 ? [[-3, -4], [3, -4], [0, -3]] : [[-3, -4], [3, -4]]);
+    ctx.fillStyle = pTid >= 3 ? '#fbbf24' : '#ef4444';
+    pipOffsets.forEach(([pxOff, pyOff]) => { ctx.fillRect(pxOff - 1, pyOff - 1, 2.5, 2.5); });
+    drawLabelPill(lbl || 'Poker Table', -17, '#fbbf24');
+  } else if (kind === 'lodge_seat') {
+    ctx.fillStyle = '#3b2313'; ctx.fillRect(-3, -6, 6, 8);
+    ctx.fillStyle = '#881337'; ctx.beginPath(); ctx.ellipse(0, -7, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.1; ctx.stroke();
   } else {
     const disc = Boolean(obj.discovered);
     ctx.fillStyle = '#1b1e22'; ctx.fillRect(-11, -40, 22, 42);
@@ -16818,17 +17161,34 @@ function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
     return [{ x: tx, y: ty }];
   }
 
-  const stepDist = Math.hypot(tx - sx, ty - sy);
-  const cellSz = stepDist > 48 ? 1.4 : (stepDist > 22 ? 0.75 : 0.45);
+  const rawStepDist = Math.hypot(tx - sx, ty - sy);
+  let goalTx = tx, goalTy = ty;
+  if (rawStepDist > 84) {
+    const segLen = 58;
+    goalTx = sx + ((tx - sx) / rawStepDist) * segLen;
+    goalTy = sy + ((ty - sy) / rawStepDist) * segLen;
+    if (isStageTileBlocked(goalTx, goalTy, planPad)) {
+      let foundSub = false;
+      for (let r = 1; r <= 6 && !foundSub; r++) {
+        for (let a = 0; a < 8; a++) {
+          const ang = a * (Math.PI / 4);
+          const cx = goalTx + Math.cos(ang) * r * 1.5, cy = goalTy + Math.sin(ang) * r * 1.5;
+          if (!isStageTileBlocked(cx, cy, planPad)) { goalTx = cx; goalTy = cy; foundSub = true; break; }
+        }
+      }
+    }
+  }
+  const stepDist = Math.hypot(goalTx - sx, goalTy - sy);
+  const cellSz = stepDist > 48 ? 1.0 : (stepDist > 22 ? 0.65 : 0.45);
   const WCOLS = 96, WROWS = 96, GRID_N = WCOLS * WROWS;
-  const origX = (sx + tx) * 0.5 - (WCOLS * 0.5) * cellSz;
-  const origY = (sy + ty) * 0.5 - (WROWS * 0.5) * cellSz;
+  const origX = (sx + goalTx) * 0.5 - (WCOLS * 0.5) * cellSz;
+  const origY = (sy + goalTy) * 0.5 - (WROWS * 0.5) * cellSz;
   const toC = (v) => Math.max(1, Math.min(WCOLS - 2, Math.round((v - origX) / cellSz)));
   const toR = (v) => Math.max(1, Math.min(WROWS - 2, Math.round((v - origY) / cellSz)));
   const toX = (c) => origX + c * cellSz;
   const toY = (r) => origY + r * cellSz;
 
-  const sc = toC(sx), sr = toR(sy), gc = toC(tx), gr = toR(ty);
+  const sc = toC(sx), sr = toR(sy), gc = toC(goalTx), gr = toR(goalTy);
   let scratch = window._rsAStarScratch;
   if (!scratch || !scratch.seenStamp || scratch.gScore.length !== GRID_N) {
     scratch = window._rsAStarScratch = {
@@ -16904,8 +17264,8 @@ function computeStageWalkPath(sx, sy, rawTx, rawTy, extraPad = 0) {
   let bestKey = startKey, bestH = octile(sc, sr), iter = 0, reachedGoal = false;
   hPush(startKey, bestH);
 
-  while (heapLen > 0 && iter++ < 2200) {
-    if ((iter & 3) === 0 && (performance.now() - _t0) > 4.5) break;
+  while (heapLen > 0 && iter++ < 3200) {
+    if ((iter & 7) === 0 && (performance.now() - _t0) > 12.0) break;
     const cur = hPop();
     if (closedStamp[cur] === stamp) continue;
     closedStamp[cur] = stamp;
@@ -17025,13 +17385,28 @@ function resolveTownCollisionStep() {
   const activeBioId = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag';
   const geo = typeof getStageMapGeometry === 'function' ? getStageMapGeometry(m, activeBioId) : { moveSpeed: 0.056 };
   const moveSpeed = (geo.moveSpeed || 0.056) * dtScale;
+  const pathEmpty = !Array.isArray(pt._walkPath) || pt._walkPath.length === 0;
   const targetChanged = !pt._walkPath || Math.hypot((pt._pathTx ?? -999) - pt.tx, (pt._pathTy ?? -999) - pt.ty) > 0.25;
-  if (targetChanged) {
+  const needsContinuation = !targetChanged && pathEmpty && distToFinal > 0.25 && (nowPerf - (pt._lastPathPlanMs || 0)) >= 90;
+  if (targetChanged || needsContinuation) {
+    if (targetChanged) { pt._replanStalls = 0; pt._lastProgX = prevX; pt._lastProgY = prevY; pt._lastProgMs = nowPerf; }
     if (isStageLineClear(prevX, prevY, pt.tx, pt.ty, 0.24)) {
       pt._walkPath = [{ x: pt.tx, y: pt.ty }];
+      pt._replanStalls = 0;
     } else {
-      pt._walkPath = computeStageWalkPath(prevX, prevY, pt.tx, pt.ty);
+      const retryPad = (pt._replanStalls || 0) > 0 ? -0.06 : 0;
+      pt._walkPath = computeStageWalkPath(prevX, prevY, pt.tx, pt.ty, retryPad);
       pt._lastPathPlanMs = nowPerf;
+      const madeProgress = Math.hypot(prevX - (pt._lastProgX ?? prevX), prevY - (pt._lastProgY ?? prevY)) > 0.18;
+      if (Array.isArray(pt._walkPath) && pt._walkPath.length > 0 && (targetChanged || madeProgress || (nowPerf - (pt._lastProgMs || nowPerf)) < 750)) {
+        if (madeProgress) { pt._lastProgX = prevX; pt._lastProgY = prevY; pt._lastProgMs = nowPerf; pt._replanStalls = 0; }
+      } else {
+        pt._replanStalls = (pt._replanStalls || 0) + 1;
+        if (pt._replanStalls >= 3) {
+          pt.tx = prevX; pt.ty = prevY; pt._walkPath = null; pt._replanStalls = 0;
+          if (state.stage.pendingInteraction && state.stage.pendingInteraction.actionKind !== 'rooftop_obs') state.stage.pendingInteraction = null;
+        }
+      }
     }
     pt._pathTx = pt.tx; pt._pathTy = pt.ty;
   }
@@ -17052,9 +17427,13 @@ function resolveTownCollisionStep() {
       pt.x = prevX; pt.y = nextY;
     } else if (nowPerf - (pt._lastPathPlanMs || 0) > 400) {
       pt._lastPathPlanMs = nowPerf;
-      pt._walkPath = computeStageWalkPath(prevX, prevY, pt.tx, pt.ty);
+      pt._replanStalls = (pt._replanStalls || 0) + 1;
+      pt._walkPath = computeStageWalkPath(prevX, prevY, pt.tx, pt.ty, -0.06);
       pt.x = prevX; pt.y = prevY;
-      if (!pt._walkPath || pt._walkPath.length === 0) { pt.tx = prevX; pt.ty = prevY; }
+      if (!pt._walkPath || pt._walkPath.length === 0 || pt._replanStalls >= 3) {
+        pt.tx = prevX; pt.ty = prevY; pt._walkPath = null; pt._replanStalls = 0;
+        if (state.stage.pendingInteraction && state.stage.pendingInteraction.actionKind !== 'rooftop_obs') state.stage.pendingInteraction = null;
+      }
     } else {
       pt.x = prevX; pt.y = prevY;
     }
@@ -17487,7 +17866,15 @@ function initRuntimeEngineStartupHooks() {
     const origConsoleError = console.error.bind(console);
     console.error = function (...args) {
       origConsoleError(...args);
-      pushErr(`console.error: ${args.map(a => (typeof a === 'object' ? (a?.stack || a?.message || JSON.stringify(a)) : String(a))).join(' ').slice(0, 220)}`);
+      const safeStr = (a) => {
+        if (a && typeof a === 'object') {
+          if (a.stack) return String(a.stack);
+          if (a.message) return String(a.message);
+          try { return JSON.stringify(a); } catch (_se) { return String(a); }
+        }
+        return String(a);
+      };
+      pushErr(`console.error: ${args.map(safeStr).join(' ').slice(0, 220)}`);
     };
     window.addEventListener('message', (ev) => {
       if (!ev.data) return;
@@ -19431,8 +19818,16 @@ function upgradeCalderonAndOuterMarchesWorldV10() {
       { id: 'basilica_crypt_stairs', kind: 'crypt_stairs', gx: 48.5, gy: 34.5, col: '#c084fc', top: '#2e1065', lbl: 'Basilica Crypt Stairwell (Dark Brethren)', shortLbl: 'Crypt Stairs (Dark Brethren)', optLbl: 'Descend into Basilica Crypt (Dark Brethren)', desc: 'Sunken ossuary steps inside the Grand Basilica descending into the separate Dark Brethren Crypt room.' },
       mkBldg('calderon_slayer_hall', 'guild_hall', 36.0, 36.0, 38.0, 94.0, '#f87171', '#3b1818', 'Crucible Slayer Lodge, Pub, Suites & Roulette (SW Quadrant)', 'Slayer Lodge', "1/4-City timber-and-stone Slayer Lodge, Cinder-Cask Pub, Velvet Suites & House Roulette. Walk inside for Slayer Trials, Crucible Rites, 24h suite buffs, and Roulette.", { kind: 'guild_hall', guildId: 'slayers', quadrant: 'SW', subKind: 'slayer_pub_megahall' }),
       mkBldg('calderon_clan_citadel', 'clan_citadel', 36.0, 36.0, 94.0, 94.0, '#eab308', '#292524', 'Calderon Clan Citadel & Great Hall (SE Quadrant)', 'Clan Citadel', '1/4-City fortified Clan Keep & Great Hall. Walk inside for Clan Tributes, Clan Boss rallies, and Clan War tables.', { quadrant: 'SE', subKind: 'clan_citadel_megahall' }),
-      { id: 'velvet_roulette_1', kind: 'roulette_table', tableId: 1, gx: 43.5, gy: 99.5, col: '#fbbf24', top: '#14532d', lbl: 'Slayer Lodge Roulette Table #1', shortLbl: 'Roulette Table #1', optLbl: 'Play Slayer Lodge Roulette #1', desc: 'House-hosted European Roulette wheel inside the Slayer Lodge gambling floor.' },
-      { id: 'velvet_roulette_2', kind: 'roulette_table', tableId: 2, gx: 50.5, gy: 104.5, col: '#fde047', top: '#14532d', lbl: 'Sovereign High-Roller Roulette Table #2', shortLbl: 'High-Roller Roulette #2', optLbl: 'Play High-Roller Roulette #2', desc: 'High-limit House Roulette wheel in the Slayer Lodge gambling floor.' },
+      { id: 'velvet_roulette_1', kind: 'roulette_table', tableId: 1, gx: 47.5, gy: 95.0, col: '#34d399', top: '#14532d', lbl: "Hans's Roulette Table", shortLbl: 'Roulette (Hans)', optLbl: 'Play Roulette (Host: Hans)', desc: 'Single House-hosted European Roulette table in front of the Slayer Lodge bar.' },
+      { id: 'lodge_blackjack_1', kind: 'blackjack_table', tableId: 1, gx: 38.5, gy: 86.5, col: '#fde047', top: '#14532d', lbl: "Hans's Blackjack Table", shortLbl: 'Blackjack (Hans)', optLbl: 'Play Blackjack (Host: Hans)', desc: 'House-hosted Blackjack table across the Slayer Lodge gaming floor.' },
+      ...[-0.95, 0, 0.95].map((bx, bi) => ({ id: 'lodge_blackjack_1_seat_' + bi, kind: 'lodge_seat', seatType: 'chair', tableId: 1, gx: +(38.5 + bx).toFixed(2), gy: 87.65, rotDeg: 180, faceYaw: Math.PI, col: '#fde047', lbl: 'Blackjack Seat', shortLbl: '', optLbl: 'Sit at Blackjack Table' })),
+      ...[[1, 30.8, 84.5, '5k/10k'], [2, 31.8, 92.8, '25k/50k'], [3, 40.8, 94.8, '100k/200k']].flatMap(([tid, px, py, blindTag]) => [
+        { id: 'lodge_poker_' + tid, kind: 'poker_table', tableId: tid, gx: px, gy: py, col: '#f59e0b', top: '#14532d', lbl: `Poker Table #${tid} (${blindTag} Blinds • Host: Hans)`, shortLbl: `Poker #${tid} (${blindTag})`, optLbl: `Play Poker #${tid} (${blindTag})`, desc: `Texas Hold'em Poker table (${blindTag} fixed blinds) hosted by Hans inside the SW Slayer Lodge.` },
+        ...[[0, -0.92, 0], [0, 0.92, Math.PI], [-1.35, 0, Math.PI * 0.5], [1.35, 0, -Math.PI * 0.5]].map(([ox, oy, fy], si) => ({
+          id: `lodge_poker_${tid}_seat_${si}`, kind: 'lodge_seat', seatType: 'chair', tableId: tid, gx: +(px + ox).toFixed(2), gy: +(py + oy).toFixed(2), rotDeg: Math.round((fy * 180) / Math.PI), faceYaw: fy, col: '#d97706', lbl: `Poker #${tid} Seat`, shortLbl: '', optLbl: 'Sit at Poker Table'
+        }))
+      ]),
+      ...[45.3, 46.4, 47.5, 48.6, 49.7].map((bx, bi) => ({ id: 'lodge_bar_stool_' + bi, kind: 'lodge_seat', seatType: 'stool', gx: bx, gy: 100.3, rotDeg: 0, faceYaw: 0, col: '#fbbf24', lbl: 'Bar Stool', shortLbl: '', optLbl: 'Sit at Bar Stool' })),
       { id: 'threshold_seal', kind: 'dungeon_gate', gx: 66.0, gy: 53.5, col: '#fb7185', top: '#3b121e', lbl: 'Threshold Crater Seal (Floors 1-99)', shortLbl: 'Crater Seal', optLbl: 'Inspect Threshold Crater Seal', desc: 'Ancient containment seal above Akaros Crater — assemble Dungeon Contract parties and descend Floors 1 to 99.' },
       { id: 'colosseum_stairs_n', kind: 'colosseum_stairs', gx: 75.1, gy: 10.4, galleryX: 75.1, galleryY: 14.8, col: '#cbd5e1', top: '#334155', lbl: 'North Colosseum Spectator Stairs', optLbl: 'Climb to Spectator Gallery', desc: 'Ascend to the road-parallel North Colosseum Spectator Gallery.' },
       { id: 'colosseum_stairs_e', kind: 'colosseum_stairs', gx: 121.6, gy: 56.9, galleryX: 117.2, galleryY: 56.9, col: '#cbd5e1', top: '#334155', lbl: 'East Colosseum Spectator Stairs', optLbl: 'Climb to Spectator Gallery', desc: 'Ascend to the road-parallel East Colosseum Spectator Gallery.' },
@@ -19649,24 +20044,12 @@ function tickCalderonColosseumAndGallery() {
   }
   if (!window._rsNpcAndCryptHooksV15Bound && typeof canvas !== 'undefined' && canvas) {
     window._rsNpcAndCryptHooksV15Bound = true; window._rsNpcAndCryptHooksV14Bound = true; window._rsNpcAndCryptHooksV12Bound = true; window._rsSocialCtxMenuHookBound = true;
-    const _m3dV0 = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
-    const _m3dV1 = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
     const match3dOr2d = (rect, rawMx, rawMy, mx, my, coords, gx, gy, radPx, yTop = 1.5) => {
-      if (Math.hypot(coords.gx - gx, coords.gy - gy) < 1.35) return true;
-      const api3d = window.RS25D, ptRef = state.stage?.playerTile || { x: 18, y: 10 };
-      if (api3d?.isReady?.() && api3d.camera && _m3dV0 && _m3dV1) {
-        const tw = ptRef.x > 0.2 ? (api3d.heroGroup.position.x / ptRef.x) : 2.0, tz = ptRef.y > 0.2 ? (api3d.heroGroup.position.z / ptRef.y) : 3.5901;
-        const sY = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(gx, gy) : 0;
-        const v0 = _m3dV0.set(gx * tw, sY + 0.15, gy * tz).project(api3d.camera), v1 = _m3dV1.set(gx * tw, sY + yTop, gy * tz).project(api3d.camera);
-        if (v0.z <= 1.0 || v1.z <= 1.0) {
-          const x0 = (v0.x * 0.5 + 0.5) * rect.width, y0 = (-v0.y * 0.5 + 0.5) * rect.height, x1 = (v1.x * 0.5 + 0.5) * rect.width, y1 = (-v1.y * 0.5 + 0.5) * rect.height;
-          const sdx = x1 - x0, sdy = y1 - y0, len2 = sdx * sdx + sdy * sdy;
-          const tSeg = len2 > 1e-4 ? Math.max(0, Math.min(1, ((rawMx - x0) * sdx + (rawMy - y0) * sdy) / len2)) : 0;
-          const effRad = radPx * Math.max(0.75, Math.min(1.45, Math.sqrt(Math.max(0.55, Math.min(2.25, state.stage?.zoom || 1.0)))));
-          if (Math.hypot(rawMx - (x0 + sdx * tSeg), rawMy - (y0 + sdy * tSeg)) < effRad) return true;
-        }
+      const halfW = Math.max(0.24, Math.min(0.75, (Number(radPx) || 34) / 86));
+      if (typeof window.hitTestStageEntity3D === 'function') {
+        return window.hitTestStageEntity3D(rect.left + rawMx, rect.top + rawMy, gx, gy, halfW, yTop, 0);
       }
-      const sp = tileToScreen(gx, gy); return Math.hypot(mx - sp.x, my - (sp.y - 12)) < radPx;
+      const sp = tileToScreen(gx, gy); return Math.hypot(mx - sp.x, my - (sp.y - 12)) < Math.min(18, radPx * 0.36);
     };
     window.addEventListener('click', (e) => {
       if (!state?.charCreated || e.button !== 0 || e.target !== canvas) return;
@@ -19675,7 +20058,7 @@ function tickCalderonColosseumAndGallery() {
       const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom, coords = screenToGridCoords(rawMx * scaleX, rawMy * scaleY);
       if (state.stage.mode === 'crypt' || (state.stage.mode === 'guild' && state.stage.guildId === 'dark_brethren')) {
         if (match3dOr2d(rect, rawMx, rawMy, mx, my, coords, 10.5, 14.5, 46, 1.8)) {
-          e.stopImmediatePropagation(); executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 }); showToast('🏛️ Ascended the Crypt steps back into Calderon Grand Basilica!', 'border-sky-400'); return;
+          e.stopImmediatePropagation(); window.queueWalkToOverworldInteractive(10.5, 14.5, 'enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 }); return;
         }
         const hitShrine = (typeof getDarkBrethrenPrinceShrines === 'function' ? getDarkBrethrenPrinceShrines() : []).find(sh => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sh.gx, sh.gy, 38, 1.35));
         if (hitShrine) { e.stopImmediatePropagation(); interactDarkBrethrenPrinceShrine(hitShrine.covId); return; }
@@ -19686,8 +20069,14 @@ function tickCalderonColosseumAndGallery() {
         if (cs && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, cs.gx, cs.gy, 44, 1.6)) { e.stopImmediatePropagation(); window.queueWalkToOverworldInteractive(cs.gx, cs.gy + 1.0, 'enter_basilica_crypt', 'dark_brethren', {}); return; }
         const colSt = calLms.find(l => l.kind === 'colosseum_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 46, 2.0));
         if (colSt) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(colSt.gx, colSt.gy, colSt.lbl || 'Colosseum Gallery', '#fde047', false); window.queueWalkToOverworldInteractive(colSt.galleryX || colSt.gx, colSt.galleryY || colSt.gy, 'climb_gallery', colSt.id); return; }
-        const rt = calLms.find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 46, 1.4));
-        if (rt) { e.stopImmediatePropagation(); state.stage.playerTile.tx = rt.gx; state.stage.playerTile.ty = +(rt.gy + 1.1).toFixed(2); spawnInteractableClickFeedback(rt.gx, rt.gy, rt.lbl || 'Roulette Table', '#fde047', false); openVelvetRouletteModal(rt.tableId || 1); return; }
+        const rt = calLms.find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 58, 1.1));
+        if (rt) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(rt.gx, rt.gy, rt.lbl || 'Roulette Table', '#fde047', false); window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1); return; }
+        const bj = calLms.find(l => l.kind === 'blackjack_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 56, 1.1));
+        if (bj) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(bj.gx, bj.gy, bj.lbl || 'Blackjack Table', '#fde047', false); window.queueWalkToOverworldInteractive(bj.gx, +(bj.gy + 1.15).toFixed(2), 'open_blackjack', bj.tableId || 1); return; }
+        const pk = calLms.find(l => l.kind === 'poker_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 54, 1.1));
+        if (pk) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(pk.gx, pk.gy, pk.lbl || 'Poker Table', '#f59e0b', false); window.queueWalkToOverworldInteractive(pk.gx, +(pk.gy + 1.15).toFixed(2), 'open_poker', pk.tableId || 1); return; }
+        const seat = calLms.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 34, 0.8));
+        if (seat) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(seat.gx, seat.gy, seat.optLbl || 'Sit', '#fbbf24', false); window.queueWalkToOverworldInteractive(seat.gx, seat.gy, 'sit_lodge_seat', seat.id, { gx: seat.gx, gy: seat.gy, faceYaw: seat.faceYaw || 0, seatType: seat.seatType || 'chair', lbl: seat.lbl || 'Bar Stool' }); return; }
         const cObs = window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles || [], cAllowIdx = state.stage.onRooftop ? Math.max(0, Math.min(cObs.length - 1, state.stage.rooftopStep || 0)) : 0, cOb = cObs[cAllowIdx];
         if (cOb && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, cOb.gx, cOb.gy, 42, cOb.elevY || 2.8)) {
           e.stopImmediatePropagation(); state.stage.focusedNodeId = '';
@@ -19698,7 +20087,8 @@ function tickCalderonColosseumAndGallery() {
       }
       if (state.stage.mode === 'home' || state.stage.mode === 'town' || state.stage.mode === 'town_idle_skip') {
         const rIdNow = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag';
-        const rObs = window.FIVE_REACHES_LAYOUTS?.[rIdNow]?.rooftops?.obstacles || [];
+        const rLayoutNow = typeof window.syncReachStationLayout === 'function' ? window.syncReachStationLayout(rIdNow) : null;
+        const rObs = rLayoutNow?.rooftops?.obstacles || window.FIVE_REACHES_LAYOUTS?.[rIdNow]?.rooftops?.obstacles || [];
         const rAllowIdx = state.stage.onRooftop ? Math.max(0, Math.min(rObs.length - 1, state.stage.rooftopStep || 0)) : 0;
         const rOb = rObs[rAllowIdx];
         if (rOb && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, rOb.gx, rOb.gy, 42, rOb.elevY || 2.8)) {
@@ -19707,24 +20097,39 @@ function tickCalderonColosseumAndGallery() {
           else window.queueWalkToOverworldInteractive(rOb.gx, rOb.gy, 'rooftop_obs', rAllowIdx, { autoChain: true, keepAutoLap: state.stage.rooftopAutoLap });
           return;
         }
+        const walkPortal = (rLayoutNow?.portals || []).find(p => !p.walkIn && p.kind !== 'guild_hall' && p.kind !== 'artisan_station' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 46, 2.0));
+        if (walkPortal) {
+          e.stopImmediatePropagation();
+          const pAct = walkPortal.kind === 'calderon_gate' || walkPortal.kind === 'reach_gate' ? 'enter_wilds' : walkPortal.kind === 'guild_door' ? 'enter_guild' : walkPortal.kind === 'ge' ? 'open_ge' : 'open_bank';
+          spawnInteractableClickFeedback(walkPortal.gx, walkPortal.gy, walkPortal.shortLbl || walkPortal.lbl || 'Portal', '#fde047', false);
+          window.queueWalkToOverworldInteractive(walkPortal.gx, walkPortal.gy, pAct, walkPortal.guildId || walkPortal.id, { spawnX: walkPortal.wildsX || 18, spawnY: walkPortal.wildsY || 13 });
+          return;
+        }
+        const houseNode = (typeof HOME_NODES !== 'undefined' ? HOME_NODES : []).find(n => n && n.id === 'house' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, n.gx, n.gy, 48, 1.9));
+        if (houseNode) {
+          e.stopImmediatePropagation();
+          spawnInteractableClickFeedback(houseNode.gx, houseNode.gy, 'Personal Cabin', '#00ff80', false);
+          window.queueWalkToOverworldInteractive(houseNode.gx, +(houseNode.gy + 1.0).toFixed(2), 'enter_own_cabin', rIdNow);
+          return;
+        }
       }
       if (['calderon', 'home', 'town', 'town_idle_skip', 'guild', 'crypt'].includes(state.stage.mode)) {
         if (typeof window.getStageBuildingSignposts === 'function') {
-          const hitSg = window.getStageBuildingSignposts().find(sg => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sg.gx, sg.gy, 44, 2.4));
-          if (hitSg) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(hitSg.gx, hitSg.gy, 'Read ' + (hitSg.shortLbl || hitSg.title), '#fde047', false); window.openBuildingSignpostModal(hitSg.id); return; }
+          const hitSg = window.getStageBuildingSignposts().find(sg => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sg.gx, sg.gy, 30, 2.0));
+          if (hitSg) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(hitSg.gx, hitSg.gy, 'Read ' + (hitSg.shortLbl || hitSg.title), '#fde047', false); window.queueWalkToOverworldInteractive(hitSg.gx, +(hitSg.gy + 0.9).toFixed(2), 'open_signpost', hitSg.id); return; }
         }
-        const hitNpc = getRoomOtherPlayers().find(p => p.isNpc && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 38, 1.6));
+        const hitNpc = getRoomOtherPlayers().find(p => p.isNpc && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 30, 1.45));
         if (hitNpc) {
-          e.stopImmediatePropagation(); if (hitNpc.isBanker) { clickBankerNpcDirect(hitNpc.npcId || hitNpc.name); return; }
-          state.stage.playerTile.tx = hitNpc.gx; state.stage.playerTile.ty = +(hitNpc.gy + 1.1).toFixed(2);
-          spawnInteractableClickFeedback(hitNpc.gx, hitNpc.gy, 'Talk-to ' + hitNpc.name, '#fde047', false); openTownNpcDialogueModal(hitNpc.npcId || hitNpc.name, 0); return;
+          e.stopImmediatePropagation();
+          if (hitNpc.isBanker) { clickBankerNpcDirect(hitNpc.npcId || hitNpc.name, false); return; }
+          spawnInteractableClickFeedback(hitNpc.gx, hitNpc.gy, 'Talk-to ' + hitNpc.name, '#fde047', false);
+          window.queueWalkToOverworldInteractive(hitNpc.gx, +(hitNpc.gy + 1.1).toFixed(2), 'talk_npc', hitNpc.npcId || hitNpc.name); return;
         }
         if (state.stage.mode === 'home' || state.stage.mode === 'town' || state.stage.mode === 'town_idle_skip') {
           const rId = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag', rL = typeof window.syncReachStationLayout === 'function' ? window.syncReachStationLayout(rId) : null;
-          const artSt = (rL?.portals || []).find(p => p.kind === 'artisan_station' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 42, 1.4));
+          const artSt = (rL?.portals || []).find(p => p.kind === 'artisan_station' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 38, 1.35));
           if (artSt) {
-            e.stopImmediatePropagation(); state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.stage.playerTile.tx = artSt.gx; state.stage.playerTile.ty = +(artSt.gy + 1.0).toFixed(2);
-            state.bagBankMode = false; state.bagArtisanMode = true; switchMainTab('bag'); showToast('⚒️ ' + artSt.lbl + ' — Opened 28-Slot Bag Artisan Mode!', 'border-amber-400'); updateHud(); return;
+            e.stopImmediatePropagation(); window.openArtisanStationFromWorld(artSt.id, artSt.gx, artSt.gy, artSt.lbl || artSt.shortLbl, false, false); return;
           }
           const nd = (typeof HOME_NODES !== 'undefined' ? HOME_NODES : []).find(n => n && n.id !== 'house' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, n.gx, n.gy, 46, n.act === 'fishing' ? 0.5 : 1.8));
           if (nd) { e.stopImmediatePropagation(); focusPublicReachNodeFromContext(nd.id); return; }
@@ -19736,17 +20141,64 @@ function tickCalderonColosseumAndGallery() {
       const rect = canvas.getBoundingClientRect(), rawMx = e.clientX - rect.left, rawMy = e.clientY - rect.top;
       const scaleX = rect.width > 0 ? (canvas.width / rect.width) : 1, scaleY = rect.height > 0 ? (canvas.height / rect.height) : 1, zoom = Math.max(0.55, Math.min(2.25, state.stage.zoom || 1.0));
       const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom, coords = screenToGridCoords(rawMx * scaleX, rawMy * scaleY);
-      const hitRoul = state.stage.mode === 'calderon' ? (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []).find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) : null;
+      const calLmsCtx = state.stage.mode === 'calderon' ? (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []) : [];
+      const hitRoul = calLmsCtx.find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
+      const hitBj = calLmsCtx.find(l => l.kind === 'blackjack_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
+      const hitPk = calLmsCtx.find(l => l.kind === 'poker_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
+      const hitSeat = calLmsCtx.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 34, 0.9)) || null;
+      const hitCrypt = calLmsCtx.find(l => l.kind === 'crypt_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.6)) || null;
+      const hitColSt = calLmsCtx.find(l => l.kind === 'colosseum_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 46, 2.0)) || null;
+      const hitSg = typeof window.getStageBuildingSignposts === 'function' ? (window.getStageBuildingSignposts().find(sg => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sg.gx, sg.gy, 34, 2.0)) || null) : null;
+      const hitNpcCtx = getRoomOtherPlayers().find(p => p.isNpc && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 34, 1.45)) || null;
       const hitArt = (state.stage.mode === 'home' || state.stage.mode === 'town' || state.stage.mode === 'town_idle_skip') && typeof window.syncReachStationLayout === 'function' ? (window.syncReachStationLayout(state.stage.estateBiome || state.identity?.biome || 'whitecrag')?.portals || []).find(p => p.kind === 'artisan_station' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, p.gx, p.gy, 42, 1.4)) : null;
+      const hitNodeCtx = (state.stage.mode === 'home' || state.stage.mode === 'town' || state.stage.mode === 'town_idle_skip') ? ((typeof HOME_NODES !== 'undefined' ? HOME_NODES : []).find(n => n && n.id !== 'house' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, n.gx, n.gy, 46, n.act === 'fishing' ? 0.5 : 1.8)) || null) : null;
       Promise.resolve().then(() => {
         const menu = document.getElementById('osrsContextMenu'); if (!menu || menu.classList.contains('hidden')) return;
         const walkEl = [...menu.querySelectorAll('.osrs-context-item')].find(el => el.textContent.trim() === 'Walk here');
-        if (hitRoul && !menu.innerHTML.includes('openVelvetRouletteModal')) {
-          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); state.stage.playerTile.tx=${hitRoul.gx}; state.stage.playerTile.ty=${(hitRoul.gy + 1.1).toFixed(2)}; openVelvetRouletteModal(${hitRoul.tableId || 1})">Play <span class="text-[#ffff00]">${hitRoul.shortLbl || hitRoul.lbl}</span></div>`;
+        if (hitRoul && !menu.innerHTML.includes('open_roulette')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitRoul.gx}, ${(hitRoul.gy + 1.15).toFixed(2)}, 'open_roulette', ${hitRoul.tableId || 1})">Play <span class="text-[#ffff00]">${hitRoul.shortLbl || hitRoul.lbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitBj && !menu.innerHTML.includes('open_blackjack')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitBj.gx}, ${(hitBj.gy + 1.15).toFixed(2)}, 'open_blackjack', 1)">Play <span class="text-[#ffff00]">${hitBj.shortLbl || hitBj.lbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitPk && !menu.innerHTML.includes('open_poker')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitPk.gx}, ${(hitPk.gy + 1.15).toFixed(2)}, 'open_poker', ${hitPk.tableId || 1})">Play <span class="text-[#ffff00]">${hitPk.shortLbl || hitPk.lbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitSeat && !menu.innerHTML.includes('sit_lodge_seat')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitSeat.gx}, ${hitSeat.gy}, 'sit_lodge_seat', '${hitSeat.id}', { gx: ${hitSeat.gx}, gy: ${hitSeat.gy}, faceYaw: ${hitSeat.faceYaw || 0}, seatType: '${hitSeat.seatType || 'chair'}', lbl: '${hitSeat.lbl || 'Bar Stool'}' })">${hitSeat.optLbl || 'Sit at Bar Stool'}</div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitCrypt && !menu.innerHTML.includes('enter_basilica_crypt')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitCrypt.gx}, ${(hitCrypt.gy + 1.0).toFixed(2)}, 'enter_basilica_crypt', 'dark_brethren', {})">Descend <span class="text-[#c084fc]">${hitCrypt.shortLbl || hitCrypt.lbl || 'Crypt Stairs'}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitColSt && !menu.innerHTML.includes('climb_gallery')) {
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitColSt.galleryX || hitColSt.gx}, ${hitColSt.galleryY || hitColSt.gy}, 'climb_gallery', '${hitColSt.id}')">Climb <span class="text-[#fde047]">${hitColSt.shortLbl || hitColSt.lbl || 'Colosseum Gallery'}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitSg && !menu.innerHTML.includes('open_signpost')) {
+          const sgLbl = String(hitSg.shortLbl || hitSg.title || 'Signpost').replace(/"/g, '&quot;');
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitSg.gx}, ${(hitSg.gy + 0.9).toFixed(2)}, 'open_signpost', '${hitSg.id}')">Read <span class="text-[#fde047]">${sgLbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitNpcCtx && !menu.innerHTML.includes('talk_npc')) {
+          const npcId = String(hitNpcCtx.npcId || hitNpcCtx.name || '').replace(/'/g, '');
+          const npcNm = String(hitNpcCtx.name || 'NPC').replace(/</g, '&lt;');
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitNpcCtx.gx}, ${(hitNpcCtx.gy + 1.1).toFixed(2)}, 'talk_npc', '${npcId}')">Talk-to <span class="text-[#fde047]">${npcNm}</span></div>`;
           if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
         }
         if (hitArt && !menu.innerHTML.includes('artisan_bag')) {
-          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); handleTownNpcDialogueAction('service', 'artisan_bag')">Use <span class="text-[#00ff80]">${hitArt.shortLbl}</span></div>`;
+          const safeArtLbl = String(hitArt.shortLbl || hitArt.lbl || 'Artisan Station').replace(/</g, '&lt;');
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.openArtisanStationFromWorld('${hitArt.id}', ${hitArt.gx}, ${hitArt.gy}, '${safeArtLbl.replace(/'/g, '')}', false, false)">Use <span class="text-[#00ff80]">${safeArtLbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+        }
+        if (hitNodeCtx && !menu.innerHTML.includes('focusPublicReachNodeFromContext')) {
+          const ndLbl = String(hitNodeCtx.label || hitNodeCtx.id || 'Node').replace(/</g, '&lt;');
+          const ndVerb = hitNodeCtx.act === 'mining' ? 'Mine' : hitNodeCtx.act === 'woodcutting' ? 'Chop' : hitNodeCtx.act === 'fishing' ? 'Fish' : hitNodeCtx.act === 'siphoning' ? 'Siphon' : hitNodeCtx.act === 'thieving' ? 'Plunder' : 'Gather';
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); focusPublicReachNodeFromContext('${hitNodeCtx.id}')">${ndVerb} <span class="text-[#00ff80]">${ndLbl}</span></div>`;
           if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
         }
       });
@@ -19959,9 +20411,26 @@ function syncGlobalHiscoresLedger(broadcastNow = false) {
     const lv = sk[s.id]?.level || 1, xp = Math.floor(sk[s.id]?.xp || 0);
     totLvl += lv; totXp += xp; skillMap[s.id] = { level: lv, xp };
   });
+  const bossKillSum = Object.values(state.bossKills || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const gStats = state.gamblingStats || window._rsGamblingStats || {};
+  const roulWon = Math.max(0, Math.floor(Number(gStats.rouletteWon ?? gStats.roulette_winnings) || 0));
+  const bjWon = Math.max(0, Math.floor(Number(gStats.blackjackWon ?? gStats.blackjack_winnings) || 0));
+  const pkWon = Math.max(0, Math.floor(Number(gStats.pokerWon ?? gStats.poker_winnings) || 0));
+  const gambWonTotal = Math.max(roulWon + bjWon + pkWon, Math.floor(Number(gStats.totalWon ?? gStats.gambling_winnings) || 0));
+  const explicitKills = Number(state.totalKills ?? state.combat?.totalKills ?? state.stage?.totalKills ?? 0) || 0;
+  const pvpKillsVal = (Number(pStats.outerMarchesKills) || 0) + (Number(pStats.duelsWon) || 0);
+  const derivedKills = explicitKills + bossKillSum + pvpKillsVal + (Number(state.stage?.bountyKills) || 0);
+  const totalKillsVal = Math.max(explicitKills, derivedKills);
   const myEntry = {
     name: myName, updatedAt: Date.now(), race: state.identity?.race || 'nord', combatLevel: cmb,
     overall: totLvl, overallXp: totXp, power_rating: pr,
+    total_kills: totalKillsVal,
+    boss_kills: bossKillSum,
+    pvp_kills: pvpKillsVal,
+    gambling_winnings: gambWonTotal,
+    roulette_winnings: roulWon,
+    blackjack_winnings: bjWon,
+    poker_winnings: pkWon,
     pvp_pickpockets: pStats.pvpPickpockets || 0, pvpPickpocketGold: pStats.pvpPickpocketGold || 0,
     outer_kills: pStats.outerMarchesKills || 0,
     bounties_claimed: Math.max(pStats.bountiesClaimed || 0, state.stage?.bountyKills || 0),
@@ -19981,10 +20450,101 @@ function syncGlobalHiscoresLedger(broadcastNow = false) {
     });
   });
   try { localStorage.setItem('runestone_hiscores_v1', JSON.stringify(state.hiscoresBoard)); } catch (e) {}
+  const cloudMetrics = {
+    race: myEntry.race,
+    power_rating: myEntry.power_rating,
+    total_kills: myEntry.total_kills,
+    gambling_winnings: myEntry.gambling_winnings,
+    roulette_winnings: myEntry.roulette_winnings,
+    blackjack_winnings: myEntry.blackjack_winnings,
+    poker_winnings: myEntry.poker_winnings,
+    pvp_pickpockets: myEntry.pvp_pickpockets,
+    pvpPickpocketGold: myEntry.pvpPickpocketGold,
+    outer_kills: myEntry.outer_kills,
+    bounties_claimed: myEntry.bounties_claimed,
+    duels_won: myEntry.duels_won,
+    pet_battles_won: myEntry.pet_battles_won,
+    boss_floors: myEntry.boss_floors,
+    rebirths: myEntry.rebirths,
+    abyssal_gates: myEntry.abyssal_gates,
+    collections: myEntry.collections,
+    shipwright: myEntry.shipwright
+  };
+  window._rsPendingHiscorePayload = {
+    combat_level: cmb,
+    total_level: totLvl,
+    total_xp: totXp,
+    boss_kills: Number(state.bossKills ? Object.values(state.bossKills).reduce((a, b) => a + (Number(b) || 0), 0) : 0),
+    bounty_kills: myEntry.bounties_claimed || 0,
+    pvp_kills: (myEntry.outer_kills || 0) + (myEntry.duels_won || 0),
+    skills_json: Object.assign({}, skillMap, { _rs_metrics: cloudMetrics })
+  };
   const now = Date.now();
   if ((broadcastNow || now - (window._lastHiscoresBroadcastMs || 0) >= 15000) && typeof window.broadcastWorldEvent === 'function') {
     window._lastHiscoresBroadcastMs = now;
     window.broadcastWorldEvent('HISCORES_SYNC', { entry: myEntry });
+  }
+  if (broadcastNow && typeof window.syncCloudProfileToWorker === 'function' && now - (window._rsLastForcedHiscoreCloudFlushTs || 0) >= 4000) {
+    window._rsLastForcedHiscoreCloudFlushTs = now;
+    try { window.syncCloudProfileToWorker({ isLogout: false }); } catch (_fErr) {}
+  }
+  const workerBase = typeof window.getRuneStoneWorkerHttpBase === 'function' ? window.getRuneStoneWorkerHttpBase() : '';
+  if (workerBase && (broadcastNow || now - (window._rsLastCloudHiscoresFetchMs || 0) >= 30000) && !window._rsCloudHiscoresFetchInFlight && typeof fetch === 'function') {
+    window._rsLastCloudHiscoresFetchMs = now;
+    window._rsCloudHiscoresFetchInFlight = true;
+    fetch(`${workerBase}/api/hiscores`).then((r) => (r && r.ok ? r.json() : null)).then((payload) => {
+      if (!payload || !payload.ok || !Array.isArray(payload.rows) || typeof state === 'undefined' || !state) return;
+      if (!state.hiscoresBoard || typeof state.hiscoresBoard !== 'object') state.hiscoresBoard = {};
+      let changed = false;
+      payload.rows.forEach((row) => {
+        if (!row || typeof row !== 'object') return;
+        const k = String(row.username_key || row.display_name || '').trim().toLowerCase();
+        if (!k) return;
+        const isSelf = k === myName.toLowerCase();
+        const prev = state.hiscoresBoard[k] || {};
+        const rawSkills = (row.skills_json && typeof row.skills_json === 'object') ? row.skills_json : {};
+        const ext = (rawSkills._rs_metrics && typeof rawSkills._rs_metrics === 'object') ? rawSkills._rs_metrics : {};
+        const cleanSkills = Object.assign({}, rawSkills);
+        delete cleanSkills._rs_metrics;
+        state.hiscoresBoard[k] = Object.assign({}, prev, {
+          name: row.display_name || prev.name || k,
+          race: ext.race || prev.race || 'nord',
+          combatLevel: isSelf ? Math.max(Number(prev.combatLevel) || 3, Number(row.combat_level) || 3) : Number(row.combat_level ?? prev.combatLevel ?? 3),
+          overall: isSelf ? Math.max(Number(prev.overall) || 21, Number(row.total_level) || 21) : Number(row.total_level ?? prev.overall ?? 21),
+          overallXp: isSelf ? Math.max(Number(prev.overallXp) || 0, Number(row.total_xp) || 0) : Number(row.total_xp ?? prev.overallXp ?? 0),
+          power_rating: isSelf ? Math.max(Number(prev.power_rating) || 0, Number(ext.power_rating) || 0) : Number(ext.power_rating ?? prev.power_rating ?? 0),
+          total_kills: isSelf ? Math.max(Number(prev.total_kills) || 0, Number(ext.total_kills) || 0) : Number(ext.total_kills ?? prev.total_kills ?? 0),
+          gambling_winnings: isSelf ? Math.max(Number(prev.gambling_winnings) || 0, Number(ext.gambling_winnings) || 0) : Number(ext.gambling_winnings ?? prev.gambling_winnings ?? 0),
+          roulette_winnings: isSelf ? Math.max(Number(prev.roulette_winnings) || 0, Number(ext.roulette_winnings) || 0) : Number(ext.roulette_winnings ?? prev.roulette_winnings ?? 0),
+          blackjack_winnings: isSelf ? Math.max(Number(prev.blackjack_winnings) || 0, Number(ext.blackjack_winnings) || 0) : Number(ext.blackjack_winnings ?? prev.blackjack_winnings ?? 0),
+          poker_winnings: isSelf ? Math.max(Number(prev.poker_winnings) || 0, Number(ext.poker_winnings) || 0) : Number(ext.poker_winnings ?? prev.poker_winnings ?? 0),
+          pvp_pickpockets: isSelf ? Math.max(Number(prev.pvp_pickpockets) || 0, Number(ext.pvp_pickpockets) || 0) : Number(ext.pvp_pickpockets ?? prev.pvp_pickpockets ?? 0),
+          pvpPickpocketGold: isSelf ? Math.max(Number(prev.pvpPickpocketGold) || 0, Number(ext.pvpPickpocketGold) || 0) : Number(ext.pvpPickpocketGold ?? prev.pvpPickpocketGold ?? 0),
+          outer_kills: isSelf ? Math.max(Number(prev.outer_kills) || 0, Number(ext.outer_kills) || 0) : Number(ext.outer_kills ?? prev.outer_kills ?? 0),
+          duels_won: isSelf ? Math.max(Number(prev.duels_won) || 0, Number(ext.duels_won) || 0) : Number(ext.duels_won ?? prev.duels_won ?? 0),
+          pet_battles_won: isSelf ? Math.max(Number(prev.pet_battles_won) || 0, Number(ext.pet_battles_won) || 0) : Number(ext.pet_battles_won ?? prev.pet_battles_won ?? 0),
+          boss_floors: isSelf ? Math.max(Number(prev.boss_floors) || 0, Number(ext.boss_floors) || 0) : Number(ext.boss_floors ?? prev.boss_floors ?? 0),
+          rebirths: isSelf ? Math.max(Number(prev.rebirths) || 0, Number(ext.rebirths) || 0) : Number(ext.rebirths ?? prev.rebirths ?? 0),
+          abyssal_gates: isSelf ? Math.max(Number(prev.abyssal_gates) || 0, Number(ext.abyssal_gates) || 0) : Number(ext.abyssal_gates ?? prev.abyssal_gates ?? 0),
+          collections: isSelf ? Math.max(Number(prev.collections) || 0, Number(ext.collections) || 0) : Number(ext.collections ?? prev.collections ?? 0),
+          shipwright: isSelf ? Math.max(Number(prev.shipwright) || 0, Number(ext.shipwright) || 0) : Number(ext.shipwright ?? prev.shipwright ?? 0),
+          boss_kills: isSelf ? Math.max(Number(prev.boss_kills) || 0, Number(row.boss_kills) || 0) : Number(row.boss_kills ?? prev.boss_kills ?? 0),
+          bounties_claimed: isSelf ? Math.max(Number(prev.bounties_claimed) || 0, Number(row.bounty_kills) || 0) : Number(row.bounty_kills ?? prev.bounties_claimed ?? 0),
+          pvp_kills: isSelf ? Math.max(Number(prev.pvp_kills) || 0, Number(row.pvp_kills) || 0) : Number(row.pvp_kills ?? prev.pvp_kills ?? 0),
+          skills: Object.keys(cleanSkills).length > 0 ? Object.assign({}, prev.skills || {}, cleanSkills) : (prev.skills || {}),
+          updatedAt: Date.now()
+        });
+        changed = true;
+      });
+      if (changed) {
+        try { localStorage.setItem('runestone_hiscores_v1', JSON.stringify(state.hiscoresBoard)); } catch (e) {}
+        if (typeof state.activeTab !== 'undefined' && state.activeTab === 'hiscores' && typeof renderActiveTab === 'function') {
+          try { renderActiveTab(); } catch (_hsTabErr) {}
+        }
+      }
+    }).catch(() => {}).finally(() => {
+      window._rsCloudHiscoresFetchInFlight = false;
+    });
   }
   return state.hiscoresBoard;
 }
@@ -20015,6 +20575,10 @@ function ensureSocialHiscoresAndUiState() {
   window.spawnInteractableClickFeedback = spawnInteractableClickFeedback;
   window.syncGlobalHiscoresLedger = syncGlobalHiscoresLedger;
   window.ensureSocialHiscoresAndUiState = ensureSocialHiscoresAndUiState;
+  if (!window._rsInitialCloudHiscoresSeeded && state.charCreated && typeof window.getRuneStoneWorkerHttpBase === 'function' && window.getRuneStoneWorkerHttpBase()) {
+    window._rsInitialCloudHiscoresSeeded = true;
+    try { syncGlobalHiscoresLedger(false); } catch (_seedErr) {}
+  }
 
   if (!window._rsSocialHiscoresRelayBound) {
     window._rsSocialHiscoresRelayBound = true;
@@ -20024,9 +20588,19 @@ function ensureSocialHiscoresAndUiState() {
       if (!msg || !msg.evtType) return;
       const p = msg.payload || {};
       if (msg.evtType === 'HISCORES_SYNC' && p.entry?.name) {
-        if (!state.hiscoresBoard) state.hiscoresBoard = {};
-        state.hiscoresBoard[String(p.entry.name).toLowerCase()] = p.entry;
-        try { localStorage.setItem('runestone_hiscores_v1', JSON.stringify(state.hiscoresBoard)); } catch (e) {}
+        if (!state.hiscoresBoard || typeof state.hiscoresBoard !== 'object') state.hiscoresBoard = {};
+        const hKey = String(p.entry.name).trim().toLowerCase();
+        if (hKey) {
+          const prevEntry = state.hiscoresBoard[hKey] || {};
+          state.hiscoresBoard[hKey] = Object.assign({}, prevEntry, p.entry, {
+            skills: Object.assign({}, prevEntry.skills || {}, p.entry.skills || {}),
+            updatedAt: Number(p.entry.updatedAt) || Date.now()
+          });
+          try { localStorage.setItem('runestone_hiscores_v1', JSON.stringify(state.hiscoresBoard)); } catch (e) {}
+          if (state.activeTab === 'hiscores' && typeof renderActiveTab === 'function') {
+            try { renderActiveTab(); } catch (_rErr) {}
+          }
+        }
       } else if (msg.evtType === 'BOUNTY_BOARD_POST' && p.bounty?.id) {
         if (!Array.isArray(state.playerBounties)) state.playerBounties = [];
         if (!state.playerBounties.some(b => b.id === p.bounty.id)) {
@@ -20537,10 +21111,18 @@ function register25DObstacleList(mapId, items, lazyCellFn, targetStoreName) {
   window[storeKey][mapId] = { buckets, count: list.length };
 }
 
-function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0) {
+function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0, immediate = false) {
   window.openTownNpcDialogueModal = openTownNpcDialogueModal; window.handleTownNpcDialogueAction = handleTownNpcDialogueAction;
   const npc = getRoomOtherPlayers().filter(p => p.isNpc).find(n => n.npcId === npcKeyOrName || n.name === npcKeyOrName) || window._rsActiveDialogueNpc;
-  if (!npc) return; if (npc.isBanker) { clickBankerNpcDirect(npc.npcId || npc.name); return; }
+  if (!npc) return; if (npc.isBanker) { clickBankerNpcDirect(npc.npcId || npc.name, Boolean(immediate)); return; }
+  if (!immediate && topicIdx === 0 && state?.stage?.playerTile && typeof npc.gx === 'number' && typeof npc.gy === 'number' && typeof window.queueWalkToOverworldInteractive === 'function') {
+    const pt = state.stage.playerTile, ax = npc.gx, ay = +(npc.gy + 1.1).toFixed(2);
+    if (Math.hypot(pt.x - ax, pt.y - ay) > 1.45 && Math.hypot(pt.x - npc.gx, pt.y - npc.gy) > 1.65) {
+      if (typeof spawnInteractableClickFeedback === 'function') spawnInteractableClickFeedback(npc.gx, npc.gy, 'Talk-to ' + npc.name, '#fde047', false);
+      window.queueWalkToOverworldInteractive(ax, ay, 'talk_npc', npc.npcId || npc.name);
+      return;
+    }
+  }
   window._rsActiveDialogueNpc = npc;
   const vv = typeof getActiveVelvetVeilBuff === 'function' ? getActiveVelvetVeilBuff() : null, vvNote = vv ? ` [Active Buff: ${vv.name} — ${Math.ceil(vv.remainingSec / 3600)}h left]` : '';
   const LORE = {
@@ -20549,10 +21131,10 @@ function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0) {
     malygos: { title: "Slayer's Guild — Crucible Rite Hall", greet: 'Blood and monster marrow forged in the Slayer Lodge! Enlist in our Slayer\'s Guild to initiate all 16 Crucible Rites and splice Dual-Strain Chimeras.', topics: [['16 Rites & 120 Chimeras', 'Complete a Rite milestone, hunt Vector Monsters to contract the strain, and splice up to two active strains!']] },
     gormund: { title: 'The Giant Cinder-Cask Pub (SW Quadrant)', greet: 'Pull up an oak bench in Calderon\'s grand taproom! Cinder-Malt on tap right beside the Slayer trophy hearths.', topics: [['Crater Delving', 'Floor 82+ crawls with primal T7 Legendary beasts — stock cooked catches and potions in your 28-slot Bag!']] },
     vane: { title: 'Cinder-Cask Scout Table', greet: 'Every ten minutes the veil tears open somewhere in The Outer Marches.', topics: [['Abyssal Gate World Bosses', 'Up to two Abyssal Gates stand open at once — inspect live rifts and Auto-Walk straight to them from Map -> Activities!']] },
-    lyra: { title: 'Slayer Lodge — Crimson Suite (SW Quadrant)', greet: 'Step behind the rose-silk curtains in the Lodge west wing, darling. For 25,000 GP, my Crimson Suite leaves your blood surging with +5% Max HP for a full twenty-four hours.' + vvNote, topics: [['Crimson Suite (25,000 GP • 24h)', 'Grants +5% Max HP across Crater dungeons, Bosses, and The Outer Marches for 24 hours.']] },
-    camilla: { title: 'Slayer Lodge — Velvet Canopy Suites', greet: 'Need deeper restoration after the Crater, sweetheart? Our Velvet Canopy Suite (100,000 GP) grants +10% Max HP and +15% Out-of-Combat Regen for 24 hours.' + vvNote, topics: [['Velvet Canopy Suite (100,000 GP • 24h)', 'Grants +10% Max HP and +15% faster Out-of-Combat vitality recovery for 24 hours.']] },
-    seraphina: { title: 'Slayer Lodge — Sovereign Boudoir', greet: 'Only legends of Calderon enter my Sovereign Boudoir. For 500,000 GP, enjoy +15% Max HP, +15% Out-of-Combat Regen, and +5% Crimson Ward Cap for 24 hours!' + vvNote, topics: [['Sovereign Boudoir (500,000 GP • 24h)', 'Apex 24h hospitality (+15% Max HP, +15% OOC Regen, +5% Crimson Ward Cap). Step over to the south gambling floor for live House Roulette!']] },
-    vivienne: { title: 'Slayer Lodge — House Roulette Salon (SW Quadrant)', greet: 'Faites vos jeux! Two House-hosted European Roulette wheels spin around the clock right here in the Slayer Lodge south salon.', topics: [['House Roulette Rules', 'Bet on Red/Black, Odd/Even, High/Low (2x), Dozens (3x), or Straight 0-36 (36x) up to 2.5M GP on our High-Roller wheel!']] },
+    lyra: { title: 'Slayer Lodge — Crimson Suite (SW Back Wall)', greet: 'Step behind the rose-silk canopy beds along the back wall, darling. For 25,000 GP, my Crimson Suite leaves your blood surging with +5% Max HP for a full twenty-four hours.' + vvNote, topics: [['Crimson Suite (25,000 GP • 24h)', 'Grants +5% Max HP across Crater dungeons, Bosses, and The Outer Marches for 24 hours.']] },
+    camilla: { title: 'Slayer Lodge — Velvet Canopy Suite (SW Back Wall)', greet: 'Need deeper restoration after the Crater, sweetheart? Our Velvet Canopy Suite (100,000 GP) grants +10% Max HP and +15% Out-of-Combat Regen for 24 hours.' + vvNote, topics: [['Velvet Canopy Suite (100,000 GP • 24h)', 'Grants +10% Max HP and +15% faster Out-of-Combat vitality recovery for 24 hours.']] },
+    seraphina: { title: 'Slayer Lodge — Sovereign Boudoir (SW Back Wall)', greet: 'Only legends of Calderon enter my Sovereign Boudoir along the back wall. For 500,000 GP, enjoy +15% Max HP, +15% Out-of-Combat Regen, and +5% Crimson Ward Cap for 24 hours!' + vvNote, topics: [['Sovereign Boudoir (500,000 GP • 24h)', 'Apex 24h hospitality (+15% Max HP, +15% OOC Regen, +5% Crimson Ward Cap). Step over to Hans\'s Roulette or Blackjack tables!']] },
+    vivienne: { title: 'Slayer Lodge — House Roulette Table (Host: Hans)', greet: 'Faites vos jeux! Our European Roulette wheel spins right in front of the bar stools — place straight numbers, columns, dozens, or even-money bets up to 2.5M GP!', topics: [['House Roulette Rules', 'Bet on Red/Black, Odd/Even, High/Low (2x), Dozens/Columns (3x), or Straight 0-36 (36x) up to 2.5M GP!']] },
     borin: { title: 'The Slag-Hammer Alehouse (Whitecrag)', greet: 'Wash basalt dust from your throat! Check our frontier scout board for live Abyssal Gates or hammer Melee Stones at the Blast-Anvil outside.', topics: [['Whitecrag Blast-Anvil', 'Click the Crucible Blast-Anvil outside to open Bag Artisan Mode with +10% Smithing Haste!']] },
     elowen: { title: 'The Briar-Bow Inn (Seerwood)', greet: 'Rest beneath the living rafters, ranger. Our scouts track every active rift and Dawn Wayshrine across The Outer Marches.', topics: [['Heartwood Fletching Bench', 'Use the Fletching Bench outside to open Bag Artisan Mode with Seerwood Archery Haste!']] },
     soren: { title: 'The Rime-Hearth Tavern (Frosthold)', greet: 'Warm your hands by the sapphire flame while our astrolabe charts active rifts in The Outer Marches.', topics: [['Astral Runecrafting Conduit', 'Click the Runecrafting Conduit outside to infuse and condense Magic Stones in your Bag!']] },
@@ -20726,27 +21308,35 @@ function isPlayerAtBankZone() {
   return false;
 }
 
-function clickBankerNpcDirect(npcKey) {
+function clickBankerNpcDirect(npcKey, immediate = false) {
   window.clickBankerNpcDirect = clickBankerNpcDirect;
   hideContextMenu();
   const npcModal = document.getElementById('rsNpcDialogueModal'); if (npcModal) npcModal.classList.add('hidden');
   const hitNpc = getRoomOtherPlayers().find(p => p && p.isNpc && (p.npcId === npcKey || p.name === npcKey));
-  if (hitNpc && state.stage?.playerTile) {
+  const pt = state.stage?.playerTile;
+  if (hitNpc && pt) {
+    const bx = hitNpc.gx, by = +(hitNpc.gy + 0.95).toFixed(2);
     state.stage.focusedNodeId = ''; state.autoActionMode = 0;
-    state.stage.playerTile.tx = hitNpc.gx; state.stage.playerTile.ty = +(hitNpc.gy + 0.85).toFixed(2);
     spawnInteractableClickFeedback(hitNpc.gx, hitNpc.gy, 'Bank (' + hitNpc.name + ')', '#facc15', false);
+    if (!immediate && Math.hypot(pt.x - bx, pt.y - by) > 1.45 && typeof window.queueWalkToOverworldInteractive === 'function') {
+      window.queueWalkToOverworldInteractive(bx, by, 'open_banker', npcKey);
+      return;
+    }
   }
   state._inBankZone = typeof isPlayerAtBankZone === 'function' ? isPlayerAtBankZone() : false;
   if (state.classicUiMode) { state.classicViewportTab = 'bank'; renderActiveTab(); } else switchMainTab('bank');
-  showToast(state._inBankZone ? '🏦 Opened your Unified Bank Vault!' : '👣 Walking inside the Bank — Vault unlocks on entry!', 'border-amber-400');
+  showToast(state._inBankZone ? '🏦 Opened your Unified Bank Vault!' : '🏦 Opened Bank Vault!', 'border-amber-400');
   updateHud();
 }
 
 function openVelvetRouletteModal(tableId = 1) {
   window.openVelvetRouletteModal = openVelvetRouletteModal; window.handleVelvetRouletteAction = handleVelvetRouletteAction;
   const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+  const WHEEL_SEQ = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
   if (!window._rsRouletteState) {
-    window._rsRouletteState = { open: false, tableId: 1, chip: 5000, bets: {}, lastBets: {}, peerBets: [], history: [17, 32, 0, 23, 8, 14, 35, 3], spinning: false, lastPocket: 17, lastMsg: 'Place chips on Red/Black, Dozens, or Straight 0-36. House wheel auto-spins every 18s (or click Spin Now)!', nextHouseSpinAt: Math.ceil(Date.now() / 18000) * 18000 };
+    const initIdx = Math.max(0, WHEEL_SEQ.indexOf(17));
+    const initAng = +(initIdx * (360 / 37)).toFixed(2);
+    window._rsRouletteState = { open: false, tableId: 1, chip: 5000, bets: {}, betStack: [], lastBets: {}, peerBets: [], history: [17, 32, 0, 23, 8, 14, 35, 3], spinning: false, wheelDeg: 0, prevWheelDeg: 0, ballDeg: initAng, prevBallDeg: initAng, lastPocket: 17, lastMsg: 'Place chips on the bird\'s-eye European felt or Racetrack (Straight 0-36, Call Bets, Columns, Dozens, Even-Money).', nextHouseSpinAt: Math.ceil(Date.now() / 18000) * 18000 };
   }
   const rs = window._rsRouletteState;
   if (tableId === 'CLOSE') {
@@ -20756,16 +21346,7 @@ function openVelvetRouletteModal(tableId = 1) {
     }
     rs.open = false; const m = document.getElementById('rsVelvetRouletteModal'); if (m) m.classList.add('hidden'); return;
   }
-  if (tableId === 1 || tableId === 2) {
-    if (rs.spinning && rs.tableId !== tableId) { if (typeof showToast === 'function') showToast('⏳ Wait for the current roulette spin to finish before switching tables.', 'border-amber-400'); return; }
-    if (rs.tableId !== tableId) {
-      const unspun = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
-      if (unspun > 0) { state.gold = (Number.isFinite(state.gold) ? state.gold : 0) + unspun; rs.bets = {}; if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true); updateHud(); }
-      rs.tableId = tableId;
-    }
-    if (tableId === 2 && rs.chip < 10000) rs.chip = 25000;
-    if (tableId === 1 && rs.chip > 100000) rs.chip = 25000;
-  }
+  if (tableId === 1 || tableId === 2) rs.tableId = 1;
   rs.open = true;
   if (!window._rsRouletteTickerBound) {
     window._rsRouletteTickerBound = true;
@@ -20773,11 +21354,15 @@ function openVelvetRouletteModal(tableId = 1) {
       let msg = ev?.data ?? ev; if (typeof msg === 'string') { try { msg = JSON.parse(msg); } catch (e) { return; } }
       if (!msg || !msg.evtType || msg.sender === (state.identity?.name || 'You')) return;
       const p = msg.payload || {};
-      if (msg.evtType === 'VELVET_ROULETTE_BET' && p.tableId === rs.tableId) {
+      if (msg.evtType === 'VELVET_ROULETTE_BET') {
         rs.peerBets = [{ who: msg.sender, label: p.label, amt: p.amt }, ...rs.peerBets.filter(x => x.who !== msg.sender)].slice(0, 4);
         if (rs.open) openVelvetRouletteModal(0);
-      } else if (msg.evtType === 'VELVET_ROULETTE_SPIN' && p.tableId === rs.tableId && typeof p.pocket === 'number' && !rs.spinning && rs.history[0] !== p.pocket) {
-        rs.history = [p.pocket, ...rs.history].slice(0, 10); rs.lastPocket = p.pocket; if (rs.open) openVelvetRouletteModal(0);
+      } else if (msg.evtType === 'VELVET_ROULETTE_SPIN' && typeof p.pocket === 'number' && !rs.spinning && rs.history[0] !== p.pocket) {
+        rs.history = [p.pocket, ...rs.history].slice(0, 12); rs.lastPocket = p.pocket;
+        const pIdx = Math.max(0, WHEEL_SEQ.indexOf(p.pocket));
+        rs.prevWheelDeg = rs.wheelDeg || 0;
+        rs.wheelDeg = (Math.floor(rs.prevWheelDeg / 360) + 2) * 360 + (360 - (pIdx * 360 / 37));
+        if (rs.open) openVelvetRouletteModal(0);
       }
     };
     if (window._rsMpChannel) window._rsMpChannel.addEventListener('message', onRelayRoul);
@@ -20788,10 +21373,13 @@ function openVelvetRouletteModal(tableId = 1) {
       if (now >= rs.nextHouseSpinAt) {
         rs.nextHouseSpinAt = Math.ceil((now + 500) / 18000) * 18000;
         if (Object.values(rs.bets).reduce((a, b) => a + b, 0) > 0 && !rs.spinning) handleVelvetRouletteAction('spin', 'house');
-        else {
-          const hPocket = Math.abs(Math.floor(now / 18000) * 2654435761 + rs.tableId * 97) % 37;
-          rs.lastPocket = hPocket; rs.history = [hPocket, ...rs.history].slice(0, 10);
-          rs.lastMsg = `🎡 House Croupier spun ${hPocket} (${hPocket === 0 ? 'GREEN ZERO' : (REDS.has(hPocket) ? 'RED' : 'BLACK')}) — Place bets for next spin!`;
+        else if (!rs.spinning) {
+          const hPocket = Math.abs(Math.floor(now / 18000) * 2654435761 + 97) % 37;
+          rs.lastPocket = hPocket; rs.history = [hPocket, ...rs.history].slice(0, 12);
+          const pIdx = Math.max(0, WHEEL_SEQ.indexOf(hPocket));
+          rs.prevWheelDeg = rs.wheelDeg || 0;
+          rs.wheelDeg = (Math.floor(rs.prevWheelDeg / 360) + 3) * 360 + (360 - (pIdx * 360 / 37));
+          rs.lastMsg = `🎡 Hans spun ${hPocket} (${hPocket === 0 ? 'GREEN ZERO' : (REDS.has(hPocket) ? 'RED' : 'BLACK')}) — Place chips on the table for the next spin!`;
           openVelvetRouletteModal(0);
         }
       } else { const cdEl = document.getElementById('rsRouletteHouseTimer'); if (cdEl) cdEl.textContent = Math.max(1, Math.ceil((rs.nextHouseSpinAt - now) / 1000)) + 's'; }
@@ -20800,20 +21388,192 @@ function openVelvetRouletteModal(tableId = 1) {
   let el = document.getElementById('rsVelvetRouletteModal');
   if (!el) { el = document.createElement('div'); el.id = 'rsVelvetRouletteModal'; el.className = 'fixed inset-0 z-[155] bg-black/80 flex items-center justify-center p-2 sm:p-3 select-none'; el.addEventListener('click', (ev) => { if (ev.target === el) openVelvetRouletteModal('CLOSE'); }); document.body.appendChild(el); if (!window._rsVelvetRouletteEscBound) { window._rsVelvetRouletteEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && window._rsRouletteState?.open) openVelvetRouletteModal('CLOSE'); }); } }
   el.classList.remove('hidden');
-  const pt = state.stage?.playerTile || { x: 0, y: 0 }, inVelvet = state.stage?.mode === 'calderon' && pt.x >= 74.0 && pt.y >= 74.0;
-  const maxTableBet = rs.tableId === 2 ? 2500000 : 250000, curTotalBet = Object.values(rs.bets).reduce((a, b) => a + b, 0);
-  const pCol = (n) => n === 0 ? 'bg-emerald-700 border-emerald-300 text-white' : (REDS.has(n) ? 'bg-rose-800 border-rose-400 text-white' : 'bg-zinc-900 border-zinc-500 text-stone-100');
-  const chips = rs.tableId === 2 ? [10000, 25000, 100000, 250000, 500000] : [1000, 5000, 25000, 50000, 100000];
-  const outDefs = [['red', '🔴 Red (2x)', 'bg-rose-900/80 border-rose-400'], ['black', '⚫ Black (2x)', 'bg-zinc-900 border-zinc-400'], ['even', 'Even (2x)', 'bg-[#1a2e22] border-emerald-500/60'], ['odd', 'Odd (2x)', 'bg-[#1a2e22] border-emerald-500/60'], ['low', '1-18 (2x)', 'bg-[#1a2e22] border-emerald-500/60'], ['high', '19-36 (2x)', 'bg-[#1a2e22] border-emerald-500/60'], ['doz1', '1st 12 (3x)', 'bg-[#163826] border-amber-400/70'], ['doz2', '2nd 12 (3x)', 'bg-[#163826] border-amber-400/70'], ['doz3', '3rd 12 (3x)', 'bg-[#163826] border-amber-400/70']];
-  const histHtml = rs.history.map((n, i) => `<span class="px-2 py-0.5 rounded-sm border text-[10px] mono font-extrabold ${pCol(n)} ${i === 0 ? 'ring-2 ring-yellow-300' : 'opacity-85'}">${n}</span>`).join('');
+  const pt = state.stage?.playerTile || { x: 0, y: 0 }, inVelvet = state.stage?.mode === 'calderon' && pt.x >= 19.0 && pt.x <= 57.0 && pt.y >= 75.0 && pt.y <= 113.0;
+  const maxTableBet = 2500000, curTotalBet = Object.values(rs.bets).reduce((a, b) => a + b, 0);
+  const pCol = (n) => n === 0 ? 'bg-emerald-700 border-emerald-300 text-white' : (REDS.has(n) ? 'bg-[#b91c1c] border-rose-300 text-white' : 'bg-[#141417] border-zinc-400 text-stone-100');
+  const chips = [1000, 5000, 25000, 100000, 500000];
+  const chipStyle = (v) => v >= 500000 ? 'bg-purple-800 border-amber-300 text-amber-200' : (v >= 100000 ? 'bg-zinc-900 border-amber-300 text-amber-200' : (v >= 25000 ? 'bg-emerald-800 border-white text-white' : (v >= 5000 ? 'bg-rose-800 border-white text-white' : 'bg-sky-800 border-white text-white')));
+  const chipBadge = (amt) => {
+    if (!amt || amt <= 0) return '';
+    const lbl = amt >= 1000000 ? (amt / 1000000).toFixed(amt % 1000000 ? 1 : 0) + 'M' : (amt >= 1000 ? Math.round(amt / 1000) + 'k' : amt);
+    return `<span class="pointer-events-none absolute z-10 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-dashed border-amber-200 ${chipStyle(amt)} shadow-[0_2px_0_#000] flex items-center justify-center text-[7.5px] mono font-black leading-none">${lbl}</span>`;
+  };
   const escRoul = (s) => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-  const numGrid = Array.from({ length: 36 }, (_, idx) => { const n = idx + 1, bAmt = rs.bets['n_' + n] || 0; return `<button onclick="handleVelvetRouletteAction('bet', 'n_${n}')" class="relative py-1 rounded-sm border text-[10px] mono font-extrabold ${pCol(n)} hover:brightness-125">${n}${bAmt > 0 ? `<span class="block text-[8px] text-yellow-300">${bAmt >= 1000 ? (bAmt / 1000) + 'k' : bAmt}</span>` : ''}</button>`; }).join('');
+  const histHtml = rs.history.map((n, i) => `<span class="w-5 h-5 rounded-full border text-[9px] mono font-extrabold inline-flex items-center justify-center ${pCol(n)} ${i === 0 ? 'ring-2 ring-yellow-300 scale-110' : 'opacity-85'}">${n}</span>`).join('');
+  // Birdseye European Roulette Wheel SVG (37 pockets in authentic wheel order)
+  const sliceDeg = 360 / 37;
+  const wheelSlices = WHEEL_SEQ.map((num, idx) => {
+    const a0 = ((idx - 0.5) * sliceDeg - 90) * Math.PI / 180;
+    const a1 = ((idx + 0.5) * sliceDeg - 90) * Math.PI / 180;
+    const am = (idx * sliceDeg - 90) * Math.PI / 180;
+    const x0 = 100 + 82 * Math.cos(a0), y0 = 100 + 82 * Math.sin(a0);
+    const x1 = 100 + 82 * Math.cos(a1), y1 = 100 + 82 * Math.sin(a1);
+    const xi0 = 100 + 46 * Math.cos(a0), yi0 = 100 + 46 * Math.sin(a0);
+    const xi1 = 100 + 46 * Math.cos(a1), yi1 = 100 + 46 * Math.sin(a1);
+    const tx = 100 + 67 * Math.cos(am), ty = 100 + 67 * Math.sin(am);
+    const fill = num === 0 ? '#15803d' : (REDS.has(num) ? '#b91c1c' : '#18181b');
+    const rotTxt = idx * sliceDeg;
+    return `<path d="M ${xi0.toFixed(1)} ${yi0.toFixed(1)} L ${x0.toFixed(1)} ${y0.toFixed(1)} A 82 82 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${xi1.toFixed(1)} ${yi1.toFixed(1)} A 46 46 0 0 0 ${xi0.toFixed(1)} ${yi0.toFixed(1)} Z" fill="${fill}" stroke="#d4af37" stroke-width="0.9"/><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#fef9c3" font-size="6.4" font-family="monospace" font-weight="bold" text-anchor="middle" dominant-baseline="central" transform="rotate(${rotTxt.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${num}</text>`;
+  }).join('');
+  const wheelStart = Number.isFinite(rs.prevWheelDeg) ? rs.prevWheelDeg : (Number.isFinite(rs.wheelDeg) ? rs.wheelDeg : 0);
+  const wheelTarget = Number.isFinite(rs.wheelDeg) ? rs.wheelDeg : 0;
+  const winPocketIdx = Math.max(0, WHEEL_SEQ.indexOf(rs.lastPocket));
+  const settledBallDeg = +((wheelTarget + winPocketIdx * sliceDeg) % 360).toFixed(2);
+  const ballStart = rs.spinning ? (settledBallDeg - 1080) : settledBallDeg;
+  const ballTarget = settledBallDeg;
+  const ballOffsetPx = rs.spinning ? 10 : 28;
+  const deflectors = Array.from({ length: 8 }, (_, di) => {
+    const da = (di * 45) * Math.PI / 180;
+    const dx = (100 + 89 * Math.cos(da)).toFixed(1), dy = (100 + 89 * Math.sin(da)).toFixed(1);
+    return `<circle cx="${dx}" cy="${dy}" r="2.2" fill="#fde047" stroke="#000" stroke-width="0.7"/>`;
+  }).join('');
+  const histTotal = Math.max(1, rs.history.length);
+  const redPct = Math.round((rs.history.filter(n => REDS.has(n)).length / histTotal) * 100);
+  const zeroPct = Math.round((rs.history.filter(n => n === 0).length / histTotal) * 100);
+  const blkPct = Math.max(0, 100 - redPct - zeroPct);
+  const wheelHtml = `<div class="relative flex flex-col items-center justify-between bg-gradient-to-b from-[#2c180c] to-[#1a0e07] border-2 border-[#d4af37] rounded-sm p-2.5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.85)]">
+    <div class="w-full flex items-center justify-between mono text-[9px] uppercase tracking-wider font-extrabold text-amber-300/95">
+      <span>Bird's-Eye Wheel</span>
+      <span class="text-emerald-300">Host: Hans</span>
+    </div>
+    <div class="relative w-52 h-52 sm:w-56 sm:h-56 flex items-center justify-center my-1">
+      <div class="absolute inset-0 rounded-full bg-gradient-to-br from-[#6b3b1a] via-[#3e200d] to-[#1b0c04] border-[4px] border-[#d4af37] shadow-[0_6px_16px_rgba(0,0,0,0.9)]"></div>
+      <div class="absolute inset-1.5 rounded-full border-2 border-amber-200/45 bg-[#1a0e06]"></div>
+      <div class="absolute inset-3.5 rounded-full border border-dashed border-amber-400/35"></div>
+      <svg id="rsRouletteWheelSvg" viewBox="0 0 200 200" class="w-48 h-48 sm:w-52 sm:h-52 drop-shadow" style="transform: rotate(${wheelStart}deg);">
+        <circle cx="100" cy="100" r="93" fill="none" stroke="#d4af37" stroke-width="1.2" opacity="0.7"/>
+        ${deflectors}
+        <circle cx="100" cy="100" r="85" fill="#2b180c" stroke="#facc15" stroke-width="1.6"/>
+        ${wheelSlices}
+        <circle cx="100" cy="100" r="45" fill="#422410" stroke="#facc15" stroke-width="1.8"/>
+        <circle cx="100" cy="100" r="26" fill="#78441c" stroke="#fde047" stroke-width="1.5"/>
+        <line x1="100" y1="64" x2="100" y2="136" stroke="#facc15" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="64" y1="100" x2="136" y2="100" stroke="#facc15" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="7.5" fill="#fef08a" stroke="#000" stroke-width="1.6"/>
+      </svg>
+      <div id="rsRouletteBallTrack" class="pointer-events-none absolute inset-0 flex items-start justify-center" style="transform: rotate(${ballStart}deg);">
+        <span id="rsRouletteBallDot" style="margin-top:${ballOffsetPx}px;" class="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-white via-stone-100 to-stone-400 border border-black shadow-[0_2px_5px_#000] ${rs.spinning ? 'ring-2 ring-amber-200' : 'ring-2 ring-yellow-300'}"></span>
+      </div>
+      <div class="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[11px] border-t-amber-300 drop-shadow"></div>
+    </div>
+    <div class="w-full space-y-1">
+      <div class="w-full text-center px-2 py-1 rounded-sm border border-amber-400/70 bg-black/75 mono text-[10px] font-extrabold text-amber-200">${rs.spinning ? '<span class="text-amber-300 animate-pulse">🎡 Ivory Ball Orbiting...</span>' : `Winning Pocket: <span class="${rs.lastPocket === 0 ? 'text-emerald-300' : (REDS.has(rs.lastPocket) ? 'text-rose-400' : 'text-stone-200')}">${rs.lastPocket} (${rs.lastPocket === 0 ? 'ZERO' : (REDS.has(rs.lastPocket) ? 'RED' : 'BLACK')})</span>`}</div>
+      <div class="grid grid-cols-3 gap-1 text-center mono text-[8.5px] font-bold">
+        <div class="bg-rose-950/90 border border-rose-500/40 rounded-sm py-0.5 text-rose-200">RED ${redPct}%</div>
+        <div class="bg-emerald-950/90 border border-emerald-500/40 rounded-sm py-0.5 text-emerald-200">0 ${zeroPct}%</div>
+        <div class="bg-zinc-900 border border-zinc-500/40 rounded-sm py-0.5 text-stone-200">BLK ${blkPct}%</div>
+      </div>
+    </div>
+  </div>`;
+  const winHighlight = !rs.spinning ? rs.lastPocket : -1;
+  // Birdseye European Felt Grid: Row 3 (3,6..36), Row 2 (2,5..35), Row 1 (1,4..34)
+  const feltRows = [3, 2, 1].map((rowStart, rIdx) => {
+    const cells = Array.from({ length: 12 }, (_, c) => {
+      const n = rowStart + c * 3;
+      const isRed = REDS.has(n);
+      const isWin = n === winHighlight;
+      return `<button onclick="handleVelvetRouletteAction('bet', 'n_${n}')" title="Straight Up ${n} (36x)" class="relative h-9 border border-amber-200/75 ${isWin ? 'bg-amber-400/35 ring-2 ring-inset ring-yellow-300' : 'bg-[#0f5132] hover:bg-[#166534]'} flex items-center justify-center">
+        <span class="w-6 h-7 rounded-full border border-amber-100/80 ${isRed ? 'bg-[#b91c1c]' : 'bg-[#141417]'} text-white mono text-[10px] font-black flex items-center justify-center shadow-inner">${n}</span>
+        ${chipBadge(rs.bets['n_' + n])}
+      </button>`;
+    }).join('');
+    const colKey = 'col' + (3 - rIdx);
+    return `${cells}<button onclick="handleVelvetRouletteAction('bet', '${colKey}')" title="Column ${3 - rIdx} (3x)" class="relative h-9 border border-amber-200/75 bg-[#0d462b] hover:bg-[#166534] text-amber-100 mono text-[9.5px] font-extrabold flex items-center justify-center">2:1${chipBadge(rs.bets[colKey])}</button>`;
+  }).join('');
+  const dozenCells = [['doz1', '1st 12'], ['doz2', '2nd 12'], ['doz3', '3rd 12']].map(([k, lbl]) =>
+    `<button onclick="handleVelvetRouletteAction('bet', '${k}')" title="${lbl} (3x)" class="relative col-span-4 h-8 border border-amber-200/75 bg-[#0d462b] hover:bg-[#166534] text-amber-100 mono text-[10.5px] font-extrabold flex items-center justify-center">${lbl}${chipBadge(rs.bets[k])}</button>`
+  ).join('');
+  const outsideCells = [
+    ['low', '1 to 18', 'bg-[#0d462b] text-amber-100'],
+    ['even', 'EVEN', 'bg-[#0d462b] text-amber-100'],
+    ['red', '◆ RED', 'bg-[#991b1b] text-white'],
+    ['black', '◆ BLACK', 'bg-[#18181b] text-white'],
+    ['odd', 'ODD', 'bg-[#0d462b] text-amber-100'],
+    ['high', '19 to 36', 'bg-[#0d462b] text-amber-100']
+  ].map(([k, lbl, cls]) =>
+    `<button onclick="handleVelvetRouletteAction('bet', '${k}')" title="${lbl} (2x)" class="relative col-span-2 h-8 border border-amber-200/75 ${cls} hover:brightness-125 mono text-[10px] font-extrabold flex items-center justify-center">${lbl}${chipBadge(rs.bets[k])}</button>`
+  ).join('');
+  const racetrackBtns = [
+    ['tiers', 'Tiers du Cylindre (6 chips)', 'bg-[#143d29]'],
+    ['orphelins', 'Orphelins (5 chips)', 'bg-[#184830]'],
+    ['voisins', 'Voisins du Zéro (9 chips)', 'bg-[#143d29]'],
+    ['zero_spiel', 'Zero Spiel (4 chips)', 'bg-[#184830]']
+  ].map(([rk, rlbl, rcls]) =>
+    `<button onclick="handleVelvetRouletteAction('racetrack', '${rk}')" class="px-2.5 py-1 rounded-full border border-amber-300/75 ${rcls} hover:bg-[#1f5e3f] text-amber-100 mono text-[9.5px] font-extrabold shadow-inner">${rlbl}</button>`
+  ).join('');
   const peerTxt = rs.peerBets.length ? `<div class="text-[10px] mono text-pink-200/90 truncate">👥 Live Table Action: ${rs.peerBets.map(p => `${escRoul(p.who)} (${(Number.isFinite(Number(p.amt)) ? Math.max(0, Math.floor(Number(p.amt))) : 0).toLocaleString()} on ${escRoul(p.label)})`).join(' • ')}</div>` : '';
-  el.innerHTML = `<div class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-sm border-[3px] border-black bg-[#12241b] shadow-[5px_5px_0_#000] p-3.5 text-stone-100 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black pb-2"><div><div class="mono text-sm font-extrabold text-[#ffff00]">🎡 THE VELVET VEIL — HOUSE ROULETTE SALON</div><div class="mono text-[10.5px] text-emerald-200">Next House Spin: <strong id="rsRouletteHouseTimer" class="text-amber-300">${Math.max(1, Math.ceil((rs.nextHouseSpinAt - Date.now()) / 1000))}s</strong> • Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Cap: ${maxTableBet.toLocaleString()} GP</div></div><div class="flex items-center gap-1.5"><button onclick="openVelvetRouletteModal(1)" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold ${rs.tableId === 1 ? 'tab-active' : ''}">Table #1 (250k)</button><button onclick="openVelvetRouletteModal(2)" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold ${rs.tableId === 2 ? 'tab-active' : ''}">High-Roller #2 (2.5M)</button><button onclick="openVelvetRouletteModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕</button></div></div>${!inVelvet ? `<div class="bg-rose-950/80 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Stand inside The Velvet Veil (SE Calderon) to place live bets at the Roulette tables.</span><button onclick="handleVelvetRouletteAction('walk_table', '')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Velvet Roulette</button></div>` : ''}<div class="bg-black/55 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] mono text-amber-200 font-bold">Last Spins:</span>${histHtml}</div><span class="text-[11px] mono font-extrabold text-amber-300">Betting: ${curTotalBet.toLocaleString()} GP</span></div><div class="text-[11px] mono bg-[#0b1711] border border-emerald-700/70 px-2.5 py-1.5 rounded-sm text-emerald-200">${rs.lastMsg}</div>${peerTxt}<div class="flex flex-wrap items-center justify-between gap-1.5"><div class="flex flex-wrap items-center gap-1"><span class="text-[10px] mono font-bold text-amber-200 mr-1">Chip:</span>${chips.map(v => `<button onclick="handleVelvetRouletteAction('chip', '${v}')" class="ink-btn px-2 py-1 text-[10px] mono font-extrabold ${rs.chip === v ? 'tab-active' : ''}">${v >= 1000 ? (v / 1000) + 'k' : v}</button>`).join('')}</div><div class="flex items-center gap-1.5"><button onclick="handleVelvetRouletteAction('rebet', '')" class="ink-btn px-2.5 py-1 text-[10px] font-bold">↺ Rebet</button><button onclick="handleVelvetRouletteAction('clear', '')" class="ink-btn px-2.5 py-1 text-[10px] font-bold text-rose-300">✕ Clear</button><button onclick="handleVelvetRouletteAction('spin', 'manual')" class="ink-btn px-3.5 py-1 text-[11px] font-extrabold ${inVelvet && curTotalBet > 0 && !rs.spinning ? 'tab-active osrs-text-green' : 'opacity-50'}">${rs.spinning ? '🎡 Spinning...' : '🎡 Spin Now'}</button></div></div><div class="space-y-1.5 ${!inVelvet ? 'opacity-55 grayscale pointer-events-none' : ''}"><button onclick="handleVelvetRouletteAction('bet', 'n_0')" class="w-full py-1.5 rounded-sm border-2 border-emerald-300 bg-emerald-800 hover:bg-emerald-700 font-extrabold mono text-xs text-white">0 — THRESHOLD GREEN ZERO (36x Payout)${rs.bets.n_0 ? ` • [${rs.bets.n_0.toLocaleString()} GP]` : ''}</button><div class="grid grid-cols-6 sm:grid-cols-12 gap-1">${numGrid}</div><div class="grid grid-cols-3 gap-1.5 pt-1">${outDefs.map(([k, lbl, cls]) => `<button onclick="handleVelvetRouletteAction('bet', '${k}')" class="py-1.5 px-2 rounded-sm border font-extrabold mono text-[10.5px] ${cls} hover:brightness-125">${lbl}${rs.bets[k] ? `<span class="block text-[9px] text-yellow-300">[${rs.bets[k].toLocaleString()} GP]</span>` : ''}</button>`).join('')}</div></div></div>`;
+  el.innerHTML = `<div class="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3 text-stone-100 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b4833e] pb-1.5">
+      <div>
+        <div class="mono text-sm font-extrabold text-[#ffff00]">🎡 SLAYER LODGE — HOUSE ROULETTE TABLE (HOST: HANS)</div>
+        <div class="mono text-[10.5px] text-amber-200">Next House Spin: <strong id="rsRouletteHouseTimer" class="text-emerald-300">${Math.max(1, Math.ceil((rs.nextHouseSpinAt - Date.now()) / 1000))}s</strong> • Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Table Cap: ${maxTableBet.toLocaleString()} GP</div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="flex items-center gap-1 bg-black/60 border border-amber-500/40 px-2 py-0.5 rounded-sm">${histHtml}</div>
+        <button onclick="openVelvetRouletteModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕ Close</button>
+      </div>
+    </div>
+    ${!inVelvet ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Roulette Table inside the SW Slayer Lodge to place live bets.</span><button onclick="handleVelvetRouletteAction('walk_table', '')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Roulette Table</button></div>` : ''}
+    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-600/70 px-2.5 py-1 rounded-sm text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+      <span>${rs.lastMsg}</span>
+      <span class="font-extrabold text-amber-300">Active Wager: ${curTotalBet.toLocaleString()} GP</span>
+    </div>
+    ${peerTxt}
+    <div class="grid grid-cols-1 lg:grid-cols-[232px_1fr] gap-2.5 items-stretch rounded-md border-[4px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] via-[#0a3822] to-[#072919] p-2.5 shadow-[inset_0_0_24px_rgba(0,0,0,0.75)] ${!inVelvet ? 'opacity-60 grayscale pointer-events-none' : ''}">
+      ${wheelHtml}
+      <div class="overflow-x-auto flex flex-col justify-center gap-2">
+        <div class="min-w-[540px] flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-full border-2 border-amber-300/75 bg-[#0c4228] shadow-inner">
+          <span class="mono text-[9.5px] font-extrabold text-amber-200 uppercase tracking-wide">Racetrack Call Bets:</span>
+          <div class="flex flex-wrap items-center gap-1">${racetrackBtns}</div>
+        </div>
+        <div class="min-w-[540px] grid grid-cols-[44px_1fr] border-2 border-amber-200/90 bg-[#0f5132] shadow-[0_4px_12px_rgba(0,0,0,0.7)]">
+          <button onclick="handleVelvetRouletteAction('bet', 'n_0')" title="Green Zero (36x)" class="relative row-span-1 h-[108px] border-r-2 border-amber-200/90 ${winHighlight === 0 ? 'bg-amber-400/35 ring-2 ring-inset ring-yellow-300' : 'bg-[#15803d] hover:bg-[#16a34a]'} flex items-center justify-center">
+            <span class="w-7 h-12 rounded-full border-2 border-amber-100 bg-emerald-800 text-white mono text-sm font-black flex items-center justify-center">0</span>
+            ${chipBadge(rs.bets.n_0)}
+          </button>
+          <div class="grid grid-cols-13" style="grid-template-columns: repeat(12, minmax(0, 1fr)) 38px;">
+            ${feltRows}
+          </div>
+          <div class="bg-[#0a3622] border-t border-r-2 border-amber-200/80"></div>
+          <div class="grid grid-cols-12 border-t border-amber-200/80" style="padding-right:38px;">
+            ${dozenCells}
+            ${outsideCells}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[10px] mono font-bold text-amber-200 mr-1">Select Chip:</span>
+        ${chips.map(v => `<button onclick="handleVelvetRouletteAction('chip', '${v}')" class="w-9 h-9 rounded-full border-2 border-dashed border-amber-200 ${chipStyle(v)} mono text-[9.5px] font-black shadow-[0_2px_0_#000] transition-transform ${rs.chip === v ? 'scale-110 ring-2 ring-[#ffff00]' : 'opacity-80 hover:opacity-100'}">${v >= 1000 ? (v / 1000) + 'k' : v}</button>`).join('')}
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="handleVelvetRouletteAction('undo', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-sky-200">↶ Undo</button>
+        <button onclick="handleVelvetRouletteAction('double', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-amber-200">2× Double</button>
+        <button onclick="handleVelvetRouletteAction('rebet', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold">↺ Rebet</button>
+        <button onclick="handleVelvetRouletteAction('clear', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-rose-300">✕ Clear</button>
+        <button onclick="handleVelvetRouletteAction('spin', 'manual')" class="ink-btn px-4 py-1.5 text-[11px] font-extrabold ${inVelvet && curTotalBet > 0 && !rs.spinning ? 'tab-active osrs-text-green' : 'opacity-50'}">${rs.spinning ? '🎡 Spinning...' : '🎡 Spin Wheel'}</button>
+      </div>
+    </div>
+  </div>`;
+  if (Math.abs(wheelTarget - wheelStart) > 0.1 || Math.abs(ballTarget - ballStart) > 0.1) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const wSvg = document.getElementById('rsRouletteWheelSvg');
+      const bTrk = document.getElementById('rsRouletteBallTrack');
+      const bDot = document.getElementById('rsRouletteBallDot');
+      const dur = rs.spinning ? '1.35s cubic-bezier(0.10, 0.84, 0.22, 1)' : '0.45s ease-out';
+      if (wSvg) { wSvg.style.transition = `transform ${dur}`; wSvg.style.transform = `rotate(${wheelTarget}deg)`; }
+      if (bTrk) { bTrk.style.transition = `transform ${dur}`; bTrk.style.transform = `rotate(${ballTarget}deg)`; }
+      if (bDot && rs.spinning) { bDot.style.transition = 'margin-top 0.55s cubic-bezier(0.25, 0.9, 0.35, 1) 0.72s'; bDot.style.marginTop = '28px'; }
+      rs.prevWheelDeg = wheelTarget;
+      rs.prevBallDeg = ballTarget;
+    }));
+  }
 }
 
 function handleVelvetRouletteAction(act, val) {
   const rs = window._rsRouletteState; if (!rs) return;
+  const WHEEL_SEQ = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
   if (act === 'walk_table') {
     const activeDuel = state.stage?.colosseumDuel?.active ? state.stage.colosseumDuel : (state.colosseumDuel?.active ? state.colosseumDuel : null);
     if (activeDuel?.rules?.noRetreat || (state.stage?.mode === 'arena' && state.combat?.arenaRules?.noRetreat)) {
@@ -20825,47 +21585,112 @@ function handleVelvetRouletteAction(act, val) {
     state.agilityAutoRun = false;
     if (state.stage) state.stage.agilityAutoRun = false;
     openVelvetRouletteModal('CLOSE');
-    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 93.5, spawnY: 85.0 });
-    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = 93.5; state.stage.playerTile.ty = 85.0; }
-    showToast('👣 Walking to The Velvet Veil Roulette Salon (SE Calderon)!', 'border-pink-400'); updateHud(); return;
+    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 48.5, spawnY: 96.8 });
+    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = 48.5; state.stage.playerTile.ty = 96.8; }
+    showToast("👣 Walking to Hans's Roulette Table inside the SW Slayer Lodge!", 'border-emerald-400'); updateHud(); return;
   }
   if (act === 'chip') { rs.chip = Math.max(1000, Math.floor(Number(val) || 5000)); openVelvetRouletteModal(0); return; }
+  if (typeof window.recordRuneStoneGamblingWin !== 'function') {
+    window.recordRuneStoneGamblingWin = function (tableKind, payoutGp) {
+      const won = Math.max(0, Math.floor(Number(payoutGp) || 0));
+      if (won <= 0 || typeof state === 'undefined' || !state) return;
+      if (!state.gamblingStats || typeof state.gamblingStats !== 'object') state.gamblingStats = { rouletteWon: 0, blackjackWon: 0, pokerWon: 0, totalWon: 0 };
+      const k = tableKind === 'blackjack' ? 'blackjackWon' : (tableKind === 'poker' ? 'pokerWon' : 'rouletteWon');
+      state.gamblingStats[k] = (Number(state.gamblingStats[k]) || 0) + won;
+      state.gamblingStats.totalWon = (Number(state.gamblingStats.rouletteWon) || 0) + (Number(state.gamblingStats.blackjackWon) || 0) + (Number(state.gamblingStats.pokerWon) || 0);
+    };
+  }
   const pt = state.stage?.playerTile || { x: 0, y: 0 };
-  if (state.stage?.mode !== 'calderon' || pt.x < 74.0 || pt.y < 74.0) { showToast('🔒 Walk inside The Velvet Veil (SE Calderon) to play at the Roulette tables!', 'border-rose-500'); return; }
-  const maxCap = rs.tableId === 2 ? 2500000 : 250000;
+  if (state.stage?.mode !== 'calderon' || pt.x < 19.0 || pt.x > 57.0 || pt.y < 75.0 || pt.y > 113.0) { showToast("🔒 Walk inside the SW Slayer Lodge to play at Hans's Roulette Table!", 'border-rose-500'); return; }
+  const maxCap = 2500000;
   const curGold = Number.isFinite(Number(state.gold)) ? Math.max(0, Number(state.gold)) : 0;
+  if (act === 'undo' && !rs.spinning) {
+    const last = Array.isArray(rs.betStack) ? rs.betStack.pop() : null;
+    if (!last || !last.entries) { showToast('Nothing to undo on the felt.', 'border-amber-400'); return; }
+    let refund = 0;
+    for (const [k, amt] of Object.entries(last.entries)) {
+      const cur = rs.bets[k] || 0;
+      const rem = Math.min(cur, amt);
+      if (rem > 0) {
+        refund += rem;
+        if (cur - rem <= 0) delete rs.bets[k];
+        else rs.bets[k] = cur - rem;
+      }
+    }
+    if (refund > 0) state.gold = curGold + refund;
+    openVelvetRouletteModal(0); updateHud(); return;
+  }
   if (act === 'clear' && !rs.spinning) {
     const refund = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
     if (refund > 0) state.gold = curGold + refund;
-    rs.bets = {}; openVelvetRouletteModal(0); updateHud(); return;
+    rs.bets = {}; rs.betStack = []; openVelvetRouletteModal(0); updateHud(); return;
   }
   if (act === 'rebet' && !rs.spinning) {
     const needGp = Object.values(rs.lastBets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
     const curHeld = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
-    if (!needGp || needGp > maxCap || (curGold + curHeld) < needGp) { showToast(needGp > maxCap ? `⚠️ Previous bet exceeds Table #${rs.tableId} cap (${maxCap.toLocaleString()} GP)!` : '🪙 Insufficient Gold or no previous spin to rebet!', 'border-amber-400'); return; }
+    if (!needGp || needGp > maxCap || (curGold + curHeld) < needGp) { showToast(needGp > maxCap ? `⚠️ Previous bet exceeds Table cap (${maxCap.toLocaleString()} GP)!` : '🪙 Insufficient Gold or no previous spin to rebet!', 'border-amber-400'); return; }
     state.gold = Math.max(0, curGold + curHeld - needGp);
-    rs.bets = Object.assign({}, rs.lastBets); openVelvetRouletteModal(0); updateHud(); return;
+    rs.bets = Object.assign({}, rs.lastBets); rs.betStack = [{ entries: Object.assign({}, rs.lastBets) }]; openVelvetRouletteModal(0); updateHud(); return;
+  }
+  if (act === 'double' && !rs.spinning) {
+    const curTot = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
+    if (curTot <= 0) { showToast('Place a chip on the felt first!', 'border-amber-400'); return; }
+    if (curTot * 2 > maxCap || curGold < curTot) { showToast(curTot * 2 > maxCap ? `⚠️ Doubling exceeds Table cap (${maxCap.toLocaleString()} GP)!` : '🪙 Not enough Gold to double all bets!', 'border-amber-400'); return; }
+    state.gold = Math.max(0, curGold - curTot);
+    const added = {};
+    for (const k of Object.keys(rs.bets)) { added[k] = rs.bets[k] || 0; rs.bets[k] = (rs.bets[k] || 0) * 2; }
+    if (!Array.isArray(rs.betStack)) rs.betStack = [];
+    rs.betStack.push({ entries: added });
+    openVelvetRouletteModal(0); updateHud(); return;
+  }
+  if (act === 'racetrack' && !rs.spinning) {
+    const callDef = {
+      tiers: { chips: 6, nums: [5, 8, 10, 11, 13, 16, 23, 24, 27, 30, 33, 36] },
+      orphelins: { chips: 5, nums: [1, 6, 9, 14, 17, 20, 31, 34] },
+      voisins: { chips: 9, nums: [0, 2, 3, 4, 7, 12, 15, 18, 19, 21, 22, 25, 26, 28, 29, 32, 35] },
+      zero_spiel: { chips: 4, nums: [0, 3, 12, 15, 26, 32, 35] }
+    }[String(val || '')];
+    if (!callDef) return;
+    const chipAmt = Math.max(1000, Math.floor(Number(rs.chip) || 5000));
+    const curTot = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
+    const needGp = chipAmt * callDef.chips;
+    if (curTot + needGp > maxCap || curGold < needGp) { showToast(curTot + needGp > maxCap ? `⚠️ Call bet exceeds Table cap (${maxCap.toLocaleString()} GP)!` : `🪙 Need ${needGp.toLocaleString()} GP (${callDef.chips} chips) for this Racetrack call!`, 'border-amber-400'); return; }
+    state.gold = Math.max(0, curGold - needGp);
+    const perNum = Math.floor(needGp / callDef.nums.length), rem = needGp - perNum * callDef.nums.length;
+    const added = {};
+    callDef.nums.forEach((n, i) => {
+      const add = perNum + (i < rem ? 1 : 0);
+      if (add > 0) { rs.bets['n_' + n] = (rs.bets['n_' + n] || 0) + add; added['n_' + n] = (added['n_' + n] || 0) + add; }
+    });
+    if (!Array.isArray(rs.betStack)) rs.betStack = [];
+    rs.betStack.push({ entries: added });
+    openVelvetRouletteModal(0); updateHud(); return;
   }
   if (act === 'bet' && !rs.spinning) {
     const betKey = String(val || '');
     const isNumBet = /^n_(\d+)$/.test(betKey) && Number(betKey.slice(2)) >= 0 && Number(betKey.slice(2)) <= 36;
-    const isOutBet = ['red', 'black', 'even', 'odd', 'low', 'high', 'doz1', 'doz2', 'doz3'].includes(betKey);
+    const isOutBet = ['red', 'black', 'even', 'odd', 'low', 'high', 'doz1', 'doz2', 'doz3', 'col1', 'col2', 'col3'].includes(betKey);
     if (!isNumBet && !isOutBet) return;
     const curTot = Object.values(rs.bets || {}).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
     const chipAmt = Math.max(1000, Math.floor(Number(rs.chip) || 5000));
     const addAmt = Math.min(chipAmt, Math.max(0, maxCap - curTot), Math.floor(curGold));
-    if (addAmt <= 0) { showToast(curGold < chipAmt ? '🪙 Not enough Gold in wallet!' : `⚠️ Table #${rs.tableId} max bet is ${maxCap.toLocaleString()} GP!`, 'border-amber-400'); return; }
+    if (addAmt <= 0) { showToast(curGold < chipAmt ? '🪙 Not enough Gold in wallet!' : `⚠️ Table max bet is ${maxCap.toLocaleString()} GP!`, 'border-amber-400'); return; }
     state.gold = Math.max(0, curGold - addAmt); rs.bets[betKey] = (rs.bets[betKey] || 0) + addAmt;
-    if (typeof window.broadcastWorldEvent === 'function') window.broadcastWorldEvent('VELVET_ROULETTE_BET', { tableId: rs.tableId, label: String(val).replace('n_', '#'), amt: rs.bets[val] });
+    if (!Array.isArray(rs.betStack)) rs.betStack = [];
+    rs.betStack.push({ entries: { [betKey]: addAmt } });
+    if (typeof window.broadcastWorldEvent === 'function') window.broadcastWorldEvent('VELVET_ROULETTE_BET', { tableId: 1, label: betKey.replace('n_', '#'), amt: rs.bets[betKey] });
     openVelvetRouletteModal(0); updateHud(); return;
   }
   if (act === 'spin' && !rs.spinning) {
     const spinBets = Object.assign({}, rs.bets || {});
     const wager = Object.values(spinBets).reduce((a, b) => a + (Number.isFinite(b) ? Math.max(0, b) : 0), 0);
     if (wager <= 0) { showToast('Place at least one chip on the felt before spinning!', 'border-amber-400'); return; }
-    rs.spinning = true; rs.lastBets = Object.assign({}, spinBets); rs.lastMsg = '🎡 Croupier Vivienne spins the ivory ball across the brass wheel...'; openVelvetRouletteModal(0);
+    const pocket = val === 'house' ? (Math.abs(Math.floor(Date.now() / 18000) * 2654435761 + 97) % 37) : Math.floor(Math.random() * 37);
+    const pIdx = Math.max(0, WHEEL_SEQ.indexOf(pocket));
+    rs.prevWheelDeg = rs.wheelDeg || 0;
+    rs.wheelDeg = (Math.floor(rs.prevWheelDeg / 360) + 5) * 360 + (360 - (pIdx * 360 / 37));
+    rs.betStack = []; rs.spinning = true; rs.lastBets = Object.assign({}, spinBets); rs.lastMsg = '🎡 Hans spins the ivory ball around the European wheel...'; openVelvetRouletteModal(0);
     const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-    const pocket = val === 'house' ? (Math.abs(Math.floor(Date.now() / 18000) * 2654435761 + rs.tableId * 97) % 37) : Math.floor(Math.random() * 37);
     setTimeout(() => {
       let payout = 0;
       for (const [bk, rawAmt] of Object.entries(spinBets)) {
@@ -20875,25 +21700,424 @@ function handleVelvetRouletteAction(act, val) {
         else if (pocket !== 0) {
           if ((bk === 'red' && REDS.has(pocket)) || (bk === 'black' && !REDS.has(pocket)) || (bk === 'even' && pocket % 2 === 0) || (bk === 'odd' && pocket % 2 === 1) || (bk === 'low' && pocket <= 18) || (bk === 'high' && pocket >= 19)) payout += amt * 2;
           else if ((bk === 'doz1' && pocket <= 12) || (bk === 'doz2' && pocket >= 13 && pocket <= 24) || (bk === 'doz3' && pocket >= 25)) payout += amt * 3;
+          else if ((bk === 'col1' && pocket % 3 === 1) || (bk === 'col2' && pocket % 3 === 2) || (bk === 'col3' && pocket % 3 === 0)) payout += amt * 3;
         }
       }
-      rs.bets = {}; rs.spinning = false; rs.lastPocket = pocket; rs.history = [pocket, ...(Array.isArray(rs.history) ? rs.history : [])].slice(0, 10);
+      rs.bets = {}; rs.spinning = false; rs.lastPocket = pocket; rs.history = [pocket, ...(Array.isArray(rs.history) ? rs.history : [])].slice(0, 12);
       if (payout > 0) state.gold = (Number.isFinite(Number(state.gold)) ? Number(state.gold) : 0) + payout;
       const colTxt = pocket === 0 ? 'GREEN ZERO' : (REDS.has(pocket) ? 'RED' : 'BLACK'), net = payout - wager;
       rs.lastMsg = payout > 0 ? `🏆 Landed on ${pocket} (${colTxt})! Won ${payout.toLocaleString()} GP (Net ${net >= 0 ? '+' : ''}${net.toLocaleString()} GP)!` : `🎲 Landed on ${pocket} (${colTxt}). House sweeps ${wager.toLocaleString()} GP.`;
       if (typeof window.broadcastWorldEvent === 'function') {
-        window.broadcastWorldEvent('VELVET_ROULETTE_SPIN', { tableId: rs.tableId, pocket });
-        if (payout >= 100000) window.broadcastWorldEvent('CHAT', { chan: 'local', text: `🎡 [Velvet Veil] ${state.identity?.name || 'A high-roller'} hit ${pocket} (${colTxt}) for ${payout.toLocaleString()} GP at Roulette Table #${rs.tableId}!` });
+        window.broadcastWorldEvent('VELVET_ROULETTE_SPIN', { tableId: 1, pocket });
+        if (payout >= 100000) window.broadcastWorldEvent('CHAT', { chan: 'local', text: `🎡 [Slayer Lodge] ${state.identity?.name || 'A high-roller'} hit ${pocket} (${colTxt}) for ${payout.toLocaleString()} GP at Hans's Roulette Table!` });
       }
       showToast(rs.lastMsg, payout > 0 ? 'border-emerald-400' : 'border-amber-500');
       saveGameStateToStorage(true); updateHud(); renderActiveTab(); if (rs.open) openVelvetRouletteModal(0);
-    }, 650);
+    }, 1400);
+  }
+}
+
+function openLodgeBlackjackModal(act, val) {
+  window.openLodgeBlackjackModal = openLodgeBlackjackModal;
+  if (!window._rsBjState) window._rsBjState = { open: false, seatIdx: 1, bet: 10000, activeWager: 10000, insuranceBet: 0, deck: [], player: [], dealer: [], phase: 'bet', stats: { hands: 0, won: 0, netGp: 0 }, msg: 'Choose a seat, set your wager, and click Deal to play Hans (3:2 Blackjack • Dealer stands on 17).' };
+  const bj = window._rsBjState;
+  const pt = state.stage?.playerTile || { x: 0, y: 0 };
+  const inLodge = state.stage?.mode === 'calderon' && pt.x >= 19.0 && pt.x <= 57.0 && pt.y >= 75.0 && pt.y <= 113.0;
+  const seatMatch = String(pt.seatedAt || '').match(/^lodge_blackjack_1_seat_(\d)$/);
+  if (seatMatch) bj.seatIdx = Number(seatMatch[1]);
+  if (act === 'walk_table') {
+    openLodgeBlackjackModal('CLOSE');
+    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 38.5, spawnY: 87.65 });
+    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = 38.5; state.stage.playerTile.ty = 87.65; }
+    showToast("👣 Walking to Hans's Blackjack Table inside the SW Slayer Lodge!", 'border-amber-400'); updateHud(); return;
+  }
+  if (act === 'seat' && bj.phase !== 'play') {
+    const sIdx = Math.max(0, Math.min(2, Number(val) || 0));
+    bj.seatIdx = sIdx;
+    const bx = [-0.95, 0, 0.95][sIdx] || 0;
+    if (inLodge && state.stage?.playerTile) {
+      state.stage.playerTile.x = state.stage.playerTile.tx = +(38.5 + bx).toFixed(2);
+      state.stage.playerTile.y = state.stage.playerTile.ty = 87.65;
+      state.stage.playerTile.facingYaw = Math.PI;
+      state.stage.playerTile.seatedAt = `lodge_blackjack_1_seat_${sIdx}`;
+      state.stage.playerTile.seatType = 'chair';
+    }
+    bj.msg = `💺 Seated at Blackjack Spot #${sIdx + 1}. Ready to deal!`;
+  }
+  const drawCard = () => {
+    if (!bj.deck.length) {
+      const suits = ['♠', '♥', '♦', '♣'], ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+      for (let d = 0; d < 6; d++) for (const s of suits) for (const r of ranks) bj.deck.push({ r, s });
+      for (let i = bj.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bj.deck[i], bj.deck[j]] = [bj.deck[j], bj.deck[i]]; }
+    }
+    return bj.deck.pop();
+  };
+  const handVal = (cards) => {
+    let sum = 0, aces = 0;
+    for (const c of cards) { if (c.r === 'A') { sum += 11; aces++; } else if (['K', 'Q', 'J'].includes(c.r)) sum += 10; else sum += Number(c.r) || 0; }
+    while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+    return sum;
+  };
+  if (act === 'CLOSE') { bj.open = false; const m = document.getElementById('rsLodgeBlackjackModal'); if (m) m.classList.add('hidden'); return; }
+  if (act === 'bet' && bj.phase !== 'play') bj.bet = Math.max(1000, Math.min(2500000, Math.floor(Number(val) || 10000)));
+  const finishHand = (mult, msg) => {
+    const wagerUsed = bj.activeWager || bj.bet;
+    const payout = Math.floor(wagerUsed * mult);
+    if (payout > 0) state.gold = (Number(state.gold) || 0) + payout;
+    bj.stats.hands = (bj.stats.hands || 0) + 1;
+    bj.stats.netGp = (bj.stats.netGp || 0) + (payout - wagerUsed - (bj.insuranceBet || 0));
+    if (mult > 1) bj.stats.won = (bj.stats.won || 0) + 1;
+    bj.phase = 'bet'; bj.insuranceBet = 0; bj.msg = msg;
+    saveGameStateToStorage(true); updateHud();
+  };
+  if ((act === 'deal' || act === 'hit' || act === 'stand' || act === 'double' || act === 'insure') && !inLodge) {
+    showToast("🔒 Walk inside the SW Slayer Lodge to play at Hans's Blackjack Table!", 'border-rose-500');
+  } else if (act === 'deal' && bj.phase !== 'play') {
+    const g = Number(state.gold) || 0;
+    if (g < bj.bet) { showToast('🪙 Insufficient Gold for that Blackjack wager!', 'border-amber-400'); return; }
+    state.gold = g - bj.bet; bj.activeWager = bj.bet; bj.insuranceBet = 0; updateHud();
+    bj.player = [drawCard(), drawCard()]; bj.dealer = [drawCard(), drawCard()]; bj.phase = 'play';
+    const pv = handVal(bj.player), dv = handVal(bj.dealer);
+    if (pv === 21 || dv === 21) {
+      if (pv === 21 && dv !== 21) finishHand(2.5, `🏆 BLACKJACK! Paid 3:2 (${Math.floor(bj.activeWager * 2.5).toLocaleString()} GP)!`);
+      else if (pv === 21 && dv === 21) finishHand(1, '🤝 Both hit Natural 21 — Push!');
+      else finishHand(0, '🎲 Hans drew Natural 21.');
+    } else bj.msg = `Your total: ${pv}${bj.dealer[0]?.r === 'A' ? ' • Hans shows Ace (Insurance available)' : ''}. Hit, Stand, or Double Down!`;
+  } else if (act === 'insure' && bj.phase === 'play' && bj.dealer[0]?.r === 'A' && !bj.insuranceBet) {
+    const insCost = Math.floor((bj.activeWager || bj.bet) * 0.5);
+    const g = Number(state.gold) || 0;
+    if (g < insCost) { showToast('🪙 Not enough Gold for Insurance!', 'border-amber-400'); return; }
+    state.gold = g - insCost; bj.insuranceBet = insCost; updateHud();
+    if (handVal(bj.dealer) === 21) {
+      state.gold += insCost * 3;
+      finishHand(0, `🛡️ Insurance paid 2:1 (+${(insCost * 2).toLocaleString()} GP) against Hans's Natural 21!`);
+    } else bj.msg = `🛡️ Insurance placed (${insCost.toLocaleString()} GP) — Hans has no Blackjack. Your total: ${handVal(bj.player)}.`;
+  } else if ((act === 'hit' || act === 'double') && bj.phase === 'play') {
+    if (act === 'double') {
+      const g = Number(state.gold) || 0;
+      const addWager = bj.activeWager || bj.bet;
+      if (bj.player.length !== 2 || g < addWager) { showToast('🪙 Cannot Double Down right now!', 'border-amber-400'); return; }
+      state.gold = g - addWager; bj.activeWager = addWager * 2; updateHud();
+    }
+    bj.player.push(drawCard());
+    const pv = handVal(bj.player);
+    if (pv > 21) finishHand(0, `💥 Bust at ${pv}! House sweeps ${(bj.activeWager || bj.bet).toLocaleString()} GP.`);
+    else if (act === 'double' || pv === 21) act = 'stand';
+    else bj.msg = `Your total: ${pv}. Hit or Stand?`;
+  }
+  if (act === 'stand' && bj.phase === 'play' && inLodge) {
+    while (handVal(bj.dealer) < 17) bj.dealer.push(drawCard());
+    const pv = handVal(bj.player), dv = handVal(bj.dealer), wUsed = bj.activeWager || bj.bet;
+    if (dv > 21 || pv > dv) finishHand(2, `🏆 You ${pv} vs Hans ${dv} — Won ${(wUsed * 2).toLocaleString()} GP!`);
+    else if (pv === dv) finishHand(1, `🤝 Push at ${pv} — ${wUsed.toLocaleString()} GP returned.`);
+    else finishHand(0, `🎲 Hans ${dv} beats your ${pv}.`);
+  }
+  bj.open = true;
+  let el = document.getElementById('rsLodgeBlackjackModal');
+  if (!el) { el = document.createElement('div'); el.id = 'rsLodgeBlackjackModal'; el.className = 'fixed inset-0 z-[155] bg-black/80 flex items-center justify-center p-3 select-none'; el.addEventListener('click', (ev) => { if (ev.target === el) openLodgeBlackjackModal('CLOSE'); }); document.body.appendChild(el); if (!window._rsBjEscBound) { window._rsBjEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && window._rsBjState?.open) openLodgeBlackjackModal('CLOSE'); }); } }
+  el.classList.remove('hidden');
+  const renderCards = (cards, hideHole) => cards.map((c, idx) => {
+    if (hideHole && idx === 1) return `<div class="w-12 h-16 rounded-sm border-2 border-amber-300 bg-rose-950 flex items-center justify-center mono text-sm font-black text-amber-300 shadow">?</div>`;
+    const isRed = c.s === '♥' || c.s === '♦';
+    return `<div class="w-12 h-16 rounded-sm border-2 border-black bg-[#faf6ee] ${isRed ? 'text-rose-700' : 'text-zinc-900'} flex flex-col items-center justify-center mono font-black shadow"><span class="text-xs">${c.r}</span><span class="text-sm">${c.s}</span></div>`;
+  }).join('');
+  const hideHole = bj.phase === 'play';
+  const curWager = bj.phase === 'play' ? (bj.activeWager || bj.bet) : bj.bet;
+  const canInsure = bj.phase === 'play' && bj.player.length === 2 && bj.dealer[0]?.r === 'A' && !bj.insuranceBet;
+  el.innerHTML = `<div class="w-full max-w-xl rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3.5 text-stone-100 space-y-2.5">
+    <div class="flex items-center justify-between border-b-2 border-[#b4833e] pb-2">
+      <div><div class="mono text-sm font-extrabold text-[#ffff00]">🃏 SLAYER LODGE — BLACKJACK TABLE (HOST: HANS)</div><div class="mono text-[10.5px] text-amber-200">Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Wager: <strong>${curWager.toLocaleString()} GP</strong> • Won: ${bj.stats.won}/${bj.stats.hands} (${bj.stats.netGp >= 0 ? '+' : ''}${(bj.stats.netGp || 0).toLocaleString()} GP)</div></div>
+      <button onclick="openLodgeBlackjackModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕</button>
+    </div>
+    ${!inLodge ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Blackjack Table inside the SW Slayer Lodge to play.</span><button onclick="openLodgeBlackjackModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
+    <div class="rounded-md border-[3px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] to-[#082c1b] p-3 space-y-2 shadow-inner ${!inLodge ? 'opacity-65 pointer-events-none' : ''}">
+      <div class="flex items-center justify-between text-[10.5px] mono text-amber-200 font-bold"><span>Dealer (Hans): ${bj.dealer.length ? (hideHole ? '?' : handVal(bj.dealer)) : '-'}</span><span class="text-amber-300/80">6-Deck Shoe • Blackjack Pays 3:2</span></div>
+      <div class="flex gap-2 min-h-[64px]">${renderCards(bj.dealer, hideHole)}</div>
+      <div class="text-[10.5px] mono text-emerald-200 font-bold pt-1">Your Hand (Spot #${bj.seatIdx + 1}): ${bj.player.length ? handVal(bj.player) : '-'}</div>
+      <div class="flex gap-2 min-h-[64px]">${renderCards(bj.player, false)}</div>
+      <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-amber-300/25">
+        ${[0, 1, 2].map(si => `<button onclick="openLodgeBlackjackModal('seat', ${si})" class="py-1 px-2 rounded-sm border text-[9.5px] mono font-bold ${bj.seatIdx === si ? 'border-[#ffff00] bg-black/70 text-[#ffff00]' : 'border-amber-300/35 bg-black/35 text-stone-300 hover:text-white'}">${bj.seatIdx === si ? `💺 Seated Spot #${si + 1}` : `Spot #${si + 1} (Sit)`}</button>`).join('')}
+      </div>
+    </div>
+    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-500/60 px-2.5 py-1.5 rounded-sm text-emerald-200">${bj.msg}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
+      <div class="flex gap-1">${[5000, 25000, 100000, 500000].map(v => `<button onclick="openLodgeBlackjackModal('bet', ${v})" class="ink-btn px-2 py-1 text-[10px] mono font-extrabold ${bj.bet === v ? 'tab-active' : ''}">${v / 1000}k</button>`).join('')}</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${bj.phase === 'play'
+          ? `<button onclick="openLodgeBlackjackModal('hit')" class="ink-btn px-3 py-1 text-[11px] font-extrabold tab-active">Hit [H]</button><button onclick="openLodgeBlackjackModal('stand')" class="ink-btn px-3 py-1 text-[11px] font-extrabold">Stand [S]</button><button onclick="openLodgeBlackjackModal('double')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-amber-300">2x Double [D]</button>${canInsure ? `<button onclick="openLodgeBlackjackModal('insure')" class="ink-btn px-2.5 py-1 text-[11px] font-extrabold text-sky-300">🛡️ Insure</button>` : ''}`
+          : `<button onclick="openLodgeBlackjackModal('deal')" class="ink-btn px-4 py-1 text-[11px] font-extrabold tab-active osrs-text-green">🃏 Deal Hand [Enter]</button>`}
+      </div>
+    </div>
+    <div class="mono text-[9.5px] text-amber-200/75 text-center">Rules: Blackjack 3:2 • Standard Win 1:1 • Insurance 2:1 • Dealer stands on all 17s • Max Bet 2,500,000 GP</div>
+  </div>`;
+  if (!window._rsBjKeyBound) {
+    window._rsBjKeyBound = true;
+    document.addEventListener('keydown', (ev) => {
+      const s = window._rsBjState;
+      if (!s?.open || (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName))) return;
+      const k = ev.key.toLowerCase();
+      if (s.phase === 'play') {
+        if (k === 'h') { ev.preventDefault(); openLodgeBlackjackModal('hit'); }
+        else if (k === 's') { ev.preventDefault(); openLodgeBlackjackModal('stand'); }
+        else if (k === 'd') { ev.preventDefault(); openLodgeBlackjackModal('double'); }
+      } else if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault(); openLodgeBlackjackModal('deal');
+      }
+    });
+  }
+}
+
+function openLodgePokerModal(actOrTable, val) {
+  window.openLodgePokerModal = openLodgePokerModal;
+  if (!window._rsPokerTables) window._rsPokerTables = {};
+  const isTableSelect = typeof actOrTable === 'number' && [1, 2, 3].includes(actOrTable);
+  if (isTableSelect) window._rsActivePokerTable = actOrTable;
+  const tid = window._rsActivePokerTable || 1;
+  const fixedTableBlinds = { 1: 10000, 2: 50000, 3: 200000 };
+  const tableFixedBb = fixedTableBlinds[tid] || 10000;
+  if (!window._rsPokerTables[tid]) {
+    window._rsPokerTables[tid] = {
+      open: false, tableId: tid, seatIdx: 0, dealerIdx: 0, bigBlind: tableFixedBb, deck: [], board: [], pot: 0, street: 'idle', currentBet: 0,
+      seats: [
+        { name: state.identity?.name || 'You', isYou: true, isOpen: false, cards: [], bet: 0, folded: false, status: 'Seated', handName: '' },
+        { name: 'Open Seat', isYou: false, isOpen: true, cards: [], bet: 0, folded: false, status: 'Open', handName: '' },
+        { name: 'Open Seat', isYou: false, isOpen: true, cards: [], bet: 0, folded: false, status: 'Open', handName: '' },
+        { name: 'Open Seat', isYou: false, isOpen: true, cards: [], bet: 0, folded: false, status: 'Open', handName: '' }
+      ],
+      msg: `Fixed Blinds ${(tableFixedBb / 2).toLocaleString()}/${tableFixedBb.toLocaleString()} GP • Take a seat at Table #${tid} and click Deal Hand.`
+    };
+  }
+  const pk = window._rsPokerTables[tid];
+  pk.bigBlind = tableFixedBb;
+  window._rsPokerState = pk;
+  const act = isTableSelect ? 'OPEN' : String(actOrTable || 'OPEN');
+  if (act === 'CLOSE') { pk.open = false; const m = document.getElementById('rsLodgePokerModal'); if (m) m.classList.add('hidden'); return; }
+  const pt = state.stage?.playerTile || { x: 0, y: 0 };
+  const inLodge = state.stage?.mode === 'calderon' && pt.x >= 19.0 && pt.x <= 57.0 && pt.y >= 75.0 && pt.y <= 113.0;
+  const tableCoords = { 1: [30.8, 84.5], 2: [31.8, 92.8], 3: [40.8, 94.8] };
+  const applySeat = (sIdx, syncWorld) => {
+    pk.seatIdx = sIdx;
+    pk.seats.forEach((s, idx) => {
+      if (idx === sIdx) { s.name = state.identity?.name || 'You'; s.isYou = true; s.isOpen = false; if (pk.street === 'idle') s.status = 'Seated'; }
+      else { s.name = 'Open Seat'; s.isYou = false; s.isOpen = true; s.cards = []; s.bet = 0; s.folded = false; s.handName = ''; if (pk.street === 'idle') s.status = 'Open'; }
+    });
+    if (syncWorld && inLodge && state.stage?.playerTile) {
+      const tc = tableCoords[pk.tableId] || [30.8, 84.5];
+      const offs = [[0, -0.92, 0], [0, 0.92, Math.PI], [-1.35, 0, Math.PI * 0.5], [1.35, 0, -Math.PI * 0.5]][sIdx] || [0, 0.92, Math.PI];
+      state.stage.playerTile.x = state.stage.playerTile.tx = +(tc[0] + offs[0]).toFixed(2);
+      state.stage.playerTile.y = state.stage.playerTile.ty = +(tc[1] + offs[1]).toFixed(2);
+      state.stage.playerTile.facingYaw = offs[2];
+      state.stage.playerTile.seatedAt = `lodge_poker_${pk.tableId}_seat_${sIdx}`;
+      state.stage.playerTile.seatType = 'chair';
+    }
+  };
+  const worldSeatMatch = String(pt.seatedAt || '').match(new RegExp(`^lodge_poker_${pk.tableId}_seat_(\\d)$`));
+  if (worldSeatMatch && pk.street === 'idle' && Number(worldSeatMatch[1]) !== pk.seatIdx) applySeat(Number(worldSeatMatch[1]), false);
+  if (act === 'walk_table') {
+    const tc = tableCoords[pk.tableId] || [30.8, 84.5];
+    openLodgePokerModal('CLOSE');
+    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: tc[0], spawnY: +(tc[1] + 1.15).toFixed(2) });
+    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = tc[0]; state.stage.playerTile.ty = +(tc[1] + 1.15).toFixed(2); }
+    showToast(`👣 Walking to Poker Table #${pk.tableId} (Host: Hans)!`, 'border-amber-400'); updateHud(); return;
+  }
+  if (act === 'seat' && pk.street === 'idle') {
+    const sIdx = Math.max(0, Math.min(3, Number(val) || 0));
+    applySeat(sIdx, true);
+    pk.msg = `💺 Seated in Seat #${sIdx + 1} at Poker Table #${pk.tableId} (Fixed Blinds: ${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP).`;
+  }
+  const rVal = (r) => r === 'A' ? 14 : (r === 'K' ? 13 : (r === 'Q' ? 12 : (r === 'J' ? 11 : Number(r))));
+  const eval5 = (five) => {
+    const vals = five.map(c => rVal(c.r)).sort((a, b) => b - a);
+    const isFlush = five.every(c => c.s === five[0].s);
+    const uniq = [...new Set(vals)];
+    let straightHi = 0;
+    if (uniq.length === 5) {
+      if (uniq[0] - uniq[4] === 4) straightHi = uniq[0];
+      else if (uniq[0] === 14 && uniq[1] === 5 && uniq[4] === 2) straightHi = 5;
+    }
+    const cnt = new Map();
+    vals.forEach(v => cnt.set(v, (cnt.get(v) || 0) + 1));
+    const grp = [...cnt.entries()].sort((a, b) => (b[1] - a[1]) || (b[0] - a[0]));
+    let cat = 0, name = 'High Card', tb = vals;
+    if (straightHi && isFlush) { cat = 8; name = straightHi === 14 ? 'Royal Flush' : 'Straight Flush'; tb = [straightHi]; }
+    else if (grp[0][1] === 4) { cat = 7; name = 'Four of a Kind'; tb = [grp[0][0], grp[1][0]]; }
+    else if (grp[0][1] === 3 && grp[1][1] === 2) { cat = 6; name = 'Full House'; tb = [grp[0][0], grp[1][0]]; }
+    else if (isFlush) { cat = 5; name = 'Flush'; tb = vals; }
+    else if (straightHi) { cat = 4; name = 'Straight'; tb = [straightHi]; }
+    else if (grp[0][1] === 3) { cat = 3; name = 'Three of a Kind'; tb = [grp[0][0], grp[1][0], grp[2][0]]; }
+    else if (grp[0][1] === 2 && grp[1][1] === 2) { cat = 2; name = 'Two Pair'; tb = [grp[0][0], grp[1][0], grp[2][0]]; }
+    else if (grp[0][1] === 2) { cat = 1; name = 'One Pair'; tb = [grp[0][0], grp[1][0], grp[2][0], grp[3][0]]; }
+    const score = cat * 1e10 + (tb[0] || 0) * 1e8 + (tb[1] || 0) * 1e6 + (tb[2] || 0) * 1e4 + (tb[3] || 0) * 1e2 + (tb[4] || 0);
+    return { score, name };
+  };
+  const evalHoldemBest = (cards) => {
+    if (cards.length < 5) {
+      const vals = cards.map(c => rVal(c.r)).sort((a, b) => b - a);
+      return { score: vals[0] || 0, name: vals.length >= 2 && vals[0] === vals[1] ? 'Pocket Pair' : 'High Card' };
+    }
+    let best = { score: -1, name: 'High Card' };
+    for (let i = 0; i < cards.length - 4; i++)
+      for (let j = i + 1; j < cards.length - 3; j++)
+        for (let k = j + 1; k < cards.length - 2; k++)
+          for (let l = k + 1; l < cards.length - 1; l++)
+            for (let m = l + 1; m < cards.length; m++) {
+              const res = eval5([cards[i], cards[j], cards[k], cards[l], cards[m]]);
+              if (res.score > best.score) best = res;
+            }
+    return best;
+  };
+  const resolveShowdown = (uncontested) => {
+    const active = pk.seats.filter(s => s.isYou && !s.folded);
+    if (active.length === 0) {
+      pk.pot = 0;
+      pk.dealerIdx = ((pk.dealerIdx || 0) + 1) % 4;
+      pk.street = 'idle';
+      saveGameStateToStorage(true); updateHud(); return;
+    }
+    if (uncontested && active.length === 1) {
+      const lone = active[0];
+      state.gold = (Number(state.gold) || 0) + pk.pot;
+      pk.msg = `🏆 You scoop ${pk.pot.toLocaleString()} GP uncontested!`;
+      pk.pot = 0;
+      pk.dealerIdx = ((pk.dealerIdx || 0) + 1) % 4;
+      pk.street = 'idle'; saveGameStateToStorage(true); updateHud(); return;
+    }
+    while (pk.board.length < 5) pk.board.push(pk.deck.pop());
+    let winSeat = active[0], bestEval = { score: -1, name: 'High Card' };
+    active.forEach((s) => {
+      const ev = evalHoldemBest([...s.cards, ...pk.board]);
+      s.handName = ev.name;
+      if (ev.score > bestEval.score) { bestEval = ev; winSeat = s; }
+    });
+    if (winSeat?.isYou) {
+      state.gold = (Number(state.gold) || 0) + pk.pot;
+      pk.msg = `🏆 Showdown: You win ${pk.pot.toLocaleString()} GP with ${bestEval.name}!`;
+      if (pk.pot >= 100000 && typeof window.broadcastWorldEvent === 'function') {
+        window.broadcastWorldEvent('CHAT', { chan: 'local', text: `♠️ [Slayer Lodge] ${state.identity?.name || 'A player'} scooped a ${pk.pot.toLocaleString()} GP pot with ${bestEval.name} at Poker Table #${pk.tableId}!` });
+      }
+    }
+    pk.pot = 0;
+    pk.dealerIdx = ((pk.dealerIdx || 0) + 1) % 4;
+    pk.street = 'idle';
+    saveGameStateToStorage(true); updateHud();
+  };
+  if (act === 'deal' && pk.street === 'idle') {
+    if (!inLodge) { showToast("🔒 Walk inside the SW Slayer Lodge to play Poker!", 'border-rose-500'); return; }
+    const g = Number(state.gold) || 0;
+    if (g < pk.bigBlind) { showToast(`🪙 Need at least ${pk.bigBlind.toLocaleString()} GP for the Big Blind!`, 'border-amber-400'); return; }
+    state.gold = g - pk.bigBlind; updateHud();
+    const suits = ['♠', '♥', '♦', '♣'], ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    pk.deck = [];
+    for (const s of suits) for (const r of ranks) pk.deck.push({ r, s });
+    for (let i = pk.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pk.deck[i], pk.deck[j]] = [pk.deck[j], pk.deck[i]]; }
+    pk.board = []; pk.street = 'preflop'; pk.currentBet = pk.bigBlind; pk.pot = pk.bigBlind;
+    pk.seats.forEach((s) => {
+      if (s.isYou) {
+        s.cards = [pk.deck.pop(), pk.deck.pop()];
+        s.folded = false; s.bet = pk.bigBlind; s.handName = ''; s.status = 'Your Action';
+      } else {
+        s.name = 'Open Seat'; s.isYou = false; s.isOpen = true; s.cards = []; s.bet = 0; s.folded = false; s.handName = ''; s.status = 'Open';
+      }
+    });
+    pk.msg = `♠️ Pre-Flop dealt at Table #${pk.tableId} (Pot: ${pk.pot.toLocaleString()} GP). Check/Call, Raise, or Fold!`;
+  } else if (act === 'fold' && pk.street !== 'idle') {
+    const you = pk.seats.find(s => s.isYou);
+    if (you) { you.folded = true; you.status = 'Folded'; }
+    pk.pot = 0;
+    pk.dealerIdx = ((pk.dealerIdx || 0) + 1) % 4;
+    pk.street = 'idle';
+    pk.msg = '🏳️ You folded your hand. Click Deal Hand for the next deal.';
+  } else if ((act === 'call' || act === 'raise' || act === 'allin') && pk.street !== 'idle') {
+    const addMult = act === 'allin' ? 4 : (act === 'raise' ? 2 : 1);
+    const streetCost = Math.floor(pk.bigBlind * addMult);
+    const g = Number(state.gold) || 0;
+    if (g < streetCost) { showToast(`🪙 Need ${streetCost.toLocaleString()} GP for this action!`, 'border-amber-400'); return; }
+    state.gold = g - streetCost; updateHud();
+    let activeCnt = 0;
+    pk.seats.forEach((s) => {
+      if (!s.isYou || s.folded) return;
+      pk.pot += streetCost;
+      s.bet = (s.bet || 0) + streetCost;
+      s.status = act === 'raise' ? 'Raised' : (act === 'allin' ? 'All-In' : 'Called');
+      activeCnt++;
+    });
+    if (activeCnt === 0) { resolveShowdown(true); }
+    else if (pk.street === 'preflop') { pk.board = [pk.deck.pop(), pk.deck.pop(), pk.deck.pop()]; pk.street = 'flop'; pk.msg = `🃏 Flop dealt! Pot: ${pk.pot.toLocaleString()} GP.`; }
+    else if (pk.street === 'flop') { pk.board.push(pk.deck.pop()); pk.street = 'turn'; pk.msg = `🃏 Turn dealt! Pot: ${pk.pot.toLocaleString()} GP.`; }
+    else if (pk.street === 'turn') { pk.board.push(pk.deck.pop()); pk.street = 'river'; pk.msg = `🃏 River dealt! Final betting round (Pot: ${pk.pot.toLocaleString()} GP).`; }
+    else { resolveShowdown(false); }
+  }
+  pk.open = true;
+  let el = document.getElementById('rsLodgePokerModal');
+  if (!el) { el = document.createElement('div'); el.id = 'rsLodgePokerModal'; el.className = 'fixed inset-0 z-[155] bg-black/80 flex items-center justify-center p-3 select-none'; el.addEventListener('click', (ev) => { if (ev.target === el) openLodgePokerModal('CLOSE'); }); document.body.appendChild(el); if (!window._rsPokerEscBound) { window._rsPokerEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && window._rsPokerState?.open) openLodgePokerModal('CLOSE'); }); } }
+  el.classList.remove('hidden');
+  const renderCard = (c, hidden) => {
+    if (hidden) return `<div class="w-10 h-14 rounded-sm border border-amber-300 bg-rose-950 flex items-center justify-center mono text-xs font-black text-amber-300 shadow">?</div>`;
+    const isRed = c.s === '♥' || c.s === '♦';
+    return `<div class="w-10 h-14 rounded-sm border-2 border-black bg-[#faf6ee] ${isRed ? 'text-rose-700' : 'text-zinc-900'} flex flex-col items-center justify-center mono font-black shadow"><span class="text-[11px]">${c.r}</span><span class="text-xs">${c.s}</span></div>`;
+  };
+  const youSeat = pk.seats.find(s => s.isYou);
+  const yourLiveHand = youSeat && youSeat.cards.length ? evalHoldemBest([...youSeat.cards, ...pk.board]).name : '';
+  const seatsHtml = pk.seats.map((s, idx) => {
+    const isSeatedPlayer = Boolean(s.isYou);
+    const showCards = isSeatedPlayer && s.cards.length > 0;
+    const isBtn = (pk.dealerIdx || 0) === idx;
+    return `<div class="p-2 rounded-sm border ${isSeatedPlayer ? 'border-[#ffff00] bg-black/65' : 'border-amber-300/40 bg-black/45'} flex items-center justify-between gap-2">
+      <div>
+        <div class="mono text-[11px] font-extrabold ${isSeatedPlayer ? 'text-[#ffff00]' : 'text-stone-300'} flex items-center gap-1.5"><span>Seat ${idx + 1}: ${isSeatedPlayer ? (state.identity?.name || 'You') : 'Open Seat'}</span>${isBtn ? '<span class="px-1 rounded-full bg-amber-300 text-black text-[8.5px] font-black">D</span>' : ''}</div>
+        <div class="mono text-[9.5px] ${s.folded ? 'text-rose-400' : (isSeatedPlayer ? 'text-emerald-300' : 'text-stone-400')}">${isSeatedPlayer ? s.status : 'Open'}${s.bet > 0 ? ' • In: ' + s.bet.toLocaleString() : ''}${s.handName ? ' • ' + s.handName : ''}</div>
+        ${!isSeatedPlayer && pk.street === 'idle' ? `<button onclick="openLodgePokerModal('seat', ${idx})" class="mt-1 ink-btn px-1.5 py-0.5 text-[9px]">💺 Sit Here</button>` : ''}
+      </div>
+      <div class="flex gap-1">${showCards ? s.cards.map(c => renderCard(c, false)).join('') : '<span class="text-[10px] mono text-stone-400">' + (isSeatedPlayer ? 'Waiting' : 'Empty') + '</span>'}</div>
+    </div>`;
+  }).join('');
+  el.innerHTML = `<div class="w-full max-w-2xl rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3.5 text-stone-100 space-y-2.5">
+    <div class="flex items-center justify-between border-b-2 border-[#b4833e] pb-2">
+      <div><div class="mono text-sm font-extrabold text-[#ffff00]">♠️ SLAYER LODGE — POKER TABLE #${pk.tableId} (HOST: HANS)</div><div class="mono text-[10.5px] text-amber-200">No-Limit Hold'em • Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Locked Blinds: <strong>${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP</strong></div></div>
+      <button onclick="openLodgePokerModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕</button>
+    </div>
+    ${!inLodge ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Poker Table #${pk.tableId} inside the SW Slayer Lodge to play.</span><button onclick="openLodgePokerModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
+    <div class="rounded-md border-[3px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] to-[#082c1b] p-3 space-y-2.5 shadow-inner ${!inLodge ? 'opacity-65 pointer-events-none' : ''}">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-black/50 border border-amber-300/50 px-2.5 py-1.5 rounded-sm">
+        <span class="mono text-[10.5px] font-extrabold text-amber-200">Community Board (${pk.street.toUpperCase()}):${yourLiveHand ? ` <span class="text-emerald-300">[Your Hand: ${yourLiveHand}]</span>` : ''}</span>
+        <span class="mono text-xs font-black text-[#ffff00]">💰 Pot: ${pk.pot.toLocaleString()} GP</span>
+      </div>
+      <div class="flex justify-center gap-2 min-h-[56px]">
+        ${[0, 1, 2, 3, 4].map(i => pk.board[i] ? renderCard(pk.board[i], false) : `<div class="w-10 h-14 rounded-sm border border-dashed border-amber-200/35 bg-black/25"></div>`).join('')}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${seatsHtml}</div>
+    </div>
+    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-500/60 px-2.5 py-1.5 rounded-sm text-emerald-200">${pk.msg}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
+      <div class="mono text-[10px] font-extrabold text-amber-300 px-2 py-1 rounded-sm border border-amber-400/40 bg-black/50">🔒 Fixed Table Blinds: ${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${pk.street !== 'idle'
+          ? `<button onclick="openLodgePokerModal('fold')" class="ink-btn px-2.5 py-1 text-[11px] font-extrabold text-rose-300">Fold [F]</button><button onclick="openLodgePokerModal('call')" class="ink-btn px-3 py-1 text-[11px] font-extrabold tab-active">Check / Call [C]</button><button onclick="openLodgePokerModal('raise')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-amber-300">Raise 2x [R]</button><button onclick="openLodgePokerModal('allin')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-emerald-300">All-In</button>`
+          : `<button onclick="openLodgePokerModal('deal')" class="ink-btn px-4 py-1 text-[11px] font-extrabold tab-active osrs-text-green">♠️ Deal Hand [Enter]</button>`}
+      </div>
+    </div>
+    <div class="mono text-[9.5px] text-amber-200/75 text-center">No-Limit Texas Hold'em • Fixed Blinds Per Table • Hosted by Hans</div>
+  </div>`;
+  if (!window._rsPokerKeyBound) {
+    window._rsPokerKeyBound = true;
+    document.addEventListener('keydown', (ev) => {
+      const s = window._rsPokerState;
+      if (!s?.open || (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName))) return;
+      const k = ev.key.toLowerCase();
+      if (s.street !== 'idle') {
+        if (k === 'c') { ev.preventDefault(); openLodgePokerModal('call'); }
+        else if (k === 'r') { ev.preventDefault(); openLodgePokerModal('raise'); }
+        else if (k === 'f') { ev.preventDefault(); openLodgePokerModal('fold'); }
+      } else if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault(); openLodgePokerModal('deal');
+      }
+    });
   }
 }
 
 const chatAutopilotState = { active: false, target: null, instructions: '', lastHash: '', timerId: null, busy: false };
 
-function interactDarkBrethrenPrinceShrine(covId) {
+function interactDarkBrethrenPrinceShrine(covId, immediate = false) {
   const shrines = typeof getDarkBrethrenPrinceShrines === 'function' ? getDarkBrethrenPrinceShrines() : [];
   const sh = shrines.find(s => s.covId === covId);
   if (!sh) return false;
@@ -20901,10 +22125,12 @@ function interactDarkBrethrenPrinceShrine(covId) {
     const pt = state.stage.playerTile;
     const approachX = sh.gx <= 7.0 ? +(sh.gx + 1.1).toFixed(2) : (sh.gx >= 29.0 ? +(sh.gx - 1.1).toFixed(2) : sh.gx);
     const approachY = (sh.gx <= 7.0 || sh.gx >= 29.0) ? sh.gy : (sh.gy >= 14.5 ? +(sh.gy - 1.1).toFixed(2) : +(sh.gy + 0.9).toFixed(2));
+    if (!immediate && Math.hypot(pt.x - approachX, pt.y - approachY) > 1.45 && typeof window.queueWalkToOverworldInteractive === 'function') {
+      if (typeof spawnInteractableClickFeedback === 'function') spawnInteractableClickFeedback(sh.gx, sh.gy, '🩸 Shrine of ' + sh.shortName, sh.col || '#f43f5e', false);
+      window.queueWalkToOverworldInteractive(approachX, approachY, 'commune_shrine', covId);
+      return true;
+    }
     state.stage.pendingInteraction = null;
-    pt._walkPath = null; pt._pathTx = -999; pt._pathTy = -999;
-    pt.tx = approachX;
-    pt.ty = approachY;
   }
   if (typeof spawnInteractableClickFeedback === 'function') spawnInteractableClickFeedback(sh.gx, sh.gy, '🩸 Shrine of ' + sh.shortName, sh.col || '#f43f5e', false);
   const joined = Boolean(state.guildJoined?.dark_brethren);
@@ -20933,54 +22159,101 @@ function interactDarkBrethrenPrinceShrine(covId) {
   return true;
 }
 
+function getDefaultStdTabPopupPref(tabId) {
+  const defaults = {
+    map: { wPx: 680, hVh: 66, dock: 'right' }, bank: { wPx: 660, hVh: 66, dock: 'right' },
+    market: { wPx: 720, hVh: 68, dock: 'center' }, wiki: { wPx: 760, hVh: 70, dock: 'center' },
+    hiscores: { wPx: 660, hVh: 66, dock: 'right' }, clan: { wPx: 640, hVh: 66, dock: 'right' },
+    bag: { wPx: 540, hVh: 64, dock: 'right' }, skills: { wPx: 520, hVh: 64, dock: 'right' },
+    quests: { wPx: 560, hVh: 64, dock: 'right' }, chat: { wPx: 460, hVh: 54, dock: 'left' },
+    settings: { wPx: 500, hVh: 62, dock: 'right' }
+  };
+  return defaults[tabId] || { wPx: 560, hVh: 64, dock: 'right' };
+}
+
+function applyStandardPopupGeometry(tabId) {
+  if (typeof state === 'undefined' || state.classicUiMode || !state.charCreated) return;
+  const popup = document.getElementById('stdPopupPanel'), nav = document.getElementById('stdNavBar');
+  if (!popup) return;
+  const eff = tabId === 'loadout' ? 'bag' : (tabId || (state.activeTab === 'loadout' ? 'bag' : state.activeTab) || 'map');
+  const pref = Object.assign({}, getDefaultStdTabPopupPref(eff), (state.stdTabPrefs && state.stdTabPrefs[eff]) || {});
+  const vpW = Math.max(320, window.innerWidth || 1024), vpH = Math.max(360, window.innerHeight || 720);
+  const navH = (nav && nav.style.display !== 'none') ? nav.offsetHeight : 46;
+  popup.style.bottom = `${Math.max(40, navH)}px`;
+  popup.classList.remove('std-dock-left', 'std-dock-center', 'std-dock-right');
+  const dock = ['left', 'center', 'right'].includes(pref.dock) ? pref.dock : 'right';
+  popup.classList.add(`std-dock-${dock}`);
+  const maxH = Math.max(210, vpH - navH - 76);
+  const targetH = Math.max(200, Math.min(maxH, Math.round((Math.max(26, Math.min(78, Number(pref.hVh) || 64)) / 100) * vpH)));
+  popup.style.height = `${targetH}px`;
+  const maxSafeW = dock === 'center' ? Math.max(320, vpW - 24) : Math.max(300, vpW - 16);
+  const clampedPrefW = Math.max(280, Math.min(maxSafeW, Number(pref.wPx) || 560));
+  const targetW = vpW > 768 ? Math.max(300, Math.min(maxSafeW, clampedPrefW)) : Math.max(280, Math.min(maxSafeW, vpW - 12));
+  popup.style.maxWidth = `${maxSafeW}px`;
+  popup.style.width = `${targetW}px`;
+  const paneSize = targetW < 460 ? 'compact' : (targetW < 720 ? 'narrow' : 'wide');
+  const prevPaneSize = popup.dataset.paneSize || '';
+  popup.dataset.paneSize = paneSize;
+  const tabContent = document.getElementById('tabContentArea');
+  if (tabContent) tabContent.dataset.paneSize = paneSize;
+  document.querySelectorAll('#stdDrawerControls .std-dock-btn').forEach((btn) => {
+    btn.classList.toggle('tab-active', btn.getAttribute('data-dock') === dock);
+  });
+  if (prevPaneSize && prevPaneSize !== paneSize) {
+    if (typeof renderStandardSuperTabs === 'function') {
+      renderStandardSuperTabs(eff);
+    }
+    if (typeof window.syncStandardNavBarSizing === 'function') {
+      window.syncStandardNavBarSizing(nav);
+    }
+  }
+}
+
+function setStandardPopupDock(side) {
+  if (typeof state === 'undefined' || state.classicUiMode || !state.charCreated) return;
+  const eff = state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map');
+  if (!state.stdTabPrefs || typeof state.stdTabPrefs !== 'object') state.stdTabPrefs = {};
+  const cur = Object.assign({}, getDefaultStdTabPopupPref(eff), state.stdTabPrefs[eff] || {});
+  cur.dock = ['left', 'center', 'right'].includes(side) ? side : 'right';
+  state.stdTabPrefs[eff] = cur;
+  applyStandardPopupGeometry(eff);
+  if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
+}
+
+function resetStandardPopupLayout() {
+  if (typeof state === 'undefined' || state.classicUiMode || !state.charCreated) return;
+  const eff = state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map');
+  if (state.stdTabPrefs && state.stdTabPrefs[eff]) delete state.stdTabPrefs[eff];
+  applyStandardPopupGeometry(eff);
+  if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
+}
+
 function setStandardMenuCollapsed(collapsed, skipSave) {
   if (typeof state === 'undefined' || state.classicUiMode || !state.charCreated) return;
   const next = Boolean(collapsed);
   state.stdMenuCollapsed = next;
-  const tabContentEl = document.getElementById('tabContentArea');
-  const handleEl = document.getElementById('stdMenuResizeHandle');
-  const drawerHdr = document.getElementById('stdDrawerHeader');
-  const stdNavBar = document.getElementById('stdNavBar');
-  const colBtn = document.getElementById('stdCollapseToggleBtn');
-  if (drawerHdr) {
-    drawerHdr.classList.toggle('hidden', next);
-    drawerHdr.style.display = next ? 'none' : 'flex';
-  }
+  const popup = document.getElementById('stdPopupPanel'), stdNavBar = document.getElementById('stdNavBar'), colBtn = document.getElementById('stdCollapseToggleBtn');
+  if (popup) popup.classList.toggle('std-menu-collapsed', next);
   if (stdNavBar) stdNavBar.classList.toggle('drawer-collapsed', next);
   if (colBtn) colBtn.textContent = next ? '▴' : '▾';
-  if (tabContentEl) {
-    tabContentEl.classList.toggle('std-menu-collapsed', next);
-    if (!next) {
-      const savedMenuVh = Number.isFinite(Number(state.stdMenuHeightVh))
-        ? Math.max(14, Math.min(76, Number(state.stdMenuHeightVh)))
-        : 44;
-      tabContentEl.style.height = `${savedMenuVh}vh`;
-      tabContentEl.style.minHeight = '96px';
-      tabContentEl.style.maxHeight = '76vh';
-    }
-  }
-  if (handleEl) {
-    handleEl.classList.toggle('collapsed', next);
-    handleEl.title = next ? 'Double-tap or drag up to expand menu' : 'Drag to resize • Double-tap to collapse menu';
-  }
-  if (typeof resizeStageCanvas === 'function') {
-    requestAnimationFrame(resizeStageCanvas);
-    setTimeout(resizeStageCanvas, 185);
-  }
+  const effTab = state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map');
+  if (!next) applyStandardPopupGeometry(effTab);
+  if (typeof renderStandardSuperTabs === 'function') renderStandardSuperTabs(effTab);
   if (!skipSave && typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
 }
 
 function snapStandardMenuHeight(targetVh) {
   if (typeof state === 'undefined' || state.classicUiMode || !state.charCreated) return;
-  const clamped = Math.max(18, Math.min(72, Number(targetVh) || 46));
+  const clamped = Math.max(26, Math.min(76, Number(targetVh) || 64));
+  const eff = state.activeTab === 'loadout' ? 'bag' : (state.activeTab || 'map');
+  if (!state.stdTabPrefs || typeof state.stdTabPrefs !== 'object') state.stdTabPrefs = {};
+  state.stdTabPrefs[eff] = Object.assign({}, getDefaultStdTabPopupPref(eff), state.stdTabPrefs[eff] || {}, { hVh: clamped });
   state.stdMenuHeightVh = clamped;
   if (state.stdMenuCollapsed) setStandardMenuCollapsed(false, true);
-  const tabContentEl = document.getElementById('tabContentArea');
-  if (tabContentEl) tabContentEl.style.height = `${clamped}vh`;
-  if (typeof resizeStageCanvas === 'function') {
-    requestAnimationFrame(resizeStageCanvas);
-    setTimeout(resizeStageCanvas, 185);
-  }
+  applyStandardPopupGeometry(eff);
   if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
 }
+window.applyStandardPopupGeometry = applyStandardPopupGeometry;
+window.setStandardPopupDock = setStandardPopupDock;
+window.resetStandardPopupLayout = resetStandardPopupLayout;
 window.snapStandardMenuHeight = snapStandardMenuHeight;
