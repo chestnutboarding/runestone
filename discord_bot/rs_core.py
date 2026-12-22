@@ -53,6 +53,9 @@ _CACHED_GEMINI_URL = {}
 
 SECRET_REGEXES = (
     (re.compile(r"\bAIza[0-9A-Za-z_-]{15,}\b"), "[REDACTED_GEMINI_KEY]"),
+    (re.compile(r"\bgsk_[0-9A-Za-z_-]{20,}\b"), "[REDACTED_GROQ_KEY]"),
+    (re.compile(r"\bcsk-[0-9A-Za-z_-]{20,}\b"), "[REDACTED_CEREBRAS_KEY]"),
+    (re.compile(r"\bsk-or-v1-[0-9A-Za-z_-]{20,}\b"), "[REDACTED_OPENROUTER_KEY]"),
     (re.compile(r"\bAQ\.[0-9A-Za-z._-]{12,}\b"), "[REDACTED_GEMINI_KEY]"),
     (re.compile(r"\b(?:github_pat_[0-9A-Za-z_]{20,}|gh[pousr]_[0-9A-Za-z]{20,})\b"), "[REDACTED_GH_TOKEN]"),
     (re.compile(r"\bpsk_[0-9A-Za-z_-]{10,}\b"), "[REDACTED_PSK]"),
@@ -236,7 +239,7 @@ def is_channel_private(bot_client, channel: discord.TextChannel, requesting_memb
             bot_client.get_guild_setting(guild.id, "dev_console_channel_id"),
             bot_client.get_guild_setting(guild.id, "anticheat_channel_id"),
         }
-        if channel.id in {int(x) for x in priv_ids if x}:
+        if channel.id in {int(str(x).strip()) for x in priv_ids if x is not None and str(x).strip().isdigit()}:
             return True
     ch_clean = re.sub(r"[^a-z0-9]", "", channel.name.lower())
     cat_clean = re.sub(r"[^a-z0-9]", "", channel.category.name.lower()) if channel.category else ""

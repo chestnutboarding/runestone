@@ -14,7 +14,8 @@ async function sbRest(env, tableAndQuery, method = 'GET', body = null, prefer = 
     prefMap.set(k, tok);
   }
   const normalizedPrefer = prefMap.size ? Array.from(prefMap.values()).join(',') : 'return=representation';
-  const headers = { apikey: apiKey, Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Prefer: normalizedPrefer };
+  const headers = { apikey: apiKey, 'Content-Type': 'application/json', Prefer: normalizedPrefer };
+if (!/^sb_(secret|publishable)_/.test(apiKey)) headers.Authorization = `Bearer ${apiKey}`;
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), 10000);
   try {
@@ -44,6 +45,10 @@ function corsHeaders(env) {
 function scrubPublicSecrets(raw) {
   return String(raw || '')
     .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_KEY]')
+    .replace(/\bgsk_[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GROQ_KEY]')
+    .replace(/\bcsk-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_CEREBRAS_KEY]')
+    .replace(/\bsk-or-v1-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_OPENROUTER_KEY]')
+    .replace(/\brs_bridge_[0-9A-Za-z_-]{16,}\b/g, '[REDACTED_BRIDGE_SECRET]')
     .replace(/\bAQ\.[0-9A-Za-z._-]{12,}\b/g, '[REDACTED_TOKEN]')
     .replace(/\b(?:github_pat_[0-9A-Za-z_]{20,}|gh[pousr]_[0-9A-Za-z]{20,})\b/g, '[REDACTED_GH_TOKEN]')
     .replace(/\bpsk_[0-9A-Za-z_-]{10,}\b/g, '[REDACTED_PSK]')
@@ -301,9 +306,11 @@ export class RoomSimulatorDO {
           }
         }
         if (b?.abyssal_gates && typeof b.abyssal_gates === 'object') {
+          const ns = Number(b.abyssal_gates.nextSpawnSec), gc = Number(b.abyssal_gates.gatesClosed);
           this.hub.abyssalGates = {
             active: Array.isArray(b.abyssal_gates.active) ? b.abyssal_gates.active.slice(0, 8) : [],
-            nextSpawnSec: Number(b.abyssal_gates.nextSpawnSec || 0), gatesClosed: Number(b.abyssal_gates.gatesClosed || 0)
+            nextSpawnSec: Number.isFinite(ns) && ns >= 0 ? Math.floor(ns) : 0,
+            gatesClosed: Number.isFinite(gc) && gc >= 0 ? Math.floor(gc) : 0
           };
         }
         const webhookQueue = [];
@@ -336,8 +343,10 @@ export class RoomSimulatorDO {
               : (sellerClean || buyerClean || snap?.display_name || 'Merchant');
             this.hub.marketLogs.push({
               seq: this.hub.eventSeq, kind: kindLow,
-              item: scrubPublicSecrets(ml.item_name || 'Stone').slice(0, 48), tier: Number(ml.item_tier || 1),
-              qty: Number(ml.qty || 1), unitPrice: Number(ml.unit_price ?? ml.unit_price_gp ?? 0),
+              item: scrubPublicSecrets(ml.item_name || 'Stone').slice(0, 48),
+              tier: Number.isFinite(Number(ml.item_tier)) ? Math.max(1, Math.floor(Number(ml.item_tier))) : 1,
+              qty: Number.isFinite(Number(ml.qty)) ? Math.max(1, Math.floor(Number(ml.qty))) : 1,
+              unitPrice: Number.isFinite(Number(ml.unit_price ?? ml.unit_price_gp)) ? Math.max(0, Math.floor(Number(ml.unit_price ?? ml.unit_price_gp))) : 0,
               seller: sellerClean, buyer: buyerClean,
               actor: scrubPublicSecrets(primaryActor).slice(0, 32), ts: now
             });
@@ -522,7 +531,7 @@ export class RoomSimulatorDO {
         if (isSafeHub || (now - (a.updatedAt || 0)) >= 86400000) continue;
         a.simDelta = a.simDelta || { kills: 0, gold: 0, xp: {}, dust: 0, ticks: 0 }; a.simDelta.ticks += 1; stateDirty = true;
         if (now >= (a.nextSwingMs || 0)) {
-          a.nextSwingMs = now + (a.atkIntervalMs || 2200); const seed = Math.sin(now * 0.0017 + a.gx * 13.7 + a.gy * 7.3) * 10000;
+          a.nextSwingMs = now + (Number.isFinite(a.atkIntervalMs) ? a.atkIntervalMs : 2200); const agx = Number.isFinite(a.gx) ? a.gx : 66, agy = Number.isFinite(a.gy) ? a.gy : 66; const seed = Math.sin(now * 0.0017 + agx * 13.7 + agy * 7.3) * 10000;
           const frac = seed - Math.floor(seed); const hit = Math.max(1, Math.round((a.maxHit || 18) * (0.45 + frac * 0.55)));
           const sk = a.activeSkill || a.style || 'melee'; a.simDelta.xp[sk] = (a.simDelta.xp[sk] || 0) + hit * 4;
           a.simDelta.xp.hitpoints = (a.simDelta.xp.hitpoints || 0) + Math.max(1, Math.round(hit * 1.33)); this.roomState.enemyHp = Math.max(0, (Number.isFinite(this.roomState.enemyHp) ? this.roomState.enemyHp : 1800) - hit);
@@ -556,7 +565,14 @@ export default {
   async fetch(request, env) {
     const cors = corsHeaders(env); if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
-    if (url.pathname === '/schema.sql') return new Response(SUPABASE_SCHEMA_SQL, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+    if (url.pathname === '/schema.sql') {
+      const adminHdr = request.headers.get('X-Hans-Admin') || '';
+      const isAdminOk = Boolean(env.HANS_ADMIN_SECRET && adminHdr === env.HANS_ADMIN_SECRET);
+      if (!isAdminOk && env.ALLOW_PUBLIC_SCHEMA !== '1') {
+        return new Response('Forbidden', { status: 403, headers: cors });
+      }
+      return new Response(SUPABASE_SCHEMA_SQL, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
 
     if (url.pathname === '/ws' || url.pathname.startsWith('/party/')) {
       const room = url.searchParams.get('room') || 'calderon'; const id = env.ROOM_SIMULATOR.idFromName(room);
@@ -577,6 +593,7 @@ export default {
       if (!accRes.ok) return Response.json({ ok: false, error: 'Cloud auth backend unavailable.' }, { status: 502, headers: cors });
       const existing = Array.isArray(accRes.data) ? accRes.data[0] : null;
       if (b.mode === 'register') {
+        if (String(b.password || '').length < 6) return Response.json({ ok: false, error: 'Password must be at least 6 characters.' }, { status: 400, headers: cors });
         if (existing) return Response.json({ ok: false, error: 'Username already registered in cloud.' }, { status: 409, headers: cors });
         const accPayload = { username_key: uKey, display_name: displayName, password_hash: passHash };
         if (recoveryEmail) accPayload.recovery_email = recoveryEmail;
@@ -585,14 +602,10 @@ export default {
         const insProf = await sbRest(env, 'rs_profiles', 'POST', { username_key: uKey, display_name: displayName, save_json: b.saveData || {} });
         if (!insProf.ok) return Response.json({ ok: false, error: 'Cloud profile initialization failed.', detail: scrubPublicSecrets(insProf.error || '').slice(0, 180) }, { status: 502, headers: cors });
       } else if (b.mode === 'recover_link') {
-        if (!existing || !existing.recovery_email) {
-          return Response.json({ ok: false, error: 'No recovery email on file for this account.' }, { status: 404, headers: cors });
-        }
         return Response.json({
           ok: true,
           mode: 'recover_link',
-          username: existing.display_name || displayName,
-          message: 'Password reset link request recorded for your registered recovery email.'
+          message: 'If this account has a recovery email on file, a reset request has been recorded.'
         }, { headers: cors });
       } else if (!existing || existing.password_hash !== passHash) {
         return Response.json({ ok: false, error: 'Invalid cloud username or password.' }, { status: 401, headers: cors });
@@ -658,14 +671,15 @@ export default {
       const resolvedTotalLevel = Number.isFinite(Number(b.totalLevel)) ? Number(b.totalLevel) : (Number.isFinite(Number(b.hiscore?.total_level)) ? Number(b.hiscore.total_level) : 21);
       const resolvedTotalXp = Number.isFinite(Number(b.totalXp)) ? Number(b.totalXp) : (Number.isFinite(Number(b.hiscore?.total_xp)) ? Number(b.hiscore.total_xp) : 0);
       const hasSavePayload = b.saveData && typeof b.saveData === 'object' && !Array.isArray(b.saveData) && Object.keys(b.saveData).length > 0;
-      const profRow = { username_key: uKey, display_name: b.username, room_key: roomKey, stage_mode: b.stageMode || 'calderon', gx, gy, combat_level: b.combatLevel || 3, total_level: resolvedTotalLevel, total_xp: resolvedTotalXp, auto_action_mode: b.autoActionMode || 0, party_id: b.partyId || null, clan_name: b.clanName || null, is_online: !b.isLogout, updated_at: new Date().toISOString() };
+      const safeSaveInt = (v, fb = 0, minVal = 0, maxVal = 1e9) => { const n = Number(v); return Number.isFinite(n) ? Math.min(maxVal, Math.max(minVal, Math.floor(n))) : fb; };
+      const profRow = { username_key: uKey, display_name: b.username, room_key: roomKey, stage_mode: b.stageMode || 'calderon', gx, gy, combat_level: safeSaveInt(b.combatLevel, 3, 3, 999), total_level: safeSaveInt(resolvedTotalLevel, 21, 21, 999999), total_xp: safeSaveInt(resolvedTotalXp, 0, 0, 1e15), auto_action_mode: safeSaveInt(b.autoActionMode, 0, 0, 99), party_id: b.partyId || null, clan_name: b.clanName || null, is_online: !b.isLogout, updated_at: new Date().toISOString() };
       if (hasSavePayload) profRow.save_json = b.saveData;
       const profUpsert = await sbRest(env, 'rs_profiles?on_conflict=username_key', 'POST', profRow, 'resolution=merge-duplicates,return=minimal');
       if (profUpsert.unconfigured) return Response.json({ ok: false, error: 'Supabase env vars not configured on Worker yet.' }, { status: 503, headers: cors });
       if (!profUpsert.ok) return Response.json({ ok: false, error: 'Cloud profile save failed.', detail: scrubPublicSecrets(profUpsert.error || '').slice(0, 180) }, { status: 502, headers: cors });
       const isOnlineNext = !b.isLogout;
       const simActiveNext = isOnlineNext && b.simActive !== false;
-      const actorUpsert = await sbRest(env, 'rs_room_actors?on_conflict=username_key', 'POST', { username_key: uKey, display_name: b.username, room_key: roomKey, stage_mode: b.stageMode || 'calderon', gx, gy, race: b.actor?.race || 'nord', gender: b.actor?.gender || 'male', style: b.actor?.style || 'melee', vocation: b.actor?.vocation || 'fighter', weapon_tier: b.actor?.weaponTier || 1, armor_tier: b.actor?.armorTier || 1, hp: b.actor?.hp || 1000, max_hp: b.actor?.maxHp || 1000, max_hit: b.actor?.maxHit || 18, atk_interval_ms: b.actor?.atkIntervalMs || 2200, active_skill: b.actor?.activeSkill || 'melee', party_id: b.partyId || b.actor?.partyId || null, is_online: isOnlineNext, sim_active: simActiveNext, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+      const actorUpsert = await sbRest(env, 'rs_room_actors?on_conflict=username_key', 'POST', { username_key: uKey, display_name: b.username, room_key: roomKey, stage_mode: b.stageMode || 'calderon', gx, gy, race: b.actor?.race || 'nord', gender: b.actor?.gender || 'male', style: b.actor?.style || 'melee', vocation: b.actor?.vocation || 'fighter', weapon_tier: safeSaveInt(b.actor?.weaponTier, 1, 1, 7), armor_tier: safeSaveInt(b.actor?.armorTier, 1, 1, 7), hp: safeSaveInt(b.actor?.hp, 1000, 1, 1e9), max_hp: safeSaveInt(b.actor?.maxHp, 1000, 1, 1e9), max_hit: safeSaveInt(b.actor?.maxHit, 18, 4, 999999), atk_interval_ms: safeSaveInt(b.actor?.atkIntervalMs, 2200, 600, 10000), active_skill: b.actor?.activeSkill || 'melee', party_id: b.partyId || b.actor?.partyId || null, is_online: isOnlineNext, sim_active: simActiveNext, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
       if (!actorUpsert.ok) return Response.json({ ok: false, error: 'Cloud room actor sync failed.', detail: scrubPublicSecrets(actorUpsert.error || '').slice(0, 180) }, { status: 502, headers: cors });
       const hasHiscorePayload = b.hiscore && typeof b.hiscore === 'object' && !Array.isArray(b.hiscore);
       if (hasHiscorePayload || Number.isFinite(Number(b.totalXp)) || Number.isFinite(Number(b.totalLevel))) {
@@ -732,7 +746,7 @@ export default {
     if (url.pathname === '/api/hiscores') {
       const res = await sbRest(env, 'rs_hiscores?select=*&order=total_xp.desc&limit=100');
       if (res.unconfigured) return Response.json({ ok: false, error: 'Supabase env vars not configured on Worker yet.', rows: [] }, { status: 503, headers: cors });
-      if (!res.ok) return Response.json({ ok: false, error: 'Cloud hiscores unavailable.', rows: [] }, { status: 502, headers: cors });
+      if (!res.ok) return Response.json({ ok: false, error: res.error || 'Cloud hiscores unavailable.', upstream_status: res.status, rows: [] }, { status: 502, headers: cors });
       return Response.json({ ok: true, rows: Array.isArray(res.data) ? res.data : [] }, { headers: cors });
     }
     return Response.json({ ok: true, service: 'runestone-live-world', status: '24/7_ACTIVE' }, { headers: cors });

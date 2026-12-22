@@ -1,36 +1,27 @@
 {
   "schema": "runestone_hans_dev_digest_v1",
-  "updatedIso": "2026-12-17T02:46:46.545Z",
+  "updatedIso": "2026-12-22T14:59:01.342Z",
   "reason": "autopilot_patch",
   "architectureSummary": "RuneStone 2.5D Ink & Stone Idle MMORPG — Vanilla JS modular architecture (data_catalogs.js -> engine_core.js -> ui_renderer.js -> wiki_codex.js + world_25d/*) backed by Cloudflare Worker RoomSimulatorDO + Hans Guide Hub.",
   "totals": {
-    "fileCount": 41,
-    "functionCount": 1103,
-    "catalogCount": 164
+    "fileCount": 50,
+    "functionCount": 1175,
+    "catalogCount": 167
   },
   "activeRoadmapChecklist": [
-    "- [/] 1. Fix multi-line first-line truncation in setComposerText (hans_extension/content_bridge.js) where execCommand('insertText') / ClipboardEvent('paste') dropped lines after the first \\n while passing the >= 32 / >= ",
-    "- [x] 2. Verbatim focus routing (START_GEMINI_DEV, isMetaResumePhrase, startGeminiDevSession, start_autopilot) verified on disk."
+    "- [/] now figure out why Hans keeps failing to send messages for no fucking reason"
   ],
   "recentVerifiedChanges": [
+    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=65)",
+    "Verified world_25d/world_25d_props.js — PATCH_BLOCK:world_25d/world_25d_props.js(delta=251)",
+    "Verified discord_bot/rs_commands.py — PATCH_BLOCK:discord_bot/rs_commands.py(delta=428)",
     "Verified data_catalogs.js — PATCH_BLOCK:data_catalogs.js(delta=287)",
-    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=38); PATCH_BLOCK:engine_core.js(delta=48)",
-    "Verified hans_extension/background.js, hans_extension/ide_core.js — PATCH_BLOCK:hans_extension/background.js(delta=217); PATCH_BLOCK:hans_extension/ide_core.js(delta=147)",
-    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=301); PATCH_BLOCK:engine_core.js(delta=1727)",
-    "Verified cloudflare_worker/worker.mjs — PATCH_BLOCK:cloudflare_worker/worker.mjs(delta=965)",
-    "Verified engine_core.js — PATCH_BLOCK:engine_core.js(delta=137); PATCH_BLOCK:engine_core.js(delta=139)",
-    "Verified hans_extension/ide_diagnostics.js, hans_extension/background.js — PATCH_BLOCK:hans_extension/ide_diagnostics.js(delta=258); PATCH_BLOCK:hans_extension/ide_diagnostics.js(d",
-    "Verified hans_extension/content_bridge.js — PATCH_BLOCK:hans_extension/content_bridge.js(delta=-246)"
+    "Verified hans_extension/ide_autopilot.js — PATCH_BLOCK:hans_extension/ide_autopilot.js(delta=279); PATCH_BLOCK:hans_extension/ide_autopilot.js(delta=869)",
+    "Verified hans_extension/content_bridge.js — PATCH_BLOCK:hans_extension/content_bridge.js(delta=1542)",
+    "Verified hans_extension/content_bridge.js — PATCH_BLOCK:hans_extension/content_bridge.js(delta=368)",
+    "Verified hans_extension/ide_autopilot.js — PATCH_BLOCK:hans_extension/ide_autopilot.js(delta=426); PATCH_BLOCK:hans_extension/ide_autopilot.js(delta=213)"
   ],
   "files": [
-    {
-      "file": "HANS_ANTIGRAVITY_TASK.md",
-      "kb": 1,
-      "lines": 19,
-      "hash": "fc6e1d2a",
-      "keyFunctions": [],
-      "catalogs": []
-    },
     {
       "file": "cloudflare_worker/supabase_schema.mjs",
       "kb": 5,
@@ -41,9 +32,9 @@
     },
     {
       "file": "cloudflare_worker/worker.mjs",
-      "kb": 51,
-      "lines": 741,
-      "hash": "d1c0e1df",
+      "kb": 53,
+      "lines": 755,
+      "hash": "efc42bdc",
       "keyFunctions": [
         "sha256Hex",
         "sbRest",
@@ -59,15 +50,15 @@
       "file": "cloudflare_worker/wrangler.json",
       "kb": 1,
       "lines": 18,
-      "hash": "088d6e3a",
+      "hash": "e392d9a3",
       "keyFunctions": [],
       "catalogs": []
     },
     {
       "file": "data_catalogs.js",
       "kb": 584,
-      "lines": 7454,
-      "hash": "0b292efd",
+      "lines": 7456,
+      "hash": "3bc95a0e",
       "keyFunctions": [
         "getRaceCultureGroup",
         "getLocalizedDeityName",
@@ -122,8 +113,8 @@
     {
       "file": "discord_bot/bot.py",
       "kb": 38,
-      "lines": 808,
-      "hash": "26bf5151",
+      "lines": 811,
+      "hash": "10ffae26",
       "keyFunctions": [
         "RuneStoneHansBot"
       ],
@@ -145,8 +136,8 @@
     {
       "file": "discord_bot/rs_anticheat.py",
       "kb": 11,
-      "lines": 230,
-      "hash": "4568634e",
+      "lines": 232,
+      "hash": "77f70d91",
       "keyFunctions": [
         "_safe_int",
         "_safe_cv",
@@ -157,9 +148,9 @@
     },
     {
       "file": "discord_bot/rs_commands.py",
-      "kb": 33,
+      "kb": 34,
       "lines": 638,
-      "hash": "9e7edd43",
+      "hash": "db7b8bab",
       "keyFunctions": [
         "register_handlers"
       ],
@@ -168,8 +159,8 @@
     {
       "file": "discord_bot/rs_core.py",
       "kb": 19,
-      "lines": 446,
-      "hash": "6907b610",
+      "lines": 449,
+      "hash": "42ae390b",
       "keyFunctions": [
         "_load_local_dotenv",
         "acquire_single_instance_lock",
@@ -196,9 +187,9 @@
     },
     {
       "file": "discord_bot/rs_db.py",
-      "kb": 34,
-      "lines": 809,
-      "hash": "add41ad0",
+      "kb": 35,
+      "lines": 818,
+      "hash": "3e1ed785",
       "keyFunctions": [
         "_safe_int",
         "_safe_float",
@@ -208,9 +199,9 @@
     },
     {
       "file": "engine_core.js",
-      "kb": 1451,
-      "lines": 22260,
-      "hash": "dc35d999",
+      "kb": 1475,
+      "lines": 22498,
+      "hash": "fd9681f6",
       "keyFunctions": [
         "xpForLevel",
         "effectiveScaledLevel",
@@ -254,56 +245,35 @@
         "STATUS_TO_DOCTRINE_MAP",
         "DOC_KEYS",
         "BTN_TIPS",
-        "CALDERON_CAPITAL_LAYOUT",
         "OUTER_MARCHES_LAYOUT",
-        "FIVE_REACHES_LAYOUTS",
         "CABIN_DECOR_CATALOG",
         "WATER_SLOTS",
-        "TOWN_ARCHITECTURAL_STRUCTURES"
+        "TOWN_ARCHITECTURAL_STRUCTURES",
+        "TOWN_PROP_SPRITE_CATALOG",
+        "ESTATE_SLOT_REQUIREMENTS"
       ]
     },
     {
       "file": "hans_agy_daemon.py",
-      "kb": 106,
-      "lines": 1799,
-      "hash": "dc8a2146",
-      "keyFunctions": [
-        "_resolve_discord_bot_token",
-        "_fast_backup_count",
-        "_sign_bus",
-        "_discord_rest",
-        "_ensure_relay_channel",
-        "_relay_send_frame",
-        "_relay_poll_tick",
-        "ensure_layer_asset_dirs",
-        "scrub_secrets",
-        "strip_cli_noise",
-        "build_child_env",
-        "_ensure_agy_linux_available",
-        "resolve_agy_binary",
-        "inspect_agy_cli",
-        "get_cached_agy_caps",
-        "build_agy_cmd_candidates",
-        "resolve_safe_workspace_path",
-        "atomic_write_bytes",
-        "_encode_backup_prefix",
-        "_decode_backup_prefix",
-        "save_file_backup",
-        "list_file_backups",
-        "rollback_workspace_file",
-        "snapshot_workspace_state",
-        "read_all_workspace_files",
-        "read_assets_inventory",
-        "read_workspace_binary_file",
-        "extract_agy_stdout_answer"
-      ],
+      "kb": 1,
+      "lines": 23,
+      "hash": "aef2ba14",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_control_app.py",
+      "kb": 1,
+      "lines": 8,
+      "hash": "c6bd6537",
+      "keyFunctions": [],
       "catalogs": []
     },
     {
       "file": "hans_extension/background.js",
-      "kb": 109,
-      "lines": 1749,
-      "hash": "21fd8a5b",
+      "kb": 110,
+      "lines": 1774,
+      "hash": "5790d4fd",
       "keyFunctions": [
         "isBlacklistedWebhook",
         "scrubSecrets",
@@ -338,9 +308,9 @@
     },
     {
       "file": "hans_extension/content_bridge.js",
-      "kb": 82,
-      "lines": 1259,
-      "hash": "bd9e37bf",
+      "kb": 94,
+      "lines": 1443,
+      "hash": "38721bb3",
       "keyFunctions": [
         "isExtensionContextValid",
         "safeSendRuntimeMessage",
@@ -359,9 +329,9 @@
     },
     {
       "file": "hans_extension/ide_autopilot.js",
-      "kb": 263,
-      "lines": 4087,
-      "hash": "dd31982e",
+      "kb": 335,
+      "lines": 5094,
+      "hash": "c60e38ea",
       "keyFunctions": [
         "discoverGeminiModels",
         "stopAll",
@@ -394,14 +364,15 @@
       ],
       "catalogs": [
         "FREE_FALLBACK_ORDER",
-        "DEFAULT_MODELS"
+        "DEFAULT_MODELS",
+        "DIRECTIVE_REGISTRY"
       ]
     },
     {
       "file": "hans_extension/ide_core.js",
-      "kb": 80,
-      "lines": 1522,
-      "hash": "4c0563c0",
+      "kb": 104,
+      "lines": 1966,
+      "hash": "fefb5487",
       "keyFunctions": [
         "syncLiveCoreState",
         "rollbackLastExtPatch",
@@ -426,11 +397,11 @@
         "tryGestureReconnect",
         "reconnectSavedFolder",
         "mountFolderPicker",
+        "queueWatchdogRecycleIfStale",
         "hotReloadSidePanelModules",
         "writeFilesToDisk",
         "syncFilesFromDaemon",
-        "ensureFilesLoaded",
-        "ensureSandbox"
+        "ensureFilesLoaded"
       ],
       "catalogs": [
         "DAEMON_BASES"
@@ -438,9 +409,9 @@
     },
     {
       "file": "hans_extension/ide_diagnostics.js",
-      "kb": 126,
-      "lines": 1975,
-      "hash": "28e9aa3e",
+      "kb": 284,
+      "lines": 4462,
+      "hash": "fc499742",
       "keyFunctions": [
         "withTimeout",
         "fastSyntaxCheck",
@@ -456,29 +427,32 @@
         "buildAuditPacket",
         "buildCleanupPacket",
         "buildGameBalanceAudit",
+        "buildCanonCheckReport",
+        "buildImpactReport",
+        "buildWiringAuditReport",
         "buildFullTestSuite",
         "loadPerfBaselines",
         "updateAndComparePerfBaselines",
         "formatPerfBaselines",
+        "runPerfDeep",
         "buildDomainAudit",
+        "buildExtendedAudit",
         "buildSaveCompatAudit",
         "buildEconomySimAudit",
         "analyzePatchImpact",
-        "verifyStaticWorkspaceGates",
-        "runHansSelfTest",
-        "captureCharacterVisualSheet",
-        "runBrowserTabAction"
+        "verifyStaticWorkspaceGates"
       ],
       "catalogs": [
         "CORE_ORDER",
-        "ALIAS_MAP"
+        "ALIAS_MAP",
+        "SECRET_PATTERNS"
       ]
     },
     {
       "file": "hans_extension/ide_forge.js",
-      "kb": 39,
-      "lines": 719,
-      "hash": "4863e4d6",
+      "kb": 65,
+      "lines": 1154,
+      "hash": "2bff1af5",
       "keyFunctions": [
         "hashStr",
         "makeRng",
@@ -493,7 +467,8 @@
       "catalogs": [
         "CATS",
         "PALETTES",
-        "SLOT_ANCHORS"
+        "SLOT_ANCHORS",
+        "MAP_LIST"
       ]
     },
     {
@@ -538,16 +513,16 @@
     {
       "file": "hans_extension/sidepanel.html",
       "kb": 17,
-      "lines": 230,
-      "hash": "2aaa90cb",
+      "lines": 226,
+      "hash": "9e2e00cf",
       "keyFunctions": [],
       "catalogs": []
     },
     {
       "file": "hans_extension/sidepanel.js",
-      "kb": 42,
-      "lines": 732,
-      "hash": "22c5d7a1",
+      "kb": 43,
+      "lines": 751,
+      "hash": "4a10448f",
       "keyFunctions": [
         "copyTextReliable",
         "sysNote",
@@ -565,37 +540,185 @@
     },
     {
       "file": "hans_native_host.py",
-      "kb": 4,
-      "lines": 118,
-      "hash": "d771f5a9",
+      "kb": 1,
+      "lines": 8,
+      "hash": "7f2af760",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_native_host.sh",
+      "kb": 1,
+      "lines": 4,
+      "hash": "d960e300",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/hans_agy_daemon.py",
+      "kb": 121,
+      "lines": 2112,
+      "hash": "94837bc8",
+      "keyFunctions": [
+        "_resolve_discord_bot_token",
+        "_resolve_bridge_secret",
+        "_fast_backup_count",
+        "_sign_bus",
+        "_discord_rest",
+        "_ensure_relay_channel",
+        "_relay_send_frame",
+        "_relay_poll_tick",
+        "ensure_layer_asset_dirs",
+        "scrub_secrets",
+        "strip_cli_noise",
+        "build_child_env",
+        "_ensure_agy_linux_available",
+        "resolve_agy_binary",
+        "inspect_agy_cli",
+        "get_cached_agy_caps",
+        "build_agy_cmd_candidates",
+        "resolve_safe_workspace_path",
+        "atomic_write_bytes",
+        "_encode_backup_prefix",
+        "_decode_backup_prefix",
+        "save_file_backup",
+        "list_file_backups",
+        "rollback_workspace_file",
+        "snapshot_workspace_state",
+        "read_all_workspace_files",
+        "read_assets_inventory",
+        "read_workspace_binary_file"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/hans_control_app.py",
+      "kb": 18,
+      "lines": 451,
+      "hash": "70f75e61",
+      "keyFunctions": [
+        "_log",
+        "_http_ok",
+        "is_daemon_alive",
+        "is_browser_cdp_alive",
+        "find_browser",
+        "_popen_kwargs",
+        "_self_sha1",
+        "_ensure_watchdog_alive",
+        "HansSupervisor",
+        "_run_headless",
+        "_run_gui"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/hans_desktop_agent.py",
+      "kb": 9,
+      "lines": 260,
+      "hash": "c9e57ac0",
+      "keyFunctions": [
+        "_run_cmd",
+        "_has_pyautogui",
+        "_detect_crostini",
+        "_list_x11_windows",
+        "get_desktop_status",
+        "_take_screenshot",
+        "execute_desktop_action"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/hans_native_host.py",
+      "kb": 8,
+      "lines": 205,
+      "hash": "2801218a",
       "keyFunctions": [
         "_read_msg",
         "_send_msg",
         "_ping_daemon",
         "_trigger_daemon_start_agy",
+        "_reclaim_daemon_pids",
         "_spawn_daemon",
         "main"
       ],
       "catalogs": []
     },
     {
-      "file": "index.html",
-      "kb": 30,
-      "lines": 317,
-      "hash": "b19ca974",
-      "keyFunctions": [],
+      "file": "hans_runtime/hans_watchdog.py",
+      "kb": 22,
+      "lines": 533,
+      "hash": "099ee119",
+      "keyFunctions": [
+        "_daemon_sha1",
+        "_trigger_daemon_reload",
+        "_http_get_json",
+        "_run_external_health_checks",
+        "_log",
+        "_pid_running",
+        "_is_proc_script",
+        "_reclaim_hung_daemon",
+        "_self_sha1",
+        "_is_daemon_alive",
+        "_spawn_daemon",
+        "_heal_daemon_and_launchers",
+        "_acquire_lock",
+        "main"
+      ],
       "catalogs": []
     },
     {
-      "file": "install_hans_native_host.py",
+      "file": "hans_runtime/install_hans_app.py",
+      "kb": 4,
+      "lines": 139,
+      "hash": "813734a2",
+      "keyFunctions": [
+        "_make_executable",
+        "_desktop_entry",
+        "install_linux",
+        "install_windows",
+        "main"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/install_hans_native_host.py",
       "kb": 3,
-      "lines": 78,
-      "hash": "15983194",
+      "lines": 79,
+      "hash": "c316ebee",
       "keyFunctions": [
         "_make_launcher",
         "_target_dirs",
         "main"
       ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_runtime/setup_hans_autostart.py",
+      "kb": 3,
+      "lines": 85,
+      "hash": "daf5d559",
+      "keyFunctions": [
+        "install_posix_cron",
+        "install_windows_startup",
+        "start_now",
+        "main"
+      ],
+      "catalogs": []
+    },
+    {
+      "file": "hans_watchdog.py",
+      "kb": 1,
+      "lines": 8,
+      "hash": "6e39ab2b",
+      "keyFunctions": [],
+      "catalogs": []
+    },
+    {
+      "file": "index.html",
+      "kb": 30,
+      "lines": 315,
+      "hash": "6578e1fd",
+      "keyFunctions": [],
       "catalogs": []
     },
     {
@@ -609,8 +732,8 @@
     {
       "file": "runestone_ide.html",
       "kb": 736,
-      "lines": 12946,
-      "hash": "cec9d5d7",
+      "lines": 12948,
+      "hash": "41956fe5",
       "keyFunctions": [
         "fnv1aHash",
         "logMsg",
@@ -653,9 +776,9 @@
     },
     {
       "file": "ui_renderer.js",
-      "kb": 987,
-      "lines": 12058,
-      "hash": "42fbbc12",
+      "kb": 1016,
+      "lines": 12375,
+      "hash": "c45a7905",
       "keyFunctions": [
         "openCharCreationModal",
         "closeCharCreationModal",
@@ -693,9 +816,9 @@
     },
     {
       "file": "wiki_codex.js",
-      "kb": 351,
-      "lines": 1426,
-      "hash": "7c0bec13",
+      "kb": 352,
+      "lines": 1399,
+      "hash": "25dc0345",
       "keyFunctions": [
         "syncSixtyFourStylesWikiCodex",
         "syncMasterWikiFullCodexV2",
@@ -708,14 +831,14 @@
       "catalogs": [
         "WIKI_MASTER_ARTICLES",
         "SECTION_MAP",
-        "CANONICAL_ORDER"
+        "CANONICAL_SECTIONS"
       ]
     },
     {
       "file": "world_25d/world_25d.js",
-      "kb": 45,
-      "lines": 686,
-      "hash": "ef25d273",
+      "kb": 46,
+      "lines": 712,
+      "hash": "29a1870d",
       "keyFunctions": [
         "makeSmoothOutlineMesh",
         "applyBorderlandsShader",
@@ -724,160 +847,6 @@
       ],
       "catalogs": [
         "BIOME_PALETTES"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_actors.js",
-      "kb": 59,
-      "lines": 817,
-      "hash": "e0497dee",
-      "keyFunctions": [
-        "screenToWorld",
-        "buildNpcMesh",
-        "buildMonsterMesh",
-        "buildPetMesh",
-        "drawOverlayLabel",
-        "wrapActorsAndPets",
-        "animateActorsFrame",
-        "initActors"
-      ],
-      "catalogs": []
-    },
-    {
-      "file": "world_25d/world_25d_creator.js",
-      "kb": 38,
-      "lines": 506,
-      "hash": "69277d65",
-      "keyFunctions": [
-        "ensurePedestal",
-        "renderCreatorPedestal",
-        "injectCreatorStyleControls",
-        "wrapCreatorHooks",
-        "initCreator"
-      ],
-      "catalogs": [
-        "LORE_THEMES",
-        "HORN_RACES"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_face.js",
-      "kb": 30,
-      "lines": 426,
-      "hash": "ab15c906",
-      "keyFunctions": [
-        "paintTaperedBrow",
-        "paintWhiteOutlineEye",
-        "makeChibiFaceTextures"
-      ],
-      "catalogs": [
-        "RS25D_FACE"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_hair.js",
-      "kb": 52,
-      "lines": 650,
-      "hash": "06b77b3b",
-      "keyFunctions": [
-        "readActiveHairBlueprint",
-        "makeBorderlandsHairAtlas",
-        "sweepRibbon",
-        "buildBorderlandsHairHook",
-        "applyRaceTraitsHook",
-        "wrap2DPlayerSprite",
-        "initHair"
-      ],
-      "catalogs": [
-        "GROWSTONE_HAIR_PRESETS",
-        "RS25D_HAIR_STUDIO",
-        "RS25D_HAIR"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_hero.js",
-      "kb": 23,
-      "lines": 240,
-      "hash": "c8f432b2",
-      "keyFunctions": [
-        "sculptSdfMesh",
-        "getRaceSpec",
-        "getTierColors"
-      ],
-      "catalogs": [
-        "TIER_COLORS",
-        "RACE_SPECS",
-        "RS25D_HERO"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_map.js",
-      "kb": 298,
-      "lines": 2736,
-      "hash": "a8f889f8",
-      "keyFunctions": [
-        "initMapLayer",
-        "rebuildVisibleChunks",
-        "renderMapDrivenFrame",
-        "buildRS25DFloorAtlas",
-        "buildCalderonColosseumAndStreets",
-        "buildCalderonBazaarAndCityBlocks",
-        "buildReachTownSetDressing",
-        "buildFrostholdAndHarborTowns",
-        "buildHarborTowns25D",
-        "buildCabinInteriorSetDressing",
-        "batchStaticGroup25D"
-      ],
-      "catalogs": [
-        "MAP_THEMES",
-        "BIOME_PAL",
-        "KIT_SPLAT_HEX"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_props.js",
-      "kb": 120,
-      "lines": 1239,
-      "hash": "4a4da2d1",
-      "keyFunctions": [
-        "classifyProp",
-        "makePropMesh",
-        "wrapInteractiveObjects",
-        "animatePropsFrame",
-        "initProps",
-        "buildWalkInHallPart1Mesh",
-        "buildWalkInHallPart2Mesh",
-        "buildCustomPropOverride25D"
-      ],
-      "catalogs": [
-        "WALKIN_SPECS"
-      ]
-    },
-    {
-      "file": "world_25d/world_25d_rig.js",
-      "kb": 126,
-      "lines": 1495,
-      "hash": "fe54898c",
-      "keyFunctions": [
-        "makeInkMat",
-        "makeInkedPlateTex",
-        "makeChibiFaceTextures",
-        "makeLoftCage",
-        "makePlateCage",
-        "mirrorGeoX",
-        "addG",
-        "buildHeroRig",
-        "resolvePlayerGear",
-        "updateHeroFrame",
-        "initRig"
-      ],
-      "catalogs": [
-        "RACE_BASE_OUTFITS",
-        "ARMOR_PALETTES",
-        "TIER_BLADE_HEX",
-        "TIER_WTRIM_HEX",
-        "TIER_BOW_HEX",
-        "TIER_ORB_HEX"
       ]
     }
   ]

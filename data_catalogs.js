@@ -3,8 +3,8 @@
 // Canonical Source of Truth:
 //   • 7-Tier OSRS Exponential IP/Gold Infusion Curve (1 GP = 1 IP)
 //   • 128 Universal Damage & Condition Styles (16×8 Lattice) & 84 Signature Reactions
-//   • 24 Core Character Stats & Gold Buffs, 24 Mortal Races & 7 Ascended Gods
-//   • 9 Dawn Architect Wayshrines & 12 Abyssal Covenants (Tri-Cultural Localization)
+//   • 24 Core Character Stats & Gold Buffs, 28 Mortal Races & 7 Ascended Gods
+//   • 9 Dawn Architect Wayshrines & 16 Abyssal Covenants (Tri-Cultural Localization)
 //   • 21 Weapon Stones, 10 Vocations & Fused Vocation Weapons, 21 Armor & 21 Off-Hand Stones
 //   • 111 Special Attack Stones (12 Base + 99 Native T7 Boss Specials)
 //   • 204 Relic Stone Archetypes (8 Sockets & 12 Overlapping Doctrines)
@@ -3468,7 +3468,7 @@ const SKILLS_LIST = [
   { id: 'woodcutting', name: 'Woodcutting', cat: 'Gathering', icon: '🪓', desc: 'Home Camp Archery Stone Nodes & Homestead Planks' },
   { id: 'runecrafting', name: 'Runecrafting', cat: 'Artisan', icon: '🏛️', desc: 'Home Obelisk Spawner Speed & High-Cast Procs' },
   { id: 'fletching', name: 'Fletching', cat: 'Artisan', icon: '🪶', desc: 'Home Stump Spawner Speed & Double-Jump Procs' },
-  { id: 'homesteading', name: 'Homesteading', cat: 'Utility', icon: '🏡', desc: 'Upgrades Home Map House, Herb Greenhouses, Traplines & 4 Biome Outposts' },
+  { id: 'homesteading', name: 'Homesteading', cat: 'Utility', icon: '🏡', desc: 'Upgrades Home Map House, Herb Greenhouses (18s), Traplines (24s) & 5 Biome Outpost Expeditions (30s)' },
   { id: 'slayer', name: 'Slayer', cat: 'Combat', icon: '💀', desc: 'Slayer Tasks (Best XP) & All-Superior Dungeon Contracts (Best Multi-Tier Loot)' },
   { id: 'beastmastery', name: 'Beastmastery', cat: 'Gathering', icon: '🐾', desc: 'Monster Baby Drops + Home Snare Traps & 3-Stage Pet Evolution' },
   { id: 'siphoning', name: 'Siphoning', cat: 'Gathering', icon: '🌀', desc: 'Home Camp Magic Stone Rifts (Air -> Water -> Earth -> Fire -> Chaos -> Blood -> Soul)' }
@@ -5086,11 +5086,13 @@ function handleCrucibleMutationAction(action, mutId = '', slotIdx = 0) {
         }
 
         if (['monster', 'boss', 'dungeon_contract'].includes(state.stage?.mode) && curMs && curMs.huntEnabled !== false) {
+          const slayerT3Active = Boolean(state.guildJoined?.slayers && (state.guildQuestProgress?.slayers || 0) >= 3);
+          const slayerT3Mult = slayerT3Active ? 1.10 : 1.0;
           (window.CRUCIBLE_MUTATIONS_CATALOG || []).forEach(m => {
             if (!curMs.completedRites[m.id] || curMs.unlockedStrains[m.id]) return;
             if (!Array.isArray(m.vectorRooms) || !m.vectorRooms.includes(roomNum)) return;
-            curMs.strainKills[m.id] = (curMs.strainKills[m.id] || 0) + 1;
-            const baseChance = isBossKill ? (1 / 8) : isSup ? (1 / 16) : (1 / 55);
+            curMs.strainKills[m.id] = (curMs.strainKills[m.id] || 0) + (slayerT3Active && Math.random() < 0.10 ? 2 : 1);
+            const baseChance = (isBossKill ? (1 / 8) : isSup ? (1 / 16) : (1 / 55)) * slayerT3Mult;
             if (curMs.strainKills[m.id] >= 120 || Math.random() < baseChance) {
               curMs.unlockedStrains[m.id] = true;
               if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
@@ -5297,7 +5299,7 @@ function applyRelicParityAndRegionalLootCatalog() {
 }
 
 // 34. DETERMINISTIC MASTER CATALOG INITIALIZATION
-// Ensures all 128 Condition Styles, 84 Signature Reactions, 24 Mortal Races,
+// Ensures all 128 Condition Styles, 84 Signature Reactions, 28 Mortal Races,
 // 16 Crucible Mutations, 204 Relic Stone Archetypes, 111 Special Attack Stones,
 // and 10 Sovereign Vocations are populated immediately when data_catalogs.js loads,
 // while leaving late-stage Wiki Codex & Engine V4 Boss Lore hooks open.
@@ -5507,7 +5509,7 @@ function ensureFishingAndPrivateerGuildsCatalog() {
       shop: [
         { name: '100x Off-Hand Dust Bundle', cat: 'Dust & Catalysts', desc: 'Universal Sight-Guard infusion dust.', cost: 10, act: () => { state.dust.offhand += 100; } },
         { name: '100x Armor Dust Bundle', cat: 'Dust & Catalysts', desc: 'Medium Hide Armor infusion dust.', cost: 10, act: () => { state.dust.armor += 100; } },
-        { name: "Viper's Double-Draw Spec Stone (+1)", cat: 'Relic & Special Stones', desc: '25% Energy 2-hit Archery Venom Spec.', cost: 18, act: () => addBagItem({ id: 'spec_vipers_double', name: "Viper's Double-Draw Stone", icon: '🐍', kind: 'spec', specId: 'vipers_double', tier: 1, level: 1 }) }
+        { name: "Viper's Double-Draw Spec Stone (+1)", cat: 'Relic & Special Stones', desc: '25% Energy 2-hit Archery Venom Spec.', cost: 18, act: () => addBagItem({ id: 'spec_vipers_double', name: "Viper's Double-Draw Stone", icon: '🐍', kind: 'spec', specId: 'vipers_double', tier: 1, level: 1, count: 1, baseDust: 65 }) }
       ]
     });
   }
@@ -5521,7 +5523,7 @@ function ensureFishingAndPrivateerGuildsCatalog() {
       shop: [
         { name: '100x Relic Dust Bundle', cat: 'Dust & Catalysts', desc: 'Universal Socket Relic infusion dust.', cost: 10, act: () => { state.dust.relic += 100; } },
         { name: '100x Off-Hand Dust Bundle', cat: 'Dust & Catalysts', desc: 'Runic Tome Off-Hand infusion dust.', cost: 10, act: () => { state.dust.offhand += 100; } },
-        { name: 'Elemental Surge Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '25% Energy Arcane Conflagration Spec.', cost: 18, act: () => addBagItem({ id: 'spec_elemental_surge', name: 'Elemental Surge Stone', icon: '⚡', kind: 'spec', specId: 'elemental_surge', tier: 1, level: 1 }) }
+        { name: 'Elemental Surge Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '25% Energy Arcane Conflagration Spec.', cost: 18, act: () => addBagItem({ id: 'spec_elemental_surge', name: 'Elemental Surge Stone', icon: '⚡', kind: 'spec', specId: 'elemental_surge', tier: 1, level: 1, count: 1, baseDust: 65 }) }
       ]
     });
   }
@@ -5579,8 +5581,8 @@ function ensureFishingAndPrivateerGuildsCatalog() {
       npcs: [{ name: 'Speaker Valen', role: 'Basilica Crypt Listener', gx: 15.5, gy: 7.5, color: '#ef4444' }, { name: 'Shadow-Smith Zarik', role: 'The Crimson Ossuary', gx: 20.5, gy: 7.5, color: '#f43f5e' }],
       shop: [
         { name: '120x Spec Dust Bundle', cat: 'Dust & Catalysts', desc: 'Accelerates Special Stone IP infusions.', cost: 12, act: () => { state.dust.spec = (state.dust.spec || 0) + 120; } },
-        { name: 'Rending Claws Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '25% Energy 4-hit Melee Bleed Spec.', cost: 18, act: () => addBagItem({ id: 'spec_rending_claws', name: 'Rending Claws Stone', icon: '🗡️', kind: 'spec', specId: 'rending_claws', tier: 1, level: 1 }) },
-        { name: 'Ruby Heart-Piercer Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '50% Energy High-Burst Archery Spec.', cost: 22, act: () => addBagItem({ id: 'spec_ruby_piercer', name: 'Ruby Heart-Piercer Stone', icon: '💎', kind: 'spec', specId: 'ruby_piercer', tier: 1, level: 1 }) }
+        { name: 'Rending Claws Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '25% Energy 4-hit Melee Bleed Spec.', cost: 18, act: () => addBagItem({ id: 'spec_rending_claws', name: 'Rending Claws Stone', icon: '🗡️', kind: 'spec', specId: 'rending_claws', tier: 1, level: 1, count: 1, baseDust: 65 }) },
+        { name: 'Ruby Heart-Piercer Spec Stone (+1)', cat: 'Relic & Special Stones', desc: '50% Energy High-Burst Archery Spec.', cost: 22, act: () => addBagItem({ id: 'spec_ruby_piercer', name: 'Ruby Heart-Piercer Stone', icon: '💎', kind: 'spec', specId: 'ruby_piercer', tier: 1, level: 1, count: 1, baseDust: 85 }) }
       ]
     });
   }

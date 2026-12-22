@@ -1,7 +1,7 @@
 (function initHansIdeCore() {
-  const DAEMON_BASES = ['http://127.0.0.1:18991', 'http://localhost:18991', 'http://penguin.linux.test:18991', 'http://127.0.0.1:8085', 'http://penguin.linux.test:8085', 'http://127.0.0.1:8888', 'http://penguin.linux.test:8888'];
+  const DAEMON_BASES = ['http://127.0.0.1:18991', 'http://localhost:18991', 'http://penguin.linux.test:18991', 'http://127.0.0.1:8085', 'http://penguin.linux.test:8085', 'http://127.0.0.1:8888', 'http://penguin.linux.test:8888', 'http://127.0.0.1:8080', 'http://localhost:8080', 'http://penguin.linux.test:8080'];
   const SKIP_DIRS = new Set(['.git', 'node_modules', 'assets', '__pycache__', '.ide_backups', '.hans_ipc', 'hans_backup', 'venv', '.venv']);
-  const SYNC_EXT_RE = /\.(js|html|css|json|py|mjs|md|txt)$/i;
+  const SYNC_EXT_RE = /\.(js|mjs|cjs|jsx|ts|tsx|html|htm|css|scss|less|json|jsonc|py|md|txt|yml|yaml|toml|ini|cfg|sql|sh|bat|ps1|xml|svg|csv|tsv|rs|go|java|kt|c|cc|cpp|h|hpp|cs|php|rb|vue|svelte|astro|graphql|proto)$/i;
   const IDB_NAME = 'rs_hans_ext_idb_v1', IDB_STORE = 'handles';
   const _live = (window.__hansLiveCoreState && typeof window.__hansLiveCoreState === 'object') ? window.__hansLiveCoreState : (window.__hansLiveCoreState = {});
   let activeBase = _live.activeBase || DAEMON_BASES[0], dirHandle = _live.dirHandle || null, cachedHandle = _live.cachedHandle || null, useFileIpcFirst = Boolean(_live.useFileIpcFirst), httpOfflineUntil = 0, lastIpcOkAt = Number(_live.lastIpcOkAt) || 0, lastAgyOkAt = Number(_live.lastAgyOkAt) || 0, consecAgyMiss = Number(_live.consecAgyMiss) || 0, _bootRestorePromise = null;
@@ -9,9 +9,10 @@
     _live.activeBase = activeBase; _live.dirHandle = dirHandle; _live.cachedHandle = cachedHandle;
     _live.useFileIpcFirst = useFileIpcFirst; _live.lastIpcOkAt = lastIpcOkAt;
     _live.lastAgyOkAt = lastAgyOkAt; _live.consecAgyMiss = consecAgyMiss;
+    if (_live.state && typeof _live.state === 'object') { _live.state.dirHandle = dirHandle; _live.state.cachedHandle = cachedHandle; }
   }
   const needsHardExtReload = (paths) => (paths || []).some(f => /^hans_extension\/(background\.js|manifest\.json)$/i.test(f));
-  const isHansProtectedPath = (p) => /^(?:hans_extension\/|runestone_ide\.html$|hans_agy_daemon\.py$)/i.test(String(p || '').replace(/\\/g, '/'));
+  const isHansProtectedPath = (p) => /^(?:hans_extension\/|hans_runtime\/|runestone_ide\.html$|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$)/i.test(String(p || '').replace(/\\/g, '/'));
   if (!(_live.sessionReadFiles instanceof Set)) {
     _live.sessionReadFiles = new Set();
     try {
@@ -52,19 +53,23 @@
   }
 
   async function saveHandleToIdb(handle) {
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       await new Promise((res, rej) => {
         const tx = db.transaction(IDB_STORE, 'readwrite');
         tx.objectStore(IDB_STORE).put(handle, 'workspace_dir');
         tx.oncomplete = res; tx.onerror = rej; tx.onabort = rej;
       });
-    } catch (e) {}
+    } catch (e) {} finally {
+      try { if (db) db.close(); } catch (e) {}
+    }
   }
 
   async function loadHandleFromIdb() {
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       return await new Promise((res) => {
         const tx = db.transaction(IDB_STORE, 'readonly');
         const g = tx.objectStore(IDB_STORE).get('workspace_dir');
@@ -72,7 +77,9 @@
         g.onerror = () => res(null);
         tx.onabort = () => res(null);
       });
-    } catch (e) { return null; }
+    } catch (e) { return null; } finally {
+      try { if (db) db.close(); } catch (e) {}
+    }
   }
 
   async function ipcDaemonCall(method, endpoint, body, timeoutMs) {
@@ -86,21 +93,28 @@
       const ipcDir = await h.getDirectoryHandle('.hans_ipc', { create: false });
       let hb = (endpoint !== '/ping' && lastIpcOkAt && (Date.now() - lastIpcOkAt) < 6000) ? { ok: true, cached: true } : null;
       if (!hb) {
-        for (let attempt = 0; attempt < 3; attempt++) {
+        const maxHbTries = endpoint === '/ping' ? 2 : 3;
+        for (let attempt = 0; attempt < maxHbTries; attempt++) {
           try {
             const hbFile = await (await ipcDir.getFileHandle('heartbeat.json', { create: false })).getFile();
             const parsedHb = JSON.parse((await hbFile.text()) || '{}');
-            if (parsedHb && parsedHb.ok && (Date.now() - Number(parsedHb.ts_ms || 0)) <= 90000) { hb = parsedHb; break; }
+            const nowHb = Date.now(), tsAge = nowHb - Number(parsedHb.ts_ms || 0);
+            const mtimeMs = Number(hbFile && hbFile.lastModified) || 0;
+            const mtimeAge = mtimeMs > 0 ? (nowHb - mtimeMs) : Infinity;
+            const hbFresh = (tsAge >= -15000 && (Date.now() - Number(parsedHb.ts_ms || 0)) <= 25000) || (mtimeAge >= -15000 && mtimeAge <= 25000);
+            if (parsedHb && parsedHb.ok && hbFresh) { hb = parsedHb; break; }
           } catch (e) {
             if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotFoundError')) break;
           }
-          if (attempt < 2) {
-            if (attempt === 1 && state.agyOnline) recordHealth('ipcRetries', 'heartbeat_retry');
-            await new Promise(r => setTimeout(r, attempt === 0 ? 250 : 500));
+          if (attempt + 1 < maxHbTries) {
+            await new Promise(r => setTimeout(r, attempt === 0 ? 120 : 300));
           }
         }
       }
-      if (!hb) return null;
+      if (!hb) {
+        if (state.agyOnline) recordHealth('ipcRetries', 'heartbeat_retry');
+        return null;
+      }
       useFileIpcFirst = true;
       lastIpcOkAt = Date.now();
       syncLiveCoreState();
@@ -112,10 +126,14 @@
             dirHandle = h;
             syncLiveCoreState();
           } else {
-            return { ok: false, agyAlive: true, error: 'ipc_readonly_handle' };
+            useFileIpcFirst = false;
+            syncLiveCoreState();
+            return null;
           }
         } catch (e) {
-          return { ok: false, agyAlive: true, error: 'ipc_readonly_handle' };
+          useFileIpcFirst = false;
+          syncLiveCoreState();
+          return null;
         }
       }
       const reqId = 'ext_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
@@ -128,13 +146,18 @@
       } catch (writeErr) {
         try { if (wr) await wr.abort(); } catch (_) {}
         const wMsg = ((writeErr && writeErr.name) || 'Err') + ':' + ((writeErr && writeErr.message) || 'ipc_write');
-        if (endpoint !== '/assets_inventory' && endpoint !== '/receipt') {
+        const isSoftWrite = endpoint === '/assets_inventory' || endpoint === '/receipt' || endpoint === '/knowledge';
+        if (!isSoftWrite) {
           recordHealth('ipcRetries', 'ipc_req_err:' + wMsg);
         }
         return { ok: false, agyAlive: true, error: 'ipc_write_failed:' + wMsg };
       }
-      const deadline = Date.now() + Math.max(Number(timeoutMs) || 8000, 4000);
-      const pollWait = [35, 55, 90, 140];
+      const isLongIpc = endpoint === '/ask' || endpoint === '/gemini_proxy' || endpoint === '/git/sync' || endpoint === '/write' || endpoint === '/files' || endpoint === '/assets_inventory';
+      const ipcBudgetMs = endpoint === '/write'
+        ? Math.min(Math.max(Number(timeoutMs) || 16000, 8000), 20000)
+        : Math.max(Number(timeoutMs) || (endpoint === '/ask' ? 55000 : (isLongIpc ? 20000 : 8000)), 4500);
+      const deadline = Date.now() + ipcBudgetMs;
+      const pollWait = [45, 80, 140, 220, 320];
       let pollIdx = 0;
       while (Date.now() < deadline) {
         await new Promise(r => setTimeout(r, pollWait[Math.min(pollIdx++, pollWait.length - 1)]));
@@ -150,7 +173,8 @@
         } catch (e) {}
       }
       try { await ipcDir.removeEntry('req_' + reqId + '.json'); } catch (e) {}
-      if (endpoint !== '/assets_inventory' && endpoint !== '/receipt') {
+      const isSoftTelemetry = endpoint === '/assets_inventory' || endpoint === '/receipt' || endpoint === '/knowledge';
+      if (!isSoftTelemetry) {
         recordHealth('ipcRetries', 'ipc_timeout:' + endpoint);
       }
       return { ok: false, agyAlive: true, error: 'file_ipc timeout:' + endpoint };
@@ -189,6 +213,7 @@
     return String(raw || '')
       .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GEMINI_KEY]')
       .replace(/\bgsk_[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GROQ_KEY]')
+      .replace(/\bcsk-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_CEREBRAS_KEY]')
       .replace(/\bsk-or-v1-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_OPENROUTER_KEY]')
       .replace(/\bAQ\.[0-9A-Za-z._-]{12,}\b/g, '[REDACTED_AQ_TOKEN]')
       .replace(/\bpsk_[0-9A-Za-z_-]{10,}\b/g, '[REDACTED_PSK_KEY]')
@@ -202,12 +227,18 @@
   }
 
   function recordHealth(kind, detail) {
-    if (!state.health) state.health = { hadAgyEver: false, agyFlaps: 0, ipcRetries: 0, writeErrors: 0, patchFails: 0, rollbacks: 0, lastError: '', lastFlapAt: 0 };
+    if (!state.health) state.health = { hadAgyEver: false, agyFlaps: 0, ipcRetries: 0, writeErrors: 0, patchFails: 0, rollbacks: 0, lastError: '', lastIpcRetry: '', lastIpcRetryAt: 0, lastFlapAt: 0 };
     if (kind && typeof state.health[kind] === 'number') state.health[kind]++;
-    if (detail) state.health.lastError = scrubSecrets(String(detail)).replace(/\s+/g, ' ').slice(0, 90);
+    if (kind === 'ipcRetries') state.health.lastIpcRetryAt = Date.now();
+    if (detail) {
+      const cleanDetail = scrubSecrets(String(detail)).replace(/\s+/g, ' ').slice(0, 90);
+      state.health.lastError = cleanDetail;
+      if (kind === 'ipcRetries') state.health.lastIpcRetry = cleanDetail;
+    }
     persistPatchSession();
   }
 
+// @hans-lock-start: agy_auto_heal
 let _agyHealTimer = null, _agyHealStep = 0;
 let _lastAgyRestartAt = 0;
 async function restartAgyDaemon(opts) {
@@ -236,8 +267,16 @@ async function restartAgyDaemon(opts) {
     httpOfflineUntil = 0;
     const pr = await daemonCall('/ping', 'GET', null, 3000);
     if (pr && pr.ok) { _agyHealStep = 0; return { ok: true, method: res.method, online: true }; }
+    await new Promise(r => setTimeout(r, 1100));
+    httpOfflineUntil = 0;
+    const pr2 = await daemonCall('/ping', 'GET', null, 3500);
+    if (pr2 && pr2.ok) { _agyHealStep = 0; return { ok: true, method: res.method, online: true }; }
   } else if (res && res.hostMissing && o.force) {
-    logPatch('⚠️ Native host com.runestone.hans_host not registered yet (extId: ' + (res.extId || '') + ')');
+    const _hmNow = Date.now();
+    if (!window._hansLastHostMissingLogAt) {
+      window._hansLastHostMissingLogAt = _hmNow || Date.now();
+      logPatch('⚠️ Native host com.runestone.hans_host not registered (extId: ' + (res.extId || '') + ') — using AGY daemon/watchdog transport.');
+    }
   }
   return res || { ok: false };
 }
@@ -261,15 +300,15 @@ function scheduleAgyAutoHeal(delayMs) {
       }
       httpOfflineUntil = 0;
       const pr = await daemonCall('/ping', 'GET', null, 2500);
-      if (pr && pr.ok) { _agyHealStep = 0; return; }
-      if (_agyHealStep === 1 || _agyHealStep === 3) {
-        const rr = await restartAgyDaemon({ reason: 'auto_heal_step_' + _agyHealStep });
-        if (rr && rr.online) { _agyHealStep = 0; return; }
-      }
+      if (pr && pr.ok) { _agyHealStep = 0; setAgyState(true, 'auto_heal_ping_ok'); return; }
+      const cold = (_agyHealStep % 2 === 0);
+      const rr = await restartAgyDaemon({ force: true, startAgy: cold, coldOnly: cold, reason: 'auto_heal_step_' + _agyHealStep });
+      if (rr && rr.online) { _agyHealStep = 0; setAgyState(true, 'auto_heal_restart_ok'); return; }
     } catch (e) {}
     if (!state.agyOnline) scheduleAgyAutoHeal();
   }, wait);
 }
+// @hans-lock-end: agy_auto_heal
 if (typeof window !== 'undefined' && !window.__hansPassiveReconnectBound) {
   window.__hansPassiveReconnectBound = true;
   const onAnyUserGesture = () => {
@@ -293,7 +332,7 @@ function setAgyState(online, reason) {
     lastAgyOkAt = Date.now(); consecAgyMiss = 0; state.agyOnline = true; syncLiveCoreState();
     const staleBridgeErr = /all_transports_failed|http_cooldown|agy_dropped/i.test(state.health.lastError || '');
     if (!state.health.hadAgyEver || staleBridgeErr) { state.health.hadAgyEver = true; if (staleBridgeErr) state.health.lastError = ''; persistPatchSession(); }
-    if (!prev) setTimeout(() => { try { window.HansIdeAutopilot?.notifyUi?.(); } catch (e) {} }, 0);
+    if (!prev || staleBridgeErr) setTimeout(() => { try { window.HansIdeAutopilot?.notifyUi?.(); } catch (e) {} }, 0);
     return;
   }
   if (/^http_cooldown:/i.test(String(reason || '')) && (useFileIpcFirst || dirHandle || cachedHandle)) return;
@@ -324,92 +363,144 @@ function setAgyState(online, reason) {
     if (!dirHandle && !cachedHandle && _bootRestorePromise) {
       try { await _bootRestorePromise; } catch (e) {}
     }
-    let ipcSawAlive = false, ipcErr = '';
-    if (dirHandle || cachedHandle || useFileIpcFirst) {
-      const fastIpc = await ipcDaemonCall(m, endpoint, body, timeoutMs);
-      if (fastIpc && fastIpc.ok !== undefined) {
-        lastIpcOkAt = Date.now();
-        setAgyState(true);
-        if (fastIpc.ok) return fastIpc;
-        if (!fastIpc.agyAlive && !/Unsupported IPC endpoint/i.test(String(fastIpc.error || ''))) return fastIpc;
-        ipcSawAlive = true;
-        ipcErr = fastIpc.error || '';
-      }
-    }
     const isLong = endpoint === '/ask' || endpoint === '/gemini_proxy' || endpoint === '/git/sync' || endpoint === '/write' || endpoint === '/files' || endpoint === '/assets_inventory' || (endpoint === '/knowledge' && m === 'POST');
-    const isOptionalTelemetry = endpoint === '/assets_inventory' || endpoint === '/receipt' || (endpoint === '/knowledge' && m === 'GET');
-    if (ipcSawAlive && isOptionalTelemetry && ipcErr !== 'ipc_readonly_handle') {
-      return { ok: false, agyAlive: true, error: ipcErr || ('optional_telemetry_ipc:' + endpoint) };
+    const isOptionalTelemetry = endpoint === '/assets_inventory' || endpoint === '/receipt' || endpoint === '/knowledge';
+    const isPingGet = endpoint === '/ping' && m === 'GET';
+    if (isPingGet && (dirHandle || cachedHandle)) {
+      const fastHb = await ipcDaemonCall('GET', '/ping', null, 800);
+      if (fastHb && fastHb.ok) return fastHb;
     }
-    if (Date.now() < httpOfflineUntil && endpoint !== '/ping' && endpoint !== '/write') {
-      if (isOptionalTelemetry) return { ok: false, error: 'optional_telemetry_cooldown:' + endpoint };
-      if (ipcSawAlive) return { ok: false, agyAlive: true, error: ipcErr || ('ipc_busy:' + endpoint) };
-      if ((Date.now() - lastIpcOkAt) < 300000 && (dirHandle || (m === 'GET' && endpoint === '/ping' && cachedHandle))) {
-        recordHealth('ipcRetries', 'http_cooldown_ipc_retry:' + endpoint);
-        const retryIpc = await ipcDaemonCall(m, endpoint, body, timeoutMs);
-        if (retryIpc && retryIpc.ok !== undefined) { lastIpcOkAt = Date.now(); setAgyState(true); return retryIpc; }
-      }
-      setAgyState(false, 'http_cooldown:' + endpoint);
-      return { ok: false, error: 'Daemon HTTP offline (mount folder for .hans_ipc).' };
-    }
-    const waitMs = isLong ? Math.min(Math.max(Number(timeoutMs) || 15000, 5000), 58000) : Math.min(Math.max(Number(timeoutMs) || 3000, 2500), 15000);
+    const waitMs = isLong ? Math.min(Math.max(Number(timeoutMs) || 15000, 5000), 58000) : (isPingGet ? Math.min(Math.max(Number(timeoutMs) || 1600, 900), 2200) : Math.min(Math.max(Number(timeoutMs) || 3000, 2000), 15000));
+    const reqBodyWithId = (m !== 'GET' && body && typeof body === 'object' && !Array.isArray(body) && !body._hans_req_id)
+      ? Object.assign({ _hans_req_id: 'hreq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) }, body)
+      : body;
+    const tryHttpNow = Date.now() >= httpOfflineUntil || isPingGet || (endpoint === '/write' && !dirHandle);
     let daemonHttpErr = '';
-    const tryHttp = async (base) => {
-      const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), waitMs);
-      try {
-        const opts = { method: m, signal: ctrl.signal, headers: { 'Accept': 'application/json' } };
-        if (body !== undefined && body !== null && m !== 'GET') {
-          opts.headers['Content-Type'] = 'application/json';
-          opts.body = JSON.stringify(body);
-        }
-        const resp = await fetch(base + endpoint, opts);
-        let data = null;
-        try { data = await resp.json(); } catch (_) {}
-        if (!resp.ok) {
-          const msg = (data && data.error) ? ('HTTP ' + resp.status + ': ' + data.error) : ('HTTP ' + resp.status);
-          if (resp.status >= 400 && resp.status < 500 && data && data.error && !daemonHttpErr) {
-            daemonHttpErr = msg;
-            activeBase = base;
+    if (tryHttpNow) {
+      const fetchJson = async (base, ep, reqMethod, reqBody, ms) => {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const opts = { method: reqMethod, signal: ctrl.signal, headers: { 'Accept': 'application/json' } };
+          if (reqBody !== undefined && reqBody !== null && reqMethod !== 'GET') {
+            opts.headers['Content-Type'] = 'application/json';
+            opts.body = JSON.stringify(reqBody);
           }
-          throw new Error(msg);
-        }
-        if (!data || data.ok === undefined) throw new Error('Bad JSON');
-        if (!data.ok) {
-          const msg = data.error || 'Daemon error';
-          if (!daemonHttpErr) { daemonHttpErr = msg; activeBase = base; }
-          throw new Error(msg);
-        }
-        activeBase = base; httpOfflineUntil = 0; setAgyState(true);
-        return data;
-      } finally { clearTimeout(tid); }
-    };
-    try { return await Promise.any(DAEMON_BASES.map(tryHttp)); } catch (e) {}
-    if (daemonHttpErr) {
-      httpOfflineUntil = 0;
-      setAgyState(true);
-      return { ok: false, agyAlive: true, error: daemonHttpErr };
-    }
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+          const resp = await fetch(base + ep, opts);
+          let data = null;
+          try { data = await resp.json(); } catch (_) {}
+          if (!resp.ok) {
+            const msg = (data && data.error) ? ('HTTP ' + resp.status + ': ' + data.error) : ('HTTP ' + resp.status);
+            if (resp.status >= 400 && resp.status < 500 && data && data.error && !daemonHttpErr && ep === endpoint) {
+              daemonHttpErr = msg;
+              activeBase = base; syncLiveCoreState();
+            }
+            throw new Error(msg);
+          }
+          if (!data || data.ok === undefined) throw new Error('Bad JSON');
+          if (!data.ok) {
+            const msg = data.error || 'Daemon error';
+            if (!daemonHttpErr && ep === endpoint) { daemonHttpErr = msg; activeBase = base; syncLiveCoreState(); }
+            throw new Error(msg);
+          }
+          activeBase = base; httpOfflineUntil = 0; syncLiveCoreState(); setAgyState(true);
+          return data;
+        } finally { clearTimeout(tid); }
+      };
+      const rendererProbeMs = isPingGet ? Math.min(waitMs, 950) : waitMs;
+      const primaryBase = DAEMON_BASES.includes(activeBase) ? activeBase : DAEMON_BASES[0];
       try {
-        const swRes = await chrome.runtime.sendMessage({ type: 'HANS_DAEMON_FETCH', endpoint, method: m, body, timeoutMs: waitMs });
-        if (swRes && swRes.ok && swRes.data && swRes.data.ok !== undefined) {
-          activeBase = swRes.base || activeBase; httpOfflineUntil = 0; setAgyState(true);
-          return swRes.data;
+        return await fetchJson(primaryBase, endpoint, m, reqBodyWithId, rendererProbeMs);
+      } catch (_pe) { void _pe; }
+      if (daemonHttpErr) {
+        httpOfflineUntil = 0; setAgyState(true);
+        return { ok: false, agyAlive: true, error: daemonHttpErr };
+      }
+      const otherBases = DAEMON_BASES.filter(b => b !== primaryBase);
+      if (otherBases.length) {
+        try {
+          if (m === 'GET') {
+            return await Promise.any(otherBases.map(b => fetchJson(b, endpoint, 'GET', null, isPingGet ? 950 : Math.min(waitMs, 2600))));
+          }
+          const winnerBase = await Promise.any(otherBases.map(b => fetchJson(b, '/ping', 'GET', null, 1400).then(() => b)));
+          if (winnerBase) return await fetchJson(winnerBase, endpoint, m, reqBodyWithId, waitMs);
+        } catch (_oe) { void _oe; }
+        if (daemonHttpErr) {
+          httpOfflineUntil = 0; setAgyState(true);
+          return { ok: false, agyAlive: true, error: daemonHttpErr };
         }
-      } catch (e) {}
+      }
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        let swTid = null;
+        try {
+          const swEp = m === 'GET' ? endpoint : '/ping';
+          const swWait = isPingGet ? 1300 : (m === 'GET' ? waitMs : 2000);
+          const swTimeoutMs = isPingGet ? 1900 : Math.max(3500, (Number(swWait) || 2500) + 1800);
+          const swRes = await Promise.race([
+            chrome.runtime.sendMessage({ type: 'HANS_DAEMON_FETCH', endpoint: swEp, method: 'GET', body: null, timeoutMs: swWait, preferredBase: activeBase }),
+            new Promise((_, rej) => { swTid = setTimeout(() => rej(new Error('sw_fetch_timeout')), swTimeoutMs); })
+          ]);
+          if (swRes && swRes.ok && swRes.data && swRes.data.ok !== undefined) {
+            const electedBase = swRes.base || activeBase;
+            activeBase = electedBase; httpOfflineUntil = 0; syncLiveCoreState(); setAgyState(true);
+            if (m === 'GET') {
+              return swRes.data.ok ? swRes.data : { ok: false, agyAlive: true, error: swRes.data.error || 'Daemon error' };
+            }
+            if (electedBase) {
+              try {
+                return await fetchJson(electedBase, endpoint, m, reqBodyWithId, waitMs);
+              } catch (postErr) {
+                if (daemonHttpErr) throw postErr;
+                let swPostTid = null;
+                try {
+                  const swPost = await Promise.race([
+                    chrome.runtime.sendMessage({ type: 'HANS_DAEMON_FETCH', endpoint, method: m, body: reqBodyWithId, timeoutMs: waitMs, preferredBase: electedBase }),
+                    new Promise((_, rej) => { swPostTid = setTimeout(() => rej(new Error('sw_post_timeout')), Math.max(5000, (Number(waitMs) || 3000) + 2500)); })
+                  ]);
+                  if (swPost && swPost.ok && swPost.data && swPost.data.ok !== undefined) {
+                    activeBase = swPost.base || electedBase; httpOfflineUntil = 0; syncLiveCoreState(); setAgyState(true);
+                    return swPost.data.ok ? swPost.data : { ok: false, agyAlive: true, error: swPost.data.error || 'Daemon error' };
+                  }
+                } finally {
+                  if (swPostTid) clearTimeout(swPostTid);
+                }
+              }
+            }
+          }
+        } catch (_se) {
+          if (daemonHttpErr) {
+            httpOfflineUntil = 0; setAgyState(true);
+            return { ok: false, agyAlive: true, error: daemonHttpErr };
+          }
+        } finally {
+          if (swTid) clearTimeout(swTid);
+        }
+      }
+      if (!isOptionalTelemetry) httpOfflineUntil = Date.now() + 6000;
+    }
+    let ipcSawAlive = false, ipcErr = '';
+    const skipAskIpc = (endpoint === '/ask' && m === 'POST' && state.agyOnline) || (isPingGet && Boolean(dirHandle || cachedHandle));
+    if (!skipAskIpc && (dirHandle || cachedHandle || useFileIpcFirst)) {
+      const fbIpc = await ipcDaemonCall(m, endpoint, body, endpoint === '/write' ? Math.min(waitMs, 8000) : timeoutMs);
+      if (fbIpc && fbIpc.ok !== undefined) {
+        lastIpcOkAt = Date.now(); syncLiveCoreState(); setAgyState(true);
+        if (fbIpc.ok) return fbIpc;
+        if (!fbIpc.agyAlive && !/Unsupported IPC endpoint/i.test(String(fbIpc.error || ''))) return fbIpc;
+        ipcSawAlive = true;
+        ipcErr = fbIpc.error || '';
+      }
     }
     if (ipcSawAlive) {
-      httpOfflineUntil = Date.now() + 20000;
+      httpOfflineUntil = Date.now() + 12000;
       setAgyState(true);
       return { ok: false, agyAlive: true, error: ipcErr || ('ipc_busy:' + endpoint) };
     }
     if (isOptionalTelemetry) {
-      return { ok: false, error: 'optional_telemetry_timeout:' + endpoint };
+      return { ok: false, error: (Date.now() < httpOfflineUntil ? 'optional_telemetry_cooldown:' : 'optional_telemetry_timeout:') + endpoint };
     }
     httpOfflineUntil = Date.now() + 4000;
     setAgyState(false, 'all_transports_failed:' + endpoint);
-    return { ok: false, error: 'Daemon offline (start python3 hans_agy_daemon.py).' };
+    return { ok: false, error: 'Daemon offline (watchdog auto-healing).' };
   }
 
   async function walkDirHandle(handle, prefix, out) {
@@ -426,19 +517,23 @@ function setAgyState(online, reason) {
 
   async function saveSnapshotToIdb() {
     if (!Object.keys(state.files || {}).length) return;
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       await new Promise((res) => {
         const tx = db.transaction(IDB_STORE, 'readwrite');
         tx.objectStore(IDB_STORE).put({ workspaceName: state.workspaceName || 'RuneStone', files: state.files, hashes: state.hashes, ts: Date.now() }, 'workspace_snapshot_v1');
         tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
       });
-    } catch (e) {}
+    } catch (e) {} finally {
+      try { if (db) db.close(); } catch (e) {}
+    }
   }
 
   async function loadSnapshotFromIdb() {
+    let db = null;
     try {
-      const db = await openHandleDb();
+      db = await openHandleDb();
       const snap = await new Promise((res) => {
         const tx = db.transaction(IDB_STORE, 'readonly');
         const g = tx.objectStore(IDB_STORE).get('workspace_snapshot_v1');
@@ -459,7 +554,9 @@ function setAgyState(online, reason) {
           return true;
         }
       }
-    } catch (e) {}
+    } catch (e) {} finally {
+      try { if (db) db.close(); } catch (e) {}
+    }
     return false;
   }
 
@@ -556,9 +653,44 @@ async function tryAutoRestoreSavedFolder() {
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
 
-  _bootRestorePromise = dirHandle
+  const _hasWarmLiveFiles = Object.keys(state.files || {}).length > 0 && (Date.now() - Number(state.lastSyncAt || 0)) < 60000;
+  _bootRestorePromise = (dirHandle || _hasWarmLiveFiles)
     ? Promise.resolve({ ok: true, count: Object.keys(state.files || {}).length })
     : Promise.all([loadSnapshotFromIdb(), loadHandleFromIdb()]).then(async ([, h]) => { if (h) cachedHandle = h; syncLiveCoreState(); return await tryAutoRestoreSavedFolder(); });
+  async function queueWatchdogRecycleIfStale(reason) {
+    if (!dirHandle) {
+      const saved = cachedHandle || await loadHandleFromIdb().catch(() => null);
+      if (saved) {
+        cachedHandle = saved;
+        try { if ((await saved.queryPermission({ mode: 'readwrite' })) === 'granted') dirHandle = saved; } catch (_) {}
+      }
+    }
+    syncLiveCoreState();
+    if (!dirHandle || (Date.now() - Number(_live.lastWatchdogRecycleAt || 0)) < 25000) return false;
+    try {
+      const ipcDir = await dirHandle.getDirectoryHandle('.hans_ipc', { create: true });
+      try {
+        const hbF = await (await ipcDir.getFileHandle('heartbeat.json', { create: false })).getFile();
+        const hbObj = JSON.parse((await hbF.text()) || '{}');
+        const nowH = Date.now(), tsA = nowH - Number(hbObj.ts_ms || 0), mtA = hbF.lastModified ? (nowH - hbF.lastModified) : Infinity;
+        if (hbObj && hbObj.ok && ((tsA >= -15000 && tsA <= 25000) || (mtA >= -15000 && mtA <= 25000))) return false;
+      } catch (_) {}
+      try {
+        const existingQ = await (await ipcDir.getFileHandle('watchdog_tasks.json', { create: false })).getFile();
+        if (existingQ && existingQ.lastModified && (Date.now() - existingQ.lastModified) < 60000) return false;
+      } catch (_) {}
+      _live.lastWatchdogRecycleAt = Date.now();
+      const qFh = await ipcDir.getFileHandle('watchdog_tasks.json', { create: true });
+      const qw = await qFh.createWritable();
+      await qw.write(JSON.stringify([{ id: 'recycle_' + Date.now(), cmd: 'python3 hans_runtime/hans_watchdog.py --recycle', timeout: 35 }]));
+      await qw.close();
+      logPatch('🔄 Queued watchdog daemon recycle (' + String(reason || 'auto_heal') + ')');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   let _agyKeepaliveBusy = false;
   let _agyKeepaliveNextAt = 0;
   let _agyKeepaliveFails = 0;
@@ -580,22 +712,35 @@ async function tryAutoRestoreSavedFolder() {
         _agyKeepaliveFails = 0;
         _agyKeepaliveNextAt = now + 12000;
       } else {
-        const hb = await ipcDaemonCall('GET', '/ping', null, 1800);
-        if (hb) {
+        const hb = await ipcDaemonCall('GET', '/ping', null, 1200);
+        if (hb && hb.ok) {
           _agyKeepaliveFails = 0;
           _agyKeepaliveNextAt = Date.now() + 12000;
         } else {
-          if (!state.agyOnline || consecAgyMiss > 0) {
-            await daemonCall('/ping', 'GET', null, 3000);
-          }
+          await daemonCall('/ping', 'GET', null, 1800);
+          if (!state.agyOnline) await queueWatchdogRecycleIfStale('keepalive_offline');
           _agyKeepaliveFails = state.agyOnline ? 0 : Math.min(4, _agyKeepaliveFails + 1);
-          const backoffMs = state.agyOnline ? 12000 : Math.min(60000, 15000 * Math.pow(2, _agyKeepaliveFails - 1));
+          const backoffMs = state.agyOnline ? 10000 : Math.min(30000, 8000 * Math.pow(2, Math.max(0, _agyKeepaliveFails - 1)));
           _agyKeepaliveNextAt = Date.now() + backoffMs;
         }
       }
     } catch (e) {}
-    _agyKeepaliveBusy = false;
+    finally { _agyKeepaliveBusy = false; }
   }, 6000);
+  setTimeout(async () => {
+    syncLiveCoreState();
+    if (state.agyOnline) return;
+    httpOfflineUntil = 0;
+    await daemonCall('/ping', 'GET', null, 1400).catch(() => null);
+    if (state.agyOnline) return;
+    await queueWatchdogRecycleIfStale('hmr_boot_heal');
+    await restartAgyDaemon({ force: true, coldOnly: true, reason: 'hmr_boot_wake' }).catch(() => null);
+    for (let i = 0; i < 8 && !state.agyOnline; i++) {
+      await new Promise(r => setTimeout(r, 1400));
+      httpOfflineUntil = 0;
+      await daemonCall('/ping', 'GET', null, 1500).catch(() => null);
+    }
+  }, 250);
 
   async function hotReloadSidePanelModules(changedPaths, opts) {
     if (window.__hansHmrRunning) return;
@@ -647,7 +792,8 @@ async function tryAutoRestoreSavedFolder() {
         try { window.HansIdeAutopilot._importHmrState(savedAutoHmr); } catch (e) { runtimeErrors.push('hmr_import:' + (e && e.message || e)); }
       }
       if (targets.includes('ide_core.js') && window.HansIdeCore && typeof window.HansIdeCore.ensureFilesLoaded === 'function') {
-        await window.HansIdeCore.ensureFilesLoaded(true).catch(() => null);
+        const hasFreshMem = Boolean(window.HansIdeCore.state && Object.keys(window.HansIdeCore.state.files || {}).length > 0 && (Date.now() - Number(window.HansIdeCore.state.lastSyncAt || 0)) < 30000);
+        if (!hasFreshMem || isRollback) await window.HansIdeCore.ensureFilesLoaded(true).catch(() => null);
       }
       let postSt = null;
       if (!failed.length && !runtimeErrors.length && window.HansIdeDiag && typeof window.HansIdeDiag.runHansSelfTest === 'function') {
@@ -668,7 +814,38 @@ async function tryAutoRestoreSavedFolder() {
           return;
         }
       } else {
-        _logFn('⚡ In-place HMR reloaded & verified (' + targets.join(', ') + ') — dirHandle, autopilot & AGY preserved.');
+        const _canaryTargets = targets.slice();
+        const _canaryErrs = [];
+        const _onCanaryErr = (ev) => {
+          const m = (ev && (ev.message || (ev.error && ev.error.message))) ? String(ev.message || ev.error.message) : 'HMR canary error';
+          _canaryErrs.push(m.slice(0, 140));
+        };
+        if (window.__hansHmrCanaryTimer) clearTimeout(window.__hansHmrCanaryTimer);
+        if (window.__hansHmrCanaryErrHandler) window.removeEventListener('error', window.__hansHmrCanaryErrHandler);
+        window.__hansHmrCanaryErrHandler = _onCanaryErr;
+        window.addEventListener('error', _onCanaryErr);
+        window.__hansHmrCanaryTimer = setTimeout(() => {
+          window.removeEventListener('error', _onCanaryErr);
+          window.__hansHmrCanaryErrHandler = null;
+          window.__hansHmrCanaryTimer = null;
+          if (_canaryErrs.length) {
+            recordHealth('lastError', 'hmr_canary:' + _canaryErrs[0].slice(0, 72));
+            _logFn('⚠️ Post-HMR 5s canary caught late error (' + _canaryTargets.join(', ') + '): ' + _canaryErrs[0]);
+          } else {
+            const lkg = { ts: Date.now(), targets: _canaryTargets, hashes: {} };
+            for (const mod of _canaryTargets) {
+              const key = 'hans_extension/' + mod;
+              if (state.hashes && state.hashes[key]) lkg.hashes[key] = state.hashes[key];
+            }
+            window.__hansLastKnownGoodHmr = lkg;
+            try {
+              sessionStorage.setItem('rs_hans_lkg_hmr_v1', JSON.stringify(lkg));
+            } catch (e) {
+              _logFn('⚠️ Failed to persist last_known_good HMR snapshot: ' + String(e && e.message || e).slice(0, 80));
+            }
+          }
+        }, 5000);
+        _logFn('⚡ In-place HMR reloaded & verified (' + targets.join(', ') + ') — dirHandle, autopilot & AGY preserved (5s canary armed).');
       }
     } finally {
       window.__hansHmrRunning = false;
@@ -678,20 +855,36 @@ async function tryAutoRestoreSavedFolder() {
   async function writeFilesToDisk(writeMap) {
     const writeEntries = Object.entries(writeMap || {});
     if (!writeEntries.length) return { ok: true };
-    const wroteDaemon = writeEntries.some(([rel]) => String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase() === 'hans_agy_daemon.py');
+    const wroteDaemon = writeEntries.some(([rel]) => { const _r = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase(); return _r === 'hans_runtime/hans_agy_daemon.py' || _r === 'hans_agy_daemon.py'; });
     const maybeReloadDaemon = async () => {
       if (!wroteDaemon) return;
       try {
-        httpOfflineUntil = 0;
-        await daemonCall('/reload', 'POST', { force_cancel: true }, 4000);
-        await new Promise(r => setTimeout(r, 750));
-        for (let pi = 0; pi < 6; pi++) {
-          httpOfflineUntil = 0;
-          const pr = await daemonCall('/ping', 'GET', null, 2000);
-          if (pr && pr.ok) break;
-          await new Promise(r => setTimeout(r, 800));
+        if (dirHandle) {
+          try {
+            const ipcDir = await dirHandle.getDirectoryHandle('.hans_ipc', { create: true });
+            const rFh = await ipcDir.getFileHandle('restart_requested.json', { create: true });
+            const rw = await rFh.createWritable();
+            await rw.write(JSON.stringify({ requestedAt: Date.now(), reason: 'daemon_script_updated' }));
+            await rw.close();
+          } catch (_ie) { void _ie; }
         }
-      } catch (e) {}
+        if (state.agyOnline) {
+          httpOfflineUntil = 0;
+          await daemonCall('/reload', 'POST', { force_cancel: true }, 2500);
+        }
+        await new Promise(r => setTimeout(r, 900));
+        for (let pi = 0; pi < 4; pi++) {
+          httpOfflineUntil = 0;
+          const pr = await daemonCall('/ping', 'GET', null, 1500);
+          if (pr && pr.ok) break;
+          await new Promise(r => setTimeout(r, 700));
+        }
+        if (!state.agyOnline && await queueWatchdogRecycleIfStale('daemon_write_reload')) {
+          await new Promise(r => setTimeout(r, 2600));
+          httpOfflineUntil = 0;
+          await daemonCall('/ping', 'GET', null, 1800);
+        }
+      } catch (_re) { void _re; }
     };
     for (const [rel, content] of writeEntries) {
       const parts = String(rel || '').replace(/\\/g, '/').split('/').filter(Boolean);
@@ -731,42 +924,82 @@ async function tryAutoRestoreSavedFolder() {
         }
         await maybeReloadDaemon();
         return { ok: true };
-      } catch (e) { folderErr = 'Folder write failed: ' + (e && e.message || e); }
+      } catch (e) {
+        const _feMsg = String((e && e.message) || e || '');
+        folderErr = 'Folder write failed: ' + _feMsg;
+        if ((e && e.name === 'NotAllowedError') || /not allowed by the user agent/i.test(_feMsg)) {
+          dirHandle = null;
+          syncLiveCoreState();
+        }
+      }
     }
     const totalBytes = writeEntries.reduce((sum, [, c]) => sum + c.length, 0);
-    const batches = (writeEntries.length > 1 && totalBytes > 600000)
+    const batches = (writeEntries.length > 1 && totalBytes > 450000)
       ? writeEntries.map(([rel, content]) => ({ [rel]: content }))
       : [writeMap];
+    const hasNativeWrite = typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendNativeMessage === 'function';
+    const isHardWriteReject = (msg) => /invalid path|invalid binary|invalid delete|invalid base64|invalid json|python syntax error|payload too large|empty files|refusing|unsafe/i.test(String(msg || ''));
+    const tryNativeBatchWrite = async (batch) => {
+      if (!hasNativeWrite) return null;
+      try {
+        return await new Promise((resolve) => {
+          let done = false;
+          const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+          const t = setTimeout(() => finish({ ok: false, error: 'native_write_timeout' }), 12000);
+          chrome.runtime.sendNativeMessage('com.runestone.hans_host', { action: 'write_files', files: batch }, (resp) => {
+            if (chrome.runtime.lastError) finish({ ok: false, error: chrome.runtime.lastError.message });
+            else finish(resp || { ok: false, error: 'native_empty_response' });
+          });
+        });
+      } catch (ne) {
+        return { ok: false, error: String((ne && ne.message) || ne) };
+      }
+    };
     if (!state.agyOnline) {
       httpOfflineUntil = 0;
       await daemonCall('/ping', 'GET', null, 2500);
-      if (!state.agyOnline) {
+      if (!state.agyOnline && !hasNativeWrite) {
         await restartAgyDaemon({ reason: 'write_wake_agy' }).catch(() => null);
         httpOfflineUntil = 0;
         await daemonCall('/ping', 'GET', null, 2500);
       }
-      if (!state.agyOnline) {
-        return { ok: false, error: folderErr || 'Daemon offline (start python3 hans_agy_daemon.py).' };
+      if (!state.agyOnline && !hasNativeWrite) {
+        return { ok: false, error: folderErr || 'Daemon offline (watchdog auto-healing).' };
       }
     }
-    const retryDelays = [800, 1500, 2500, 3500, 5000];
+    const retryDelays = [900, 2000];
     for (const batch of batches) {
       httpOfflineUntil = 0;
-      let wRes = await daemonCall('/write', 'POST', { files: batch }, 30000);
-      for (let ri = 0; (!wRes || !wRes.ok) && ri < retryDelays.length; ri++) {
+      let wRes = await daemonCall('/write', 'POST', { files: batch }, 20000);
+      let daemonErr = String((wRes && wRes.error) || '');
+      let nativeHostMissing = false;
+      if ((!wRes || !wRes.ok) && !isHardWriteReject(daemonErr) && hasNativeWrite) {
+        const nRes = await tryNativeBatchWrite(batch);
+        if (nRes && nRes.ok) {
+          wRes = nRes;
+        } else {
+          const nErr = String((nRes && nRes.error) || '');
+          nativeHostMissing = /specified native messaging host not found/i.test(nErr);
+          if (!nativeHostMissing && !daemonErr) daemonErr = nErr;
+        }
+      }
+      for (let ri = 0; (!wRes || !wRes.ok) && !isHardWriteReject(wRes && wRes.error) && ri < retryDelays.length; ri++) {
         const wErr = String((wRes && wRes.error) || '');
-        if (wErr && /invalid path|invalid binary|invalid delete|invalid base64|invalid json|python syntax error|payload too large|empty files|refusing|unsafe/i.test(wErr)) break;
-        if (ri === 0 && !dirHandle && /ipc_readonly_handle|daemon|offline|unreachable|timeout/i.test(wErr || 'offline')) {
+        if (ri === 0 && (!dirHandle || folderErr) && !(wRes && wRes.agyAlive) && !state.agyOnline && /ipc_readonly_handle|daemon|offline|unreachable|timeout/i.test(wErr || 'offline')) {
           await restartAgyDaemon({ reason: 'write_http_fallback' }).catch(() => null);
         }
         httpOfflineUntil = 0;
         await new Promise(r => setTimeout(r, retryDelays[ri]));
         await daemonCall('/ping', 'GET', null, 2500);
         httpOfflineUntil = 0;
-        wRes = await daemonCall('/write', 'POST', { files: batch }, 30000);
+        wRes = await daemonCall('/write', 'POST', { files: batch }, 20000);
+        if ((!wRes || !wRes.ok) && !isHardWriteReject(wRes && wRes.error) && hasNativeWrite && !nativeHostMissing) {
+          const nRes2 = await tryNativeBatchWrite(batch);
+          if (nRes2 && nRes2.ok) wRes = nRes2;
+        }
       }
       if (!wRes || !wRes.ok) {
-        return { ok: false, error: (wRes && wRes.error) || folderErr || 'Click 📂 Mount or start hans_agy_daemon.py first.' };
+        return { ok: false, error: folderErr || String((wRes && wRes.error) || '') || daemonErr || 'Disk write transport unavailable (AGY offline; watchdog auto-healing).' };
       }
     }
     await maybeReloadDaemon();
@@ -1072,7 +1305,7 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
       rem = resParts.join('\n\n');
     }
     const patchBlocks = [];
-    const pbRe = /^[ \t]*\/\/[ \t]*@patch-block:[ \t]*([^\n]+)\n[ \t]*\/\/[ \t]*<<<OLD[ \t]*\n([\s\S]*?)\n[ \t]*\/\/[ \t]*===[ \t]*\n(?:([\s\S]*?)\n)?[ \t]*\/\/[ \t]*>>>NEW[ \t]*$/gm;
+    const pbRe = /^[ \t]*\/\/[ \t]*@patch-block:[ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*[ \t]*\/\/[ \t]*<<<OLD[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*\/\/[ \t]*===[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?[ \t]*\/\/[ \t]*>>>NEW[ \t]*$/gm;
     rem = rem.replace(pbRe, (_a, pPath, oldT, newT) => {
       patchBlocks.push({ relPath: String(pPath || '').trim().replace(/^[./\\]+/, '').replace(/\\/g, '/'), oldText: oldT, newText: newT == null ? '' : newT });
       return '';
@@ -1095,13 +1328,37 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
       }
       keptLines.push(ln);
     }
-    const fns = keptLines.join('\n').trim() ? extractFunctionsFromSnippet(keptLines.join('\n')) : [];
-    if (!rawFileBlocks.length && !patchBlocks.length && !fns.length && !removeSpecs.length) {
+    const delLineSpecs = [];
+    const keptClean = [];
+    for (const ln of keptLines) {
+      const dl = /^[ \t]*\/\/[ \t]*@delete-lines:[ \t]*([^\s:]+):L?(\d+)-L?(\d+)[ \t]*$/i.exec(ln);
+      if (dl) {
+        const dp = dl[1].trim().replace(/^[./\\]+/, '').replace(/\\/g, '/');
+        const sLn = parseInt(dl[2], 10), eLn = parseInt(dl[3], 10);
+        if (dp && !dp.includes('..') && sLn >= 1 && eLn >= sLn) delLineSpecs.push({ relPath: dp, start: sLn, end: eLn });
+        continue;
+      }
+      keptClean.push(ln);
+    }
+    const fns = keptClean.join('\n').trim() ? extractFunctionsFromSnippet(keptClean.join('\n')) : [];
+    if (!rawFileBlocks.length && !patchBlocks.length && !fns.length && !removeSpecs.length && !delLineSpecs.length) {
       return { ok: false, error: 'No valid patch directives or function blocks found.' };
     }
     const knownFiles = Object.keys(srcMap);
     const patchableFiles = knownFiles.filter(f => /\.(js|mjs|html)$/i.test(f) && !/^hans_extension\//i.test(f));
     const staged = Object.assign({}, srcMap), changed = new Set(), diffAudit = [], gameFns = [];
+    if (delLineSpecs.length) {
+      delLineSpecs.sort((a, b) => b.start - a.start);
+      for (const ds of delLineSpecs) {
+        if (typeof staged[ds.relPath] !== 'string') return { ok: false, error: 'Target file not found for @delete-lines: ' + ds.relPath };
+        const arr = staged[ds.relPath].replace(/\r\n/g, '\n').split('\n');
+        if (ds.end > arr.length) return { ok: false, error: '@delete-lines out of range: ' + ds.relPath };
+        arr.splice(ds.start - 1, ds.end - ds.start + 1);
+        staged[ds.relPath] = arr.join('\n');
+        changed.add(ds.relPath);
+        diffAudit.push('DELETE_LINES:' + ds.relPath + ':L' + ds.start + '-L' + ds.end);
+      }
+    }
     for (const rf of rawFileBlocks) {
       const prevLen = (staged[rf.relPath] || '').length;
       staged[rf.relPath] = rf.content; changed.add(rf.relPath);
@@ -1145,9 +1402,13 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
           return { ok: false, error: 'PATCH-BLOCK OLD SNIPPET AMBIGUOUS IN ' + pb.relPath + ' (near: "' + hunkHint + '")' };
         } else {
           if (newNorm.trim() && curNorm.includes(newNorm)) {
-            return { ok: false, alreadyApplied: true, error: 'ALREADY_APPLIED IN ' + pb.relPath + ' (hash #' + fnv1aHash(cur) + ' — do NOT resend; verify live receipt).' };
+            diffAudit.push('SKIPPED_ALREADY_APPLIED:' + pb.relPath);
+            continue;
           }
-          return { ok: false, error: 'PATCH-BLOCK OLD SNIPPET NOT FOUND IN ' + pb.relPath + ' (near: "' + hunkHint + '")' };
+          const probeLn = oldLines.find(l => l.length >= 12) || '';
+          const matchIdx = probeLn ? curLines.findIndex(l => l.trim().includes(probeLn)) : -1;
+          const locHint = matchIdx !== -1 ? (' — closest line L' + (matchIdx + 1)) : '';
+          return { ok: false, error: 'PATCH-BLOCK OLD SNIPPET NOT FOUND IN ' + pb.relPath + ' (near: "' + hunkHint + '"' + locHint + ')' };
         }
       }
       if (newNorm === '' && curNorm[endIdx] === '\n' && (startIdx === 0 || curNorm[startIdx - 1] === '\n')) endIdx++;
@@ -1211,6 +1472,9 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
         changed.add(tf); gameFns.push(fn.name); diffAudit.push('ADDED:' + fn.name + '@' + tf);
       }
     }
+    if (changed.size === 0 && diffAudit.some(d => d.startsWith('SKIPPED_ALREADY_APPLIED:'))) {
+      return { ok: false, alreadyApplied: true, error: 'ALREADY_APPLIED (' + diffAudit.join(', ') + ' — do NOT resend; verify live receipt).' };
+    }
     for (const fname of changed) {
       const oldS = srcMap[fname] || '', newS = staged[fname] || '';
       if (!allowShrink && oldS.length > 0 && (oldS.length - newS.length) > 2500) {
@@ -1261,6 +1525,49 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
           if (triple || depthP !== 0 || depthB !== 0 || depthC !== 0) {
             return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + '): Unclosed delimiter or triple-quoted string (p=' + depthP + ',b=' + depthB + ',c=' + depthC + ').' };
           }
+          const pyLines = src.replace(/\r\n/g, '\n').split('\n');
+          let needIndentAfter = 0, needIndentLine = 0, openDelims = 0, inTripleStr = '';
+          for (let li = 0; li < pyLines.length; li++) {
+            const rawLn = pyLines[li];
+            let codeLn = '';
+            for (let ci = 0; ci < rawLn.length; ci++) {
+              const c0 = rawLn[ci], c1 = rawLn[ci + 1], c2 = rawLn[ci + 2];
+              if (inTripleStr) {
+                if (c0 === inTripleStr[0] && c1 === inTripleStr[0] && c2 === inTripleStr[0]) { inTripleStr = ''; ci += 2; }
+                continue;
+              }
+              if (c0 === '#') break;
+              if ((c0 === '"' || c0 === "'") && c1 === c0 && c2 === c0) { inTripleStr = c0 + c0 + c0; ci += 2; continue; }
+              if (c0 === '"' || c0 === "'") {
+                const qCh = c0; ci++;
+                while (ci < rawLn.length) {
+                  if (rawLn[ci] === '\\') { ci += 2; continue; }
+                  if (rawLn[ci] === qCh) break;
+                  ci++;
+                }
+                continue;
+              }
+              if (c0 === '(' || c0 === '[' || c0 === '{') openDelims++;
+              else if (c0 === ')' || c0 === ']' || c0 === '}') openDelims = Math.max(0, openDelims - 1);
+              codeLn += c0;
+            }
+            const trimmed = codeLn.trim();
+            if (!trimmed || inTripleStr) continue;
+            const curInd = (rawLn.match(/^[ \t]*/) || [''])[0].replace(/\t/g, '    ').length;
+            if (needIndentLine > 0) {
+              if (curInd <= needIndentAfter) {
+                return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + ':L' + (li + 1) + '): IndentationError expected indented block after L' + needIndentLine + '.' };
+              }
+              needIndentLine = 0;
+            }
+            if (openDelims === 0 && /^(?:(?:async\s+)?def|class|if|elif|else|for|while|try|except|finally|with)\b/.test(trimmed) && /:\s*$/.test(trimmed)) {
+              needIndentAfter = curInd;
+              needIndentLine = li + 1;
+            }
+          }
+          if (needIndentLine > 0) {
+            return { ok: false, error: 'PYTHON STRUCTURAL GUARD (' + fname + ':L' + needIndentLine + '): IndentationError expected indented block at EOF.' };
+          }
         }
         continue;
       }
@@ -1288,13 +1595,29 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
 
   async function applySmartPatch(rawPatch, opts) {
     const o = opts || {};
+    const patchSig = fnv1aHash(String(rawPatch || '').trim());
+    if (_live.applyInFlightSig === patchSig && (Date.now() - Number(_live.applyInFlightAt || 0)) < 25000) {
+      return { ok: false, alreadyApplied: true, error: 'ALREADY_APPLIED (concurrent duplicate patch in flight — do NOT resend).' };
+    }
+    if (_live.lastAppliedPatchSig === patchSig && (Date.now() - Number(_live.lastAppliedPatchAt || 0)) < 25000 && _live.lastAppliedHashes) {
+      const stillMatches = Object.entries(_live.lastAppliedHashes).every(([fp, h]) => state.hashes[fp] === h);
+      if (stillMatches) {
+        return { ok: false, alreadyApplied: true, error: 'ALREADY_APPLIED (verified live hash match — do NOT resend).' };
+      }
+    }
+    _live.applyInFlightSig = patchSig;
+    _live.applyInFlightAt = Date.now();
+    try {
     if (!dirHandle && typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive) {
       await tryGestureReconnect().catch(() => false);
     }
     const loadRes = await ensureFilesLoaded(false);
     if (!loadRes.ok) return { ok: false, error: loadRes.error };
     const dry = applyStepToVirtualWorkspace(rawPatch, state.files, o);
-    if (!dry.ok) { logPatch('❌ ' + dry.error); return dry; }
+    if (!dry.ok) {
+      if (!dry.alreadyApplied) logPatch('❌ ' + dry.error);
+      return dry;
+    }
     if (!Array.isArray(dry.changedPaths) || !dry.changedPaths.length) {
       logPatch('❌ Patch produced no file changes.');
       return { ok: false, error: 'Patch produced no file changes.' };
@@ -1321,7 +1644,11 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
     state.undoStack.push({ label: o.historyLabel || 'Patch', prev: prevSnap, next: writeMap });
     if (state.undoStack.length > 25) state.undoStack.shift();
     state.redoStack.length = 0;
-    for (const [k, v] of Object.entries(writeMap)) { state.files[k] = v; state.hashes[k] = fnv1aHash(v); }
+    const appliedHashes = {};
+    for (const [k, v] of Object.entries(writeMap)) { const h = fnv1aHash(v); state.files[k] = v; state.hashes[k] = h; appliedHashes[k] = h; }
+    _live.lastAppliedPatchSig = patchSig;
+    _live.lastAppliedPatchAt = Date.now();
+    _live.lastAppliedHashes = appliedHashes;
     state.lastSyncAt = Date.now();
     await saveSnapshotToIdb();
     state.lastPatchAudit = dry.diffAudit.join(' ; ');
@@ -1338,6 +1665,9 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
       }
     }
     return { ok: true, changedFiles: dry.changedPaths, diffAudit: dry.diffAudit, hasExt, hardExt };
+    } finally {
+      if (_live.applyInFlightSig === patchSig) _live.applyInFlightSig = '';
+    }
   }
 
   function triggerExtensionReloadIfNeeded(paths, reason) {
@@ -1506,11 +1836,125 @@ function applyStepToVirtualWorkspace(rawPatch, baseFiles, stepOpts) {
       return { ok: true, exists: false, dir: 'hans_backup', count: 0, files: [], updated_at: '' };
     }
   }
+  async function getDesktopStatus() {
+    try {
+      return await daemonCall('/desktop/status', 'GET', null, 5000);
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  }
+
+  async function runDesktopAction(payload) {
+    try {
+      const body = (payload && typeof payload === 'object') ? payload : {};
+      return await daemonCall('/desktop/action', 'POST', body, 15000);
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  }
+
+  async function readHansIpcDiagnostics(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const compact = Boolean(o.compact);
+    if (!dirHandle && !cachedHandle && _bootRestorePromise) {
+      try { await _bootRestorePromise; } catch (_) {}
+    }
+    const h = dirHandle || cachedHandle;
+    if (!h || typeof h.getDirectoryHandle !== 'function') {
+      return { ok: false, compactSummary: 'ipc_unmounted', formatted: '[HANS IPC DIAGNOSTICS]\nSTATUS: No workspace directory handle mounted.' };
+    }
+    if (!dirHandle) {
+      let okPerm = false;
+      try {
+        okPerm = (await h.queryPermission({ mode: 'readwrite' })) === 'granted' || (await h.queryPermission({ mode: 'read' })) === 'granted';
+      } catch (_) {}
+      if (!okPerm) {
+        return { ok: false, compactSummary: 'ipc_perm_needed', formatted: '[HANS IPC DIAGNOSTICS]\nSTATUS: Saved directory handle requires read permission.' };
+      }
+    }
+    let ipcDir = null;
+    try {
+      ipcDir = await h.getDirectoryHandle('.hans_ipc', { create: false });
+    } catch (_) {
+      return { ok: false, compactSummary: 'no_hans_ipc_dir', formatted: '[HANS IPC DIAGNOSTICS]\nSTATUS: .hans_ipc directory not found in workspace.' };
+    }
+    const now = Date.now();
+    const readTail = async (fname, maxBytes) => {
+      try {
+        const fh = await ipcDir.getFileHandle(fname, { create: false });
+        const f = await fh.getFile();
+        const sliceStart = Math.max(0, f.size - maxBytes);
+        const txt = await f.slice(sliceStart).text();
+        return { exists: true, size: f.size, mtime: Number(f.lastModified) || 0, ageSec: f.lastModified ? Math.round((now - f.lastModified) / 1000) : -1, text: scrubSecrets(txt.trim()) };
+      } catch (_) {
+        return { exists: false, size: 0, mtime: 0, ageSec: -1, text: '' };
+      }
+    };
+    let reqCount = 0, resCount = 0;
+    const entryList = [];
+    try {
+      for await (const [nm, ent] of ipcDir.entries()) {
+        if (ent.kind !== 'file') continue;
+        if (nm.startsWith('req_') && nm.endsWith('.json')) reqCount++;
+        else if (nm.startsWith('res_') && nm.endsWith('.json')) resCount++;
+        entryList.push(nm);
+      }
+    } catch (_) {}
+    const hbInfo = await readTail('heartbeat.json', 4096);
+    let hbSummary = 'hb:missing';
+    if (hbInfo.exists) {
+      let hbTsAge = -1, hbPort = '';
+      try {
+        const p = JSON.parse(hbInfo.text || '{}');
+        if (p && p.ts_ms) hbTsAge = Math.round((now - Number(p.ts_ms)) / 1000);
+        if (p && p.port) hbPort = ':' + p.port;
+      } catch (_) {}
+      hbSummary = 'hb' + hbPort + '(tsAge=' + hbTsAge + 's,mtimeAge=' + hbInfo.ageSec + 's)';
+    }
+    const [dPid, wPid, cPid, rReq, wTask, wStat] = await Promise.all([
+      readTail('daemon.pid', 128),
+      readTail('watchdog.pid', 128),
+      readTail('control_supervisor.pid', 128),
+      readTail('restart_requested.json', 512),
+      readTail('watchdog_tasks.json', 512),
+      readTail('watchdog_status.json', 512)
+    ]);
+    const runtimeIdle = Boolean(wTask.exists && wTask.ageSec >= 12 && (!hbInfo.exists || hbInfo.ageSec >= 120) && (!wStat.exists || wStat.ageSec >= 120));
+    const pidSummary = 'pids(d=' + (dPid.text || 'none') + ',w=' + (wPid.text || 'none') + (cPid.text ? (',sup=' + cPid.text) : '') + ')' + (rReq.exists ? ',restartFlagAge=' + rReq.ageSec + 's' : '') + (wTask.exists ? ',wdTaskAge=' + wTask.ageSec + 's' : '') + (runtimeIdle ? ',CROSTINI_IDLE' : '') + (reqCount || resCount ? (',q=' + reqCount + '/' + resCount) : '');
+    const logTargets = compact
+      ? ['daemon_crash.log', 'daemon_watchdog.log', 'watchdog.log']
+      : ['watchdog.log', 'daemon_watchdog.log', 'daemon_crash.log', 'daemon_app.log', 'control_app.log', 'daemon_host.log', 'watchdog_status.json'];
+    const logBytes = compact ? 520 : 2200;
+    const logs = await Promise.all(logTargets.map(async (fn) => Object.assign({ name: fn }, await readTail(fn, logBytes))));
+    let lastLogHint = '';
+    for (const lg of logs) {
+      if (lg.exists && lg.text) {
+        const lastLn = lg.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(-1)[0] || '';
+        if (lastLn) { lastLogHint = lg.name + '(' + lg.ageSec + 's):' + lastLn.slice(0, 70); break; }
+      }
+    }
+    const compactSummary = [hbSummary, pidSummary, lastLogHint].filter(Boolean).join(';');
+    if (compact) return { ok: true, compactSummary, formatted: compactSummary, filesFound: entryList };
+    const out = [
+      '[HANS IPC & WATCHDOG OFFLINE DIAGNOSTICS]',
+      'SUMMARY: ' + hbSummary + ' | ' + pidSummary + ' | entries=' + entryList.length,
+      rReq.exists ? ('RESTART_REQUESTED (' + rReq.ageSec + 's ago): ' + rReq.text) : '',
+      hbInfo.exists ? ('HEARTBEAT_RAW: ' + hbInfo.text.slice(0, 420)) : 'HEARTBEAT_RAW: missing'
+    ].filter(Boolean);
+    for (const lg of logs) {
+      if (!lg.exists) continue;
+      out.push('--- .hans_ipc/' + lg.name + ' (' + lg.size + 'B, age=' + lg.ageSec + 's) ---\n' + (lg.text || '(empty)'));
+    }
+    const recentPatchLogs = Array.isArray(state.patchLogs) ? state.patchLogs.slice(-12) : [];
+    if (recentPatchLogs.length) out.push('--- Hans SidePanel PatchLogs (last ' + recentPatchLogs.length + ') ---\n' + recentPatchLogs.join('\n'));
+    return { ok: true, compactSummary, formatted: out.join('\n'), filesFound: entryList };
+  }
+
   setTimeout(() => { syncHansBackup('seed').catch(() => {}); }, 450);
 
   window.HansIdeCore = {
     state, fnv1aHash, scrubSecrets, recordHealth, logPatch, daemonCall, mountFolderPicker, reconnectSavedFolder, tryGestureReconnect, needsHardExtReload, isHansProtectedPath, hotReloadSidePanelModules,
-    markSessionRead, clearSessionReadFiles, getSessionReadFiles, rollbackLastExtPatch, syncHansBackup,
+    markSessionRead, clearSessionReadFiles, getSessionReadFiles, rollbackLastExtPatch, syncHansBackup, getDesktopStatus, runDesktopAction, readHansIpcDiagnostics,
     canReconnect: () => Boolean(!dirHandle && cachedHandle),
     writeFilesToDisk, syncFilesFromDaemon, ensureFilesLoaded,
     validateSyntax, validateStagedSyntax, findMatchingCloseBrace, applyStepToVirtualWorkspace,

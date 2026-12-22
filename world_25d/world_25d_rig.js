@@ -264,7 +264,8 @@ function makeInkedPlateTex(baseHex, darkHex, trimHex) {
     const api = window.RS25D;
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
     const sh = !(api && api.curLook === 'ink'); m.castShadow = m.receiveShadow = sh;
-    if (api && api.curLook === 'ink' && outW > 0) m.add(api.makeSmoothOutlineMesh(geo, outW));
+    const inkW = outW > 0 ? Math.max(0.015, Math.min(0.032, outW * 1.42)) : 0;
+    if (api && api.curLook === 'ink' && inkW > 0) m.add(api.makeSmoothOutlineMesh(geo, inkW));
     parent.add(m); return m;
   }
 
@@ -482,9 +483,9 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
       addG(hero.torso, cachedGeo('bo_fhem_' + bkK, () => new THREE.CylinderGeometry(0.224*bk, 0.252*bk, 0.122, 10, 1, true)), mBaseBot, 0, -0.024, 0, 0, 0, 0, 1.02, 1, 0.86, 0.010);
       addG(hero.torso, cachedGeo('bo_ftrim_' + bkK, () => new THREE.TorusGeometry(0.246*bk, 0.012, 6, 16)), mBaseTrim, 0, -0.082, 0, Math.PI * 0.5, 0, 0, 1.02, 0.86, 1, 0.006);
       const mFur = makeInkMat({ color: r.furTop || '#b8c1cf', rough: 0.99, metal: 0.0, crease: 0.58 });
-      const furTuftG = cachedGeo('bo_ftuft_' + bkK, () => new THREE.SphereGeometry(0.042*bk, 7, 6));
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.25; addG(hero.torso, furTuftG, mFur, Math.sin(a)*0.156*bk, 0.300, Math.cos(a)*0.136, 0, a, 0, 1.15, 0.78, 0.95, 0.008); }
-      addClump(hero.torso, [[-0.14*bk,0.28,0.13],[0,0.17,0.192],[0.14*bk,0.06,0.14]], [0.020,0.022,0.020], [0.010,0.012,0.010], [0,0.18,0], rOut.bot, rOut.trim, rOut.bot, { rough: 0.98, metal: 0.0, crease: 0.60, outline: 0.007 }, { segs: 4 });
+      const furColG = cachedGeo('bo_fcol_' + bkK, () => new THREE.TorusGeometry(0.168 * bk, 0.042 * bk, 8, 16));
+      addG(hero.torso, furColG, mFur, 0, 0.298, -0.010, Math.PI * 0.5, 0, 0, 1.12, 0.96, 0.78, 0.008);
+      if (isUnarmored) addClump(hero.torso, [[-0.14*bk,0.28,0.13],[0,0.17,0.192],[0.14*bk,0.06,0.14]], [0.020,0.022,0.020], [0.010,0.012,0.010], [0,0.18,0], rOut.bot, rOut.trim, rOut.bot, { rough: 0.98, metal: 0.0, crease: 0.60, outline: 0.007 }, { segs: 4 });
     } else if (cut === 'pirate_coat' || cut === 'clover_coat') {
       // Split tailored frock-coat lapels, open front vest & flared coat tails
       [-1, 1].forEach((s) => {
@@ -503,14 +504,10 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     } else if (cut === 'leaf_jerkin' || cut === 'bark_corset' || cut === 'grove_mantle' || cut === 'faun_sash') {
       // Sylvan layered leaf-skirt, diagonal vine sash & shoulder leaf mantle
       if (isFem && rOut.bareTorso) addG(hero.torso, cachedGeo('bo_lbnd_' + bkK, () => new THREE.CylinderGeometry(0.218*bk, 0.226*bk, 0.102, 10, 1, true)), mBaseTop, 0, 0.208, 0, 0, 0, 0, 1.03, 1, 0.85, 0.009);
-      addClump(hero.torso, [[-0.15*bk,0.28,0.12],[0,0.17,0.194],[0.15*bk,0.06,0.14]], [0.026,0.028,0.024], [0.012,0.014,0.012], [0,0.18,0], rOut.bot, rOut.top, rOut.trim, { rough: 0.98, metal: 0.0, crease: 0.58, outline: 0.008 }, { segs: 4 });
-      const leafSkG = cachedGeo('bo_lsk_' + bkK, () => new THREE.ConeGeometry(0.064*bk, 0.145, 4));
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        addG(hero.torso, leafSkG, i % 2 ? mBaseTop : mBaseBot, Math.sin(a)*0.202*bk, -0.026, Math.cos(a)*0.168, Math.cos(a)*0.24, a, -Math.sin(a)*0.22, 1.0, 1.0, 0.36, 0.008);
-      }
-      const leafShG = cachedGeo('bo_lsh_' + bkK, () => new THREE.ConeGeometry(0.056*bk, 0.112, 4));
-      [-1, 1].forEach((s) => addG(hero.torso, leafShG, mBaseTrim, s * 0.178 * bk, 0.296, 0.04, 0.22, 0, -s * 0.92, 1.0, 1.0, 0.42, 0.007));
+      if (isUnarmored) addClump(hero.torso, [[-0.14*bk,0.27,0.105],[0,0.17,0.156],[0.14*bk,0.07,0.112]], [0.016,0.017,0.015], [0.009,0.010,0.009], [0,0.18,0], rOut.bot, rOut.top, rOut.trim, { rough: 0.98, metal: 0.0, crease: 0.58, outline: 0.006 }, { segs: 4 });
+      addG(hero.torso, cachedGeo('bo_lhem_' + bkK, () => new THREE.CylinderGeometry(0.218 * bk, 0.252 * bk, 0.118, 12, 1, true)), mBaseTop, 0, -0.024, 0, 0, 0, 0, 1.02, 1, 0.86, 0.009);
+      addG(hero.torso, cachedGeo('bo_ltrim_' + bkK, () => new THREE.TorusGeometry(0.246 * bk, 0.010, 6, 16)), mBaseTrim, 0, -0.080, 0, Math.PI * 0.5, 0, 0, 1.02, 0.86, 1, 0.006);
+      addG(hero.torso, cachedGeo('bo_lcol_' + bkK, () => new THREE.TorusGeometry(0.156 * bk, 0.022 * bk, 6, 16)), mBaseTrim, 0, 0.296, -0.008, Math.PI * 0.5, 0, 0, 1.06, 0.92, 0.78, 0.006);
     } else if (cut === 'war_harness' || cut === 'scale_sarong' || cut === 'magma_wraps') {
       // Bare-chested warrior X-harness / ceremonial torc + draped tribal loin-kilt
       if (isFem) addG(hero.torso, cachedGeo('bo_wbnd_' + bkK, () => new THREE.CylinderGeometry(0.220*bk, 0.228*bk, 0.104, 10, 1, true)), mBaseTop, 0, 0.208, 0, 0, 0, 0, 1.03, 1, 0.85, 0.009);
@@ -585,7 +582,7 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
       addG(hero.torso, wPipGeo, mBaseTrim, 0, 0.268, 0.164, 0, 0, 0, 1.12, 1.12, 0.65, 0);
     } else if (cut === 'mane_kilt') {
       const mMane = makeInkMat({ color: r.furTop || '#a65421', rough: 0.99, metal: 0.0, crease: 0.58 });
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addG(hero.torso, wSphGeo, mMane, Math.sin(a) * 0.168 * bk, 0.295, Math.cos(a) * 0.145, 0, a, 0, 0.044 * bk, 0.034, 0.038, 0); }
+      addG(hero.torso, cachedGeo('bo_mcol_' + bkK, () => new THREE.TorusGeometry(0.168 * bk, 0.042 * bk, 8, 16)), mMane, 0, 0.298, -0.010, Math.PI * 0.5, 0, 0, 1.12, 0.96, 0.78, 0.007);
     } else if (cut === 'drake_sash') {
       [0.258, 0.192, 0.126].forEach((dy) => addG(hero.torso, wHornGeo, mBaseTrim, 0, dy, -0.182, -Math.PI * 0.42, 0, 0, 0.92, 1.05, 0.55, 0));
     } else if (cut === 'wing_tabard') {
@@ -625,8 +622,8 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     if (curStyle === 'melee') {
       if (curTier >= 1) {
         const chestM = cachedSdfMesh('chest|' + (isFem?1:0) + '|' + bkK, () => makePlateCage((isFem?0.204:0.218)*bk, (isFem?0.190:0.204)*bk, 0.186, 0.20*bk, 0.025, 0.018, 0.024, '#ffffff', '#c8c2ba'), 1, { map: plateTex, rough: 0.98, metal: 0.0, crease: 0.64, outline: 0.012 });
-        chestM.position.set(0, 0.186, 0.164); chestM.rotation.x = -0.06; hero.torso.add(chestM);
-        const backM = new THREE.Mesh(chestM.geometry, chestM.material); backM.position.set(0, 0.186, -0.158); backM.rotation.set(-0.04, Math.PI, 0);
+        chestM.position.set(0, 0.186, 0.196); chestM.rotation.x = -0.06; hero.torso.add(chestM);
+        const backM = new THREE.Mesh(chestM.geometry, chestM.material); backM.position.set(0, 0.186, -0.186); backM.rotation.set(-0.04, Math.PI, 0);
         if (curLook === 'ink') backM.add(makeSmoothOutlineMesh(chestM.geometry, 0.012)); hero.torso.add(backM);
         addG(hero.torso, tBeltGeo, mArmDk, 0, 0.072, 0, Math.PI * 0.5, 0, 0, 1.04, 0.85, 1, 0.009);
       }
@@ -639,17 +636,17 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
         addG(hero.torso, tPlateGeo, mTrim, s * 0.226 * bk, -0.042, 0.064, 0, s * 0.84, -s * 0.20, 1.02, 0.22, 1.12, 0.006);
       });
       if (curTier >= 4) {
-        addG(hero.torso, tNodeGeo, mGem, 0, 0.188, 0.210, 0, 0, 0, 1.15, 1.15, 0.9, 0.006);
-        addG(hero.torso, tPlateGeo, mTrim, 0, 0.188, -0.182, 0, 0, 0, 0.42, 1.68, 0.95, 0.007);
+        addG(hero.torso, tNodeGeo, mGem, 0, 0.188, 0.236, 0, 0, 0, 1.15, 1.15, 0.9, 0.006);
+        addG(hero.torso, tPlateGeo, mTrim, 0, 0.188, -0.212, 0, 0, 0, 0.42, 1.68, 0.95, 0.007);
       }
       if (curTier >= 5) {
         const fTas = cachedSdfMesh('ftas|' + (isFem?1:0) + '|' + bkK, () => makePlateCage((isFem?0.124:0.144)*bk, (isFem?0.090:0.106)*bk, 0.118, 0.20*bk, 0.016, 0.014, 0.022, '#ffffff', '#c8c2ba'), 1, { map: plateTex, rough: 0.98, metal: 0.0, crease: 0.62, outline: 0.010 });
         fTas.position.set(0, -0.006, 0.190); fTas.rotation.x = -0.18; hero.torso.add(fTas);
-        addG(hero.torso, tFinGeo, mTrim, 0, 0.200, 0.204, Math.PI, 0, 0, 1.65, 0.68, 0.42, 0.008);
+        addG(hero.torso, tFinGeo, mTrim, 0, 0.200, 0.228, Math.PI, 0, 0, 1.65, 0.68, 0.42, 0.008);
       }
       if (curTier >= 6) {
         addG(hero.torso, cachedGeo('mcol6_' + bkK, () => new THREE.CylinderGeometry(0.182*bk, 0.156*bk, 0.082, 8, 1, true, Math.PI * 0.28, Math.PI * 1.44)), mArmBase, 0, 0.308, -0.016, 0, Math.PI, 0, 1.06, 1, 0.92, 0.009);
-        [-1, 1].forEach((s) => addG(hero.torso, tPlateGeo, mTrim, s * 0.088 * bk, 0.226, 0.194, 0, s * 0.36, -s * 0.22, 0.68, 0.18, 0.85, 0.005));
+        [-1, 1].forEach((s) => addG(hero.torso, tPlateGeo, mTrim, s * 0.088 * bk, 0.226, 0.222, 0, s * 0.36, -s * 0.22, 0.68, 0.18, 0.85, 0.005));
       }
       if (curTier >= 7) {
         [-1, 1].forEach((s) => addG(hero.torso, tFinGeo, mTrim, s * 0.145 * bk, 0.292, -0.178, -0.35, 0, -s * 0.52, 1.05, 1.32, 0.42, 0.008));
@@ -658,49 +655,49 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     } else if (curStyle === 'ranged') {
       if (curTier >= 1) {
         const jerkM = cachedSdfMesh('jerk|' + (isFem?1:0) + '|' + bkK, () => makePlateCage((isFem?0.196:0.210)*bk, (isFem?0.188:0.202)*bk, 0.184, 0.20*bk, 0.020, 0.015, 0.022, '#ffffff', '#c8c2ba'), 1, { map: plateTex, rough: 0.98, metal: 0.0, crease: 0.62, outline: 0.012 });
-        jerkM.position.set(0, 0.184, 0.162); jerkM.rotation.x = -0.06; hero.torso.add(jerkM);
-        const jBack = new THREE.Mesh(jerkM.geometry, jerkM.material); jBack.position.set(0, 0.184, -0.156); jBack.rotation.set(-0.04, Math.PI, 0);
+        jerkM.position.set(0, 0.184, 0.194); jerkM.rotation.x = -0.06; hero.torso.add(jerkM);
+        const jBack = new THREE.Mesh(jerkM.geometry, jerkM.material); jBack.position.set(0, 0.184, -0.184); jBack.rotation.set(-0.04, Math.PI, 0);
         if (curLook === 'ink') jBack.add(makeSmoothOutlineMesh(jerkM.geometry, 0.011)); hero.torso.add(jBack);
         addG(hero.torso, tBeltGeo, mLeath, 0, 0.070, 0, Math.PI * 0.5, 0, 0, 1.04, 0.85, 1, 0.009);
       }
       if (curTier >= 2) {
-        addClump(hero.torso, [[-0.145*bk,0.278,0.128],[0,0.182,0.200],[0.145*bk,0.078,0.148]], [0.024,0.026,0.024], [0.012,0.014,0.012], [0,0.18,0], '#2e1d14', '#5c3c28', '#2e1d14', { rough: 0.98, metal: 0.0, crease: 0.62, outline: 0.009 }, { segs: 4 });
+        addClump(hero.torso, [[-0.145*bk,0.278,0.146],[0,0.182,0.220],[0.145*bk,0.078,0.164]], [0.020,0.022,0.020], [0.010,0.012,0.010], [0,0.18,0], '#2e1d14', '#5c3c28', '#2e1d14', { rough: 0.98, metal: 0.0, crease: 0.62, outline: 0.008 }, { segs: 4 });
         [-1, 1].forEach((s) => addG(hero.torso, tPlateGeo, mLeath, s * 0.198 * bk, 0.056, 0.106, 0, s * 0.52, 0, 0.65, 0.68, 1.65, 0.008));
       }
       if (curTier >= 3) {
         [-1, 1].forEach((s) => addG(hero.torso, tPlateGeo, mArmBase, s * 0.208 * bk, -0.004, 0.088, -0.10, s * 0.68, -s * 0.16, 0.90, 1.0, 0.92, 0.009));
-        [-0.072, 0, 0.072].forEach((sx, idx) => addG(hero.torso, tNodeGeo, mTrim, sx * bk, 0.228 - idx * 0.048, 0.202 + (idx === 1 ? 0.008 : -0.012), 0, 0, 0, 0.72, 0.72, 0.50, 0.005));
+        [-0.072, 0, 0.072].forEach((sx, idx) => addG(hero.torso, tNodeGeo, mTrim, sx * bk, 0.228 - idx * 0.048, 0.228 + (idx === 1 ? 0.008 : -0.010), 0, 0, 0, 0.72, 0.72, 0.50, 0.005));
       }
       if (curTier >= 4) {
         addG(hero.torso, tCollarGeo, mArmDk, 0, 0.292, 0.010, Math.PI * 0.52, 0, 0, 1.05, 0.92, 1, 0.009);
-        addG(hero.torso, tNodeGeo, mGem, 0, 0.184, 0.208, 0, 0, 0, 1.0, 1.0, 0.85, 0.006);
+        addG(hero.torso, tNodeGeo, mGem, 0, 0.184, 0.234, 0, 0, 0, 1.0, 1.0, 0.85, 0.006);
       }
       if (curTier >= 5) {
         addG(hero.torso, cachedGeo('rcol5_' + bkK, () => new THREE.CylinderGeometry(0.182*bk, 0.158*bk, 0.086, 8, 1, true, Math.PI * 0.26, Math.PI * 1.48)), mArmBase, 0, 0.304, -0.014, 0, Math.PI, 0, 1.05, 1, 0.92, 0.009);
-        [-0.072, 0.072].forEach((sx, idx) => addG(hero.torso, tNodeGeo, mGem, sx * bk, 0.228 - idx * 0.096, 0.206, 0, 0, 0, 0.72, 0.92, 0.60, 0.005));
+        [-0.072, 0.072].forEach((sx, idx) => addG(hero.torso, tNodeGeo, mGem, sx * bk, 0.228 - idx * 0.096, 0.232, 0, 0, 0, 0.72, 0.92, 0.60, 0.005));
       }
       if (curTier >= 6) [-1, 1].forEach((s) => addG(hero.torso, tPlateGeo, mTrim, s * 0.132 * bk, 0.256, -0.178, -0.18, s * 0.35, -s * 0.42, 0.40, 1.72, 0.72, 0.007));
       if (curTier >= 7) [-1, 1].forEach((s) => addG(hero.torso, tFinGeo, mGem, s * 0.168 * bk, 0.312, -0.182, -0.25, 0, -s * 0.62, 0.80, 1.08, 0.45, 0.006));
     } else {
       if (curTier >= 1) {
-        addG(hero.torso, tPlateGeo, mTrim, 0, 0.176, 0.180, -0.05, 0, 0, 1.12, 2.20, 0.98, 0.009);
-        addG(hero.torso, tPlateGeo, mArmDk, 0, 0.176, 0.186, -0.05, 0, 0, 0.70, 2.02, 1.12, 0.006);
+        addG(hero.torso, tPlateGeo, mTrim, 0, 0.176, 0.204, -0.05, 0, 0, 1.12, 2.20, 0.98, 0.009);
+        addG(hero.torso, tPlateGeo, mArmDk, 0, 0.176, 0.210, -0.05, 0, 0, 0.70, 2.02, 1.12, 0.006);
         addG(hero.torso, tBeltGeo, mTrim, 0, 0.070, 0, Math.PI * 0.5, 0, 0, 1.04, 0.85, 1, 0.009);
       }
       if (curTier >= 2) {
         addG(hero.torso, tCollarGeo, mTrim, 0, 0.292, 0.008, Math.PI * 0.52, 0, 0, 1.06, 0.90, 1, 0.008);
         const mSash = cachedSdfMesh('msash|' + bkK + '|' + armBot, () => makePlateCage(0.112*bk, 0.088*bk, 0.152, 0.22*bk, 0.014, 0.014, 0.022, armBot, '#140f1c'), 1, { rough: 0.98, metal: 0.0, crease: 0.62, outline: 0.010 });
-        mSash.position.set(0, -0.022, 0.192); mSash.rotation.x = -0.14; hero.torso.add(mSash);
+        mSash.position.set(0, -0.022, 0.214); mSash.rotation.x = -0.14; hero.torso.add(mSash);
       }
       if (curTier >= 3) {
         addG(hero.torso, cachedGeo('mgcol3_' + bkK, () => new THREE.CylinderGeometry(0.186*bk, 0.152*bk, 0.118, 8, 1, true, Math.PI * 0.24, Math.PI * 1.52)), mArmDk, 0, 0.298, -0.018, 0, Math.PI, 0, 1.05, 1, 0.92, 0.010);
-        addG(hero.torso, tPlateGeo, mArmBase, 0, 0.174, -0.174, 0.04, 0, 0, 1.10, 2.22, 0.92, 0.009);
+        addG(hero.torso, tPlateGeo, mArmBase, 0, 0.174, -0.196, 0.04, 0, 0, 1.10, 2.22, 0.92, 0.009);
       }
       if (curTier >= 4) {
-        addG(hero.torso, tNodeGeo, mGem, 0, 0.186, 0.212, 0, 0, 0, 1.12, 1.28, 0.85, 0.006);
+        addG(hero.torso, tNodeGeo, mGem, 0, 0.186, 0.234, 0, 0, 0, 1.12, 1.28, 0.85, 0.006);
         addG(hero.torso, tBeltGeo, mTrim, 0, -0.106, 0, Math.PI * 0.5, 0, 0, 1.10, 0.88, 0.72, 0.007);
       }
-      if (curTier >= 5) [-0.056, 0.056].forEach((rx) => addG(hero.torso, tNodeGeo, mGem, rx * bk, 0.122, 0.200, 0, 0, 0, 0.72, 1.25, 0.60, 0.005));
+      if (curTier >= 5) [-0.056, 0.056].forEach((rx) => addG(hero.torso, tNodeGeo, mGem, rx * bk, 0.122, 0.224, 0, 0, 0, 0.72, 1.25, 0.60, 0.005));
       if (curTier >= 6) [-1, 1].forEach((s) => addG(hero.torso, tNodeGeo, mGem, s * 0.195 * bk, 0.312, -0.155, 0, 0, -s * 0.22, 0.95, 2.15, 0.95, 0.006));
       if (curTier >= 7) addG(hero.torso, cachedGeo('mghalo7_' + bkK, () => new THREE.TorusGeometry(0.225*bk, 0.015, 6, 16)), mGem, 0, 0.285, -0.192, 0.14, 0, 0, 1, 1, 1, 0.007);
     }
@@ -712,11 +709,8 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
       if (curTier >= 3) [-1, 1].forEach((s) => addG(hero.torso, wHornGeo, curStyle === 'ranged' ? mBaseTrim : fMat, s * 0.188 * bk, 0.315, -0.055, -0.22, 0, -s * 0.55, 0.95, 1.45, 0.72, 0));
       if (curTier >= 6 && curStyle === 'magic') addG(hero.torso, tCollarGeo, mGem, 0, 0.336, -0.02, Math.PI * 0.48, 0, 0, 1.14, 0.98, 0.62, 0);
     } else if (mRaceFur) {
-      const cnt = curStyle === 'ranged' ? 4 : (curTier >= 4 ? 7 : 5), rad = curStyle === 'melee' ? 0.176 : 0.162, sc = 1 + curTier * 0.04;
-      for (let i = 0; i < cnt; i++) {
-        const a = curStyle === 'ranged' ? (0.35 + i * 0.72) : ((i / cnt) * Math.PI * 2 + 0.2);
-        addG(hero.torso, tPeltGeo, mRaceFur, Math.sin(a)*rad*bk, 0.308, Math.cos(a)*0.146, 0, a, 0, 1.12*sc, 0.80*sc, 0.94*sc, 0.007);
-      }
+      const fSc = 1 + Math.min(curTier, 7) * 0.025, fRad = curStyle === 'melee' ? 0.174 : 0.166;
+      addG(hero.torso, cachedGeo('rfcol_' + bkK, () => new THREE.TorusGeometry(0.168 * bk, 0.036 * bk, 8, 16)), mRaceFur, 0, 0.306, -0.008, Math.PI * 0.5, 0, 0, (fRad / 0.168) * 1.10 * fSc, 0.96 * fSc, 0.78 * fSc, 0.007);
       if (curTier >= 3) [-1, 1].forEach((s) => addG(hero.torso, curStyle === 'melee' ? tFinGeo : tNodeGeo, curStyle === 'magic' ? mGem : mTrim, s * 0.135 * bk, 0.286, 0.168, curStyle === 'melee' ? 0.32 : 0, 0, -s * 0.35, curStyle === 'melee' ? 0.55 : 0.9, curStyle === 'melee' ? 0.34 : 1.0, 0.7, 0));
       if (curTier >= 6 && curStyle === 'magic') addG(hero.torso, tCollarGeo, mGem, 0, 0.332, -0.02, Math.PI * 0.48, 0, 0, 1.12, 0.98, 0.65, 0);
     } else if (torsoIt === 'coat_split') {
@@ -726,7 +720,7 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
         if (curTier >= 3) addG(hero.torso, curStyle === 'ranged' ? tRingGeo : tNodeGeo, mAcc, s * 0.124 * bk, 0.215, 0.204, 0, 0, 0, 0.72, 0.72, 0.55, 0);
       });
     } else if (torsoIt === 'vine_graft') {
-      addClump(hero.torso, [[-0.16*bk,0.28,0.14],[0,0.16,0.212],[0.16*bk,0.04,0.15]], [0.018,0.022,0.018], [0.010,0.012,0.010], [0,0.18,0], rOut.bot, rOut.top, rOut.trim, { rough: 0.98, metal: 0.0, crease: 0.58, outline: 0.007 }, { segs: 4 });
+      if (curTier <= 0) addClump(hero.torso, [[-0.16*bk,0.28,0.14],[0,0.16,0.212],[0.16*bk,0.04,0.15]], [0.018,0.022,0.018], [0.010,0.012,0.010], [0,0.18,0], rOut.bot, rOut.top, rOut.trim, { rough: 0.98, metal: 0.0, crease: 0.58, outline: 0.007 }, { segs: 4 });
       if (curTier >= 3) [-1, 1].forEach((s) => addG(hero.torso, tFinGeo, curStyle === 'magic' ? mAcc : (curStyle === 'melee' ? mArmBase : mBaseTop), s * 0.192 * bk, 0.305, 0.06, 0.2, 0, -s * 0.85, 1.15, 0.62, 0.38, 0.007));
       if (curTier >= 5) [-0.08, 0.08].forEach((sx) => addG(hero.torso, curStyle === 'melee' ? tFinGeo : tNodeGeo, curStyle === 'magic' ? mGem : mBaseTrim, sx * bk, 0.225, 0.210, curStyle === 'melee' ? 0.3 : 0, 0, 0, 0.72, curStyle === 'melee' ? 0.40 : 0.82, 0.65, 0));
     } else if (torsoIt === 'scale_weave') {
@@ -775,12 +769,13 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
   const { mapTex, emitTex } = (window.RS25D_FACE && window.RS25D_FACE.makeChibiFaceTextures) ? window.RS25D_FACE.makeChibiFaceTextures(r, isFem, hasBeard) : makeChibiFaceTextures(r, isFem, hasBeard);
   hero.head.add(cachedSdfMesh('head|' + Math.round(wH*1000) + '|' + (r.snout ? 1 : 0) + '|' + (mapTex ? 1 : 0), () => makeLoftCage([{ y: 0.00, rx: 0.172*wH, rz: 0.162, zOff: 0.010, sq: 3.1 }, { y: 0.075, rx: 0.304*wH, rz: 0.282, zOff: 0.018, sq: 3.55, flatFront: 0.20, snout: r.snout ? 0.082 : 0 }, { y: 0.255, rx: 0.308*wH, rz: 0.286, zOff: 0.010, sq: 3.50, flatFront: 0.20, snout: r.snout ? 0.024 : 0 }, { y: 0.425, rx: 0.290*wH, rz: 0.274, zOff: -0.004, sq: 3.30 }, { y: 0.515, rx: 0.222*wH, rz: 0.212, zOff: -0.008, sq: 2.85 }, { y: 0.550, rx: 0.114*wH, rz: 0.110, zOff: -0.008, sq: 2.40 }], 8), 2, { map: mapTex, emissiveMap: emitTex, emissiveIntensity: 0.38, rough: 0.98, metal: 0.0, uvMode: 'head', forceInk: true, noHatch: true, crease: 0.22, outline: 0.012, wrap: 0.14 }));
   if (r.ears === 'round') {
-    const earM = cachedSdfMesh('earR|' + r.skin + '|' + r.skinDk, () => makeLoftCage([{ y:-0.048, rx:0.036, rz:0.040, sq:2.1 }, { y:0, rx:0.052, rz:0.056, sq:2.1 }, { y:0.048, rx:0.036, rz:0.040, sq:2.1 }], 8), 2, { colTop: r.skin, colBot: r.skinDk, rough: 0.94, metal: 0.0, outline: 0.011 });
-    earM.position.set(-0.304*wH, 0.21, -0.01); hero.head.add(earM);
-    const earR = new THREE.Mesh(earM.geometry, earM.material); earR.position.set(0.304*wH, 0.21, -0.01); if (curLook === 'ink') earR.add(makeSmoothOutlineMesh(earM.geometry, 0.011)); hero.head.add(earR);
+    const earGeo = new THREE.SphereGeometry(0.054, 12, 10);
+    const earMat = makeInkMat({ color: r.skinDk || r.skin, rough: 0.99, metal: 0.0, crease: 0.0, wrap: 0.0 });
+    const earL = new THREE.Mesh(earGeo, earMat); earL.position.set(-0.296*wH, 0.205, -0.012); earL.scale.set(0.68, 1.0, 0.86); if (curLook === 'ink') earL.add(makeSmoothOutlineMesh(earGeo, 0.0055)); hero.head.add(earL);
+    const earR = new THREE.Mesh(earGeo, earMat); earR.position.set(0.296*wH, 0.205, -0.012); earR.scale.set(0.68, 1.0, 0.86); if (curLook === 'ink') earR.add(makeSmoothOutlineMesh(earGeo, 0.0055)); hero.head.add(earR);
   } else if (r.ears === 'elf' || r.ears === 'orc') {
     const eLen = r.ears === 'elf' ? 0.34 : 0.18;
-    const earL = cachedSdfMesh('earE|' + eLen + '|' + r.skin + '|' + r.skinDk, () => makeLoftCage([{ y:0, rx:0.054, rz:0.044, sq:2.1 }, { y:eLen*0.55, rx:0.038, rz:0.028, sq:2.1 }, { y:eLen, rx:0.011, rz:0.010, sq:2.0 }], 8), 2, { colTop: r.skin, colBot: r.skinDk, rough: 0.94, metal: 0.0, outline: 0.011 });
+    const earL = cachedSdfMesh('earE|' + eLen + '|' + r.skinDk, () => makeLoftCage([{ y:0, rx:0.054, rz:0.044, sq:2.1 }, { y:eLen*0.55, rx:0.038, rz:0.028, sq:2.1 }, { y:eLen, rx:0.011, rz:0.010, sq:2.0 }], 8), 2, { colTop: r.skinDk, colBot: r.skinDk, rough: 0.99, metal: 0.0, crease: 0.0, outline: 0.011 });
     earL.position.set(0.288*wH, 0.21, -0.01); earL.rotation.set(-0.20, 0, -1.24); hero.head.add(earL);
     const earR = new THREE.Mesh(earL.geometry, earL.material); earR.position.set(-0.288*wH, 0.21, -0.01); earR.rotation.set(-0.20, 0, 1.24); if (curLook === 'ink') earR.add(makeSmoothOutlineMesh(earL.geometry, 0.011)); hero.head.add(earR);
   }
@@ -874,21 +869,24 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
   const mOffTrim  = offTier === wepTier ? mWepTrim  : makeInkMat({ color: TIER_WTRIM_HEX[oIdx], rough: 0.98, metal: 0.0, crease: 0.62 });
   const mOffOrb   = offTier === wepTier ? mWepOrb   : makeInkMat({ color: TIER_ORB_HEX[oIdx], emit: TIER_ORB_HEX[oIdx], emitI: 1.25, rough: 0.94, metal: 0.0, crease: 0.58 });
 
-  const cWep = new THREE.Group(), oWep = new THREE.Group(); cWep.scale.setScalar(1.16); oWep.scale.setScalar(1.12); hero.combatWepGrp = cWep; hero.offWepGrp = oWep; hero.wepSock.add(cWep); hero.shdSock.add(oWep);
+  const cWep = new THREE.Group(), oWep = new THREE.Group(); cWep.scale.setScalar(1.30); oWep.scale.setScalar(1.24); hero.combatWepGrp = cWep; hero.offWepGrp = oWep; hero.wepSock.add(cWep); hero.shdSock.add(oWep);
   const addBlade = (grp, wB, lenB, rotArr, bt = wepTier) => {
     const bMat = bt === wepTier ? mWepBlade : mOffBlade, tMat = bt === wepTier ? mWepTrim : mOffTrim, oMat = bt === wepTier ? mWepOrb : mOffOrb;
     const sw = new THREE.Group(); sw.rotation.order = 'ZXY'; sw.rotation.set(rotArr[0], rotArr[1], rotArr[2]);
-    const gripL = lenB > 0.34 ? 0.13 : 0.10, pomY = lenB > 0.34 ? -0.095 : -0.075, guardW = wB * 2.85;
-    addG(sw, wCylGeo, mLeath, 0, -0.018, 0, 0, 0, 0, 0.013, gripL, 0.013, 0);
-    addG(sw, wPipGeo, tMat, 0, pomY, 0, 0, 0, 0, 1.15, 1.05, 1.15, 0);
-    addG(sw, wBoxGeo, tMat, 0, 0.048, 0, 0, 0, 0, guardW, 0.020, 0.024, 0.006);
-    const blGeo = cachedGeo(`wblade_${wB}_${lenB}`, () => {
-      const blSh = new THREE.Shape();
-      blSh.moveTo(-wB * 0.92, 0); blSh.lineTo(wB * 0.92, 0); blSh.lineTo(wB * 0.78, lenB * 0.78); blSh.lineTo(0, lenB); blSh.lineTo(-wB * 0.78, lenB * 0.78); blSh.closePath();
-      return new THREE.ExtrudeGeometry(blSh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.0045, bevelSegments: 1 });
+    const isBig = lenB > 0.32, gripL = isBig ? 0.145 : 0.105, pomY = isBig ? -0.105 : -0.080, guardW = wB * 3.45;
+    addG(sw, wCylGeo, mLeath, 0, -0.018, 0, 0, 0, 0, 0.016, gripL, 0.016, 0.008);
+    addG(sw, wCylGeo, tMat, 0, pomY, 0, Math.PI * 0.5, 0, 0, 0.024, 0.018, 0.024, 0.008);
+    addG(sw, wPipGeo, tMat, 0, pomY, 0, 0, 0, 0, 1.35, 1.20, 1.35, 0.006);
+    addG(sw, wBoxGeo, tMat, 0, 0.048, 0, 0, 0, 0, guardW, 0.026, 0.032, 0.010);
+    [-1, 1].forEach((s) => addG(sw, wBoxGeo, tMat, s * guardW * 0.50, 0.056, 0, 0, 0, -s * 0.42, wB * 0.92, 0.022, 0.026, 0.008));
+    const blGeo = cachedGeo(`wblade_v2_${wB}_${lenB}`, () => {
+      const bw = wB * 1.22, blSh = new THREE.Shape();
+      blSh.moveTo(-bw * 0.96, 0); blSh.lineTo(bw * 0.96, 0); blSh.lineTo(bw * 1.06, lenB * 0.14); blSh.lineTo(bw * 0.86, lenB * 0.74); blSh.lineTo(0, lenB * 1.06); blSh.lineTo(-bw * 0.86, lenB * 0.74); blSh.lineTo(-bw * 1.06, lenB * 0.14); blSh.closePath();
+      return new THREE.ExtrudeGeometry(blSh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1 });
     });
-    addG(sw, blGeo, bMat, 0, 0.058, -0.006, 0, 0, 0, 1, 1, 1, 0.009);
-    addG(sw, wBoxGeo, mDark, 0, 0.058 + lenB * 0.34, 0, 0, 0, 0, 0.008, lenB * 0.56, 0.024, 0);
+    addG(sw, blGeo, bMat, 0, 0.058, -0.009, 0, 0, 0, 1, 1, 1, 0.014);
+    addG(sw, wBoxGeo, mDark, 0, 0.058 + lenB * 0.34, 0, 0, 0, 0, wB * 0.32, lenB * 0.58, 0.036, 0);
+    addG(sw, wBoxGeo, tMat, 0, 0.058 + lenB * 0.05, 0, 0, 0, 0, wB * 1.45, 0.026, 0.038, 0.006);
     if (bt >= 2) {
       [-0.036, 0.006].forEach((gy) => addG(sw, wRingGeo, tMat, 0, gy, 0, Math.PI * 0.5, 0, 0, 0.34, 0.34, 0.65, 0));
       [-1, 1].forEach((s) => addG(sw, wPipGeo, tMat, s * guardW * 0.52, 0.048, 0, 0, 0, 0, 0.85, 0.72, 0.72, 0));
@@ -917,15 +915,17 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
   else if (wepKind === 'dagger') { addBlade(cWep, 0.017, 0.18, [0.68, -1.36, 0.34], wepTier); addBlade(oWep, 0.017, 0.18, [0.58, -1.36, -0.32], offTier); }
   else if (wepKind === 'axe') {
     const ax = new THREE.Group(); ax.rotation.order = 'ZXY'; ax.rotation.set(0.58, -1.34, 0.30);
-    addG(ax, wCylGeo, mBowWood, 0, 0.11, 0, 0, 0, 0, 0.012, 0.32, 0.012, 0.007);
-    addG(ax, wCylGeo, mLeath, 0, 0.02, 0, 0, 0, 0, 0.015, 0.085, 0.015, 0);
-    addG(ax, wPipGeo, mWepTrim, 0, -0.052, 0, 0, 0, 0, 1.1, 0.95, 1.1, 0);
-    addG(ax, wCylGeo, mWepTrim, 0, 0.22, 0, 0, 0, 0, 0.018, 0.066, 0.018, 0);
-    const aGeo = cachedGeo('waxe_head', () => {
-      const aSh = new THREE.Shape(); aSh.moveTo(0, 0.024); aSh.quadraticCurveTo(0.076, 0.052, 0.098, 0.076); aSh.quadraticCurveTo(0.106, -0.012, 0.086, -0.070); aSh.quadraticCurveTo(0.036, -0.026, 0, -0.020); aSh.closePath();
-      return new THREE.ExtrudeGeometry(aSh, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 });
+    addG(ax, wCylGeo, mBowWood, 0, 0.12, 0, 0, 0, 0, 0.016, 0.36, 0.016, 0.010);
+    addG(ax, wCylGeo, mLeath, 0, 0.01, 0, 0, 0, 0, 0.020, 0.105, 0.020, 0.007);
+    addG(ax, wPipGeo, mWepTrim, 0, -0.065, 0, 0, 0, 0, 1.35, 1.15, 1.35, 0.006);
+    addG(ax, wBoxGeo, mWepTrim, 0, 0.23, 0, 0, 0, 0, 0.044, 0.084, 0.038, 0.010);
+    const aGeo = cachedGeo('waxe_head_v2', () => {
+      const aSh = new THREE.Shape();
+      aSh.moveTo(0, 0.036); aSh.quadraticCurveTo(0.068, 0.062, 0.132, 0.112); aSh.quadraticCurveTo(0.158, 0.002, 0.124, -0.108); aSh.quadraticCurveTo(0.058, -0.052, 0.004, -0.032); aSh.closePath();
+      return new THREE.ExtrudeGeometry(aSh, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.005, bevelSegments: 1 });
     });
-    addG(ax, aGeo, mWepBlade, 0.006, 0.22, -0.0045, 0, 0, 0, 1, 1, 1, 0.009);
+    addG(ax, aGeo, mWepBlade, 0.008, 0.23, -0.008, 0, 0, 0, 1, 1, 1, 0.014);
+    addG(ax, wHornGeo, mWepTrim, -0.038, 0.23, 0, 0, 0, Math.PI * 0.5, 0.85, 1.05, 0.85, 0.008);
     if (wepTier >= 2) addG(ax, wHornGeo, mWepTrim, -0.032, 0.22, 0, 0, 0, Math.PI * 0.5, 0.92, 0.95, 0.92, 0);
     if (wepTier >= 3) [-0.022, 0.068].forEach((ay) => addG(ax, wRingGeo, mWepTrim, 0, ay, 0, Math.PI * 0.5, 0, 0, 0.36, 0.36, 0.72, 0));
     if (wepTier >= 4) addG(ax, wHornGeo, mWepTrim, 0, 0.285, 0, 0, 0, 0, 0.95, 1.10, 0.95, 0);
@@ -938,10 +938,12 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(ax);
   } else if (wepKind === 'hammer') {
     const hm = new THREE.Group(); hm.rotation.order = 'ZXY'; hm.rotation.set(0.58, -1.34, 0.30);
-    addG(hm, wCylGeo, mBowWood, 0, 0.11, 0, 0, 0, 0, 0.012, 0.32, 0.012, 0.007);
-    addG(hm, wCylGeo, mLeath, 0, 0.02, 0, 0, 0, 0, 0.015, 0.085, 0.015, 0);
-    addG(hm, wCylGeo, mWepTrim, 0, 0.18, 0, 0, 0, 0, 0.017, 0.044, 0.017, 0);
-    addG(hm, wBoxGeo, mWepBlade, 0, 0.23, 0, 0, 0, 0, 0.106, 0.064, 0.064, 0.009);
+    addG(hm, wCylGeo, mBowWood, 0, 0.12, 0, 0, 0, 0, 0.016, 0.36, 0.016, 0.010);
+    addG(hm, wCylGeo, mLeath, 0, 0.01, 0, 0, 0, 0, 0.020, 0.105, 0.020, 0.007);
+    addG(hm, wCylGeo, mWepTrim, 0, 0.18, 0, 0, 0, 0, 0.024, 0.056, 0.024, 0.008);
+    addG(hm, wBoxGeo, mWepBlade, 0, 0.24, 0, 0, 0, 0, 0.132, 0.084, 0.084, 0.014);
+    [-0.072, 0.072].forEach((hx) => addG(hm, wBoxGeo, mWepTrim, hx, 0.24, 0, 0, 0, 0, 0.026, 0.098, 0.098, 0.010));
+    addG(hm, wHornGeo, mWepTrim, 0, 0.305, 0, 0, Math.PI * 0.25, 0, 1.05, 1.15, 1.05, 0.008);
     if (wepTier >= 2) [-0.064, 0.064].forEach((hx) => addG(hm, wCylGeo, mWepTrim, hx, 0.23, 0, 0, 0, Math.PI * 0.5, 0.033, 0.022, 0.033, 0));
     if (wepTier >= 3) [-0.040, 0.040].forEach((hz) => addG(hm, wPipGeo, mWepTrim, 0, 0.23, hz, 0, 0, 0, 1.0, 1.0, 0.65, 0));
     if (wepTier >= 4) addG(hm, wHornGeo, mWepTrim, 0, 0.292, 0, 0, Math.PI * 0.25, 0, 1.12, 0.92, 1.12, 0);
@@ -954,9 +956,16 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(hm);
   } else if (wepKind === 'spear') {
     const sp = new THREE.Group(); sp.rotation.set(0.28, 0, 0.14);
-    addG(sp, wCylGeo, mBowWood, 0, 0.16, 0, 0, 0, 0, 0.011, 0.48, 0.011, 0.007);
-    addG(sp, wBoxGeo, mWepTrim, 0, 0.36, 0, 0, 0, 0, 0.064, 0.015, 0.015, 0);
-    addG(sp, wHornGeo, mWepBlade, 0, 0.43, 0, 0, Math.PI * 0.25, 0, 1.40, 2.22, 0.78, 0.008);
+    addG(sp, wCylGeo, mBowWood, 0, 0.17, 0, 0, 0, 0, 0.014, 0.52, 0.014, 0.009);
+    addG(sp, wCylGeo, mWepTrim, 0, 0.35, 0, 0, 0, 0, 0.022, 0.048, 0.022, 0.008);
+    addG(sp, wBoxGeo, mWepTrim, 0, 0.37, 0, 0, 0, 0, 0.088, 0.020, 0.022, 0.008);
+    const spHeadGeo = cachedGeo('wspear_leaf_v2', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(0.044, 0.045); sh.lineTo(0.030, 0.115); sh.lineTo(0, 0.195); sh.lineTo(-0.030, 0.115); sh.lineTo(-0.044, 0.045); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.004, bevelSegments: 1 });
+    });
+    addG(sp, spHeadGeo, mWepBlade, 0, 0.375, -0.008, 0, 0, 0, 1, 1, 1, 0.014);
+    addG(sp, wBoxGeo, mDark, 0, 0.445, 0, 0, 0, 0, 0.008, 0.115, 0.032, 0);
     if (wepTier >= 2) {
       addG(sp, wCylGeo, mLeath, 0, 0.06, 0, 0, 0, 0, 0.013, 0.088, 0.013, 0);
       addG(sp, wHornGeo, mWepTrim, 0, -0.095, 0, Math.PI, 0, 0, 0.72, 0.78, 0.72, 0);
@@ -972,14 +981,16 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(sp);
   } else if (wepKind === 'bow') {
     const bow = new THREE.Group(); bow.position.set(0.012, 0.016, 0.042); bow.rotation.set(Math.PI * 0.34, 0.08, 0.04);
-    addG(bow, wCylGeo, mLeath, 0, 0, 0, 0, 0, 0, 0.011, 0.062, 0.011, 0);
-    const recurveZ = wepTier >= 3 ? -0.038 : -0.062;
+    addG(bow, wCylGeo, mLeath, 0, 0, 0, 0, 0, 0, 0.017, 0.078, 0.017, 0.008);
+    addG(bow, wBoxGeo, mWepTrim, 0, 0, 0.012, 0, 0, 0, 0.028, 0.064, 0.024, 0.007);
+    const recurveZ = wepTier >= 3 ? -0.036 : -0.064;
     [-1, 1].forEach((dir) => {
-      const limbGeo = cachedGeo(`wbow_${dir}_${wepTier}`, () => {
-        const crv = new THREE.CatmullRomCurve3([new THREE.Vector3(0, dir * 0.022, 0), new THREE.Vector3(0, dir * 0.084, wepTier >= 4 ? 0.026 : 0.013), new THREE.Vector3(0, dir * 0.148, -0.022), new THREE.Vector3(0, dir * 0.188, -0.062), new THREE.Vector3(0, dir * 0.208, recurveZ)]);
-        return new THREE.TubeGeometry(crv, 10, 0.009 + wepTier * 0.0004, 6, false);
+      const limbGeo = cachedGeo(`wbow_v2_${dir}_${wepTier}`, () => {
+        const crv = new THREE.CatmullRomCurve3([new THREE.Vector3(0, dir * 0.026, 0), new THREE.Vector3(0, dir * 0.092, wepTier >= 4 ? 0.030 : 0.016), new THREE.Vector3(0, dir * 0.162, -0.024), new THREE.Vector3(0, dir * 0.208, -0.068), new THREE.Vector3(0, dir * 0.232, recurveZ)]);
+        return new THREE.TubeGeometry(crv, 10, 0.015 + wepTier * 0.0008, 6, false);
       });
-      addG(bow, limbGeo, mBowWood, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0.007);
+      addG(bow, limbGeo, mBowWood, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0.012);
+      addG(bow, wBoxGeo, mWepTrim, 0, dir * 0.232, recurveZ, 0, 0, 0, 0.024, 0.022, 0.024, 0.006);
       if (wepTier >= 2) addG(bow, wRingGeo, mWepTrim, 0, dir * 0.056, 0.010, Math.PI * 0.5, 0, 0, 0.30, 0.30, 0.65, 0);
       if (wepTier >= 3) addG(bow, wHornGeo, mWepTrim, 0, dir * 0.208, recurveZ, dir > 0 ? 0.55 : Math.PI - 0.55, 0, 0, 0.72, 0.64, 0.72, 0);
       if (wepTier >= 5) addG(bow, wRingGeo, mWepTrim, 0, dir * 0.118, 0.012, Math.PI * 0.5, 0, 0, 0.28, 0.28, 0.60, 0);
@@ -988,11 +999,11 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     if (wepTier >= 4) addG(bow, wBoxGeo, mWepTrim, 0, 0, 0.020, 0, 0, 0, 0.022, 0.088, 0.018, 0);
     if (wepTier >= 5) addG(bow, wPipGeo, mWepOrb, 0, 0, 0.032, 0, 0, 0, 0.72, 0.95, 0.65, 0);
     if (wepTier >= 7) addG(bow, wRingGeo, mWepOrb, 0, 0, 0.014, 0, Math.PI * 0.5, 0, 0.92, 0.92, 0.75, 0);
-    addG(bow, wCylGeo, wepTier >= 6 ? mWepOrb : mSteel, 0, 0, -0.048, 0, 0, 0, 0.0035, 0.40, 0.0035, 0);
-    const nArr = new THREE.Group(); nArr.position.set(0.010, 0.008, 0.014); nArr.rotation.set(Math.PI * 0.5, 0, 0);
-    addG(nArr, wCylGeo, mBowWood, 0, 0.044, 0, 0, 0, 0, 0.005, 0.22, 0.005, 0);
-    addG(nArr, wHornGeo, wepTier >= 6 ? mWepOrb : mWepBlade, 0, 0.168, 0, 0, 0, 0, 0.72, 0.72, 0.50, 0);
-    addG(nArr, wBoxGeo, mWepTrim, 0, -0.052, 0, 0, 0, 0, 0.022, 0.036, 0.006, 0);
+    addG(bow, wCylGeo, wepTier >= 6 ? mWepOrb : mSteel, 0, 0, -0.050, 0, 0, 0, 0.006, 0.46, 0.006, 0.003);
+    const nArr = new THREE.Group(); nArr.position.set(0.012, 0.008, 0.018); nArr.rotation.set(Math.PI * 0.5, 0, 0);
+    addG(nArr, wCylGeo, mBowWood, 0, 0.052, 0, 0, 0, 0, 0.008, 0.25, 0.008, 0.004);
+    addG(nArr, wHornGeo, wepTier >= 6 ? mWepOrb : mWepBlade, 0, 0.188, 0, 0, 0, 0, 1.15, 1.30, 0.72, 0.008);
+    addG(nArr, wBoxGeo, mWepTrim, 0, -0.058, 0, 0, 0, 0, 0.032, 0.048, 0.010, 0.005);
     bow.add(nArr); oWep.add(bow);
     addG(hero.torso, wCylGeo, mLeath, -0.088*bk, 0.20, -0.205, 0, 0, -0.30, 0.034, 0.18, 0.034, 0.008);
     [-0.010, 0.010].forEach((fx) => addG(hero.torso, wBoxGeo, mOffTrim, -0.118*bk + fx, 0.29, -0.205, 0, 0.4, -0.30, 0.020, 0.040, 0.007, 0));
@@ -1007,10 +1018,11 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     if (offTier >= 7) addG(hero.torso, wPipGeo, mOffOrb, -0.088*bk, 0.20, -0.242, 0, 0, 0, 0.85, 1.05, 0.65, 0);
   } else if (wepKind === 'crossbow') {
     const xb = new THREE.Group(); xb.position.set(0, 0.012, 0.052);
-    addG(xb, wBoxGeo, mBowWood, 0, 0, 0.04, 0, 0, 0, 0.028, 0.034, 0.21, 0.005);
-    addG(xb, wBoxGeo, mWepBlade, 0, 0.008, 0.13, 0, 0, 0, 0.22, 0.014, 0.024, 0.005);
-    [-1, 1].forEach((s) => addG(xb, wCylGeo, wepTier >= 6 ? mWepOrb : mSteel, s * 0.052, 0.012, 0.082, Math.PI * 0.5, 0, s * 0.82, 0.003, 0.138, 0.003, 0));
-    addG(xb, wCylGeo, wepTier >= 5 ? mWepOrb : mWepTrim, 0, 0.022, 0.10, Math.PI * 0.5, 0, 0, 0.006, 0.16, 0.006, 0);
+    addG(xb, wBoxGeo, mBowWood, 0, 0, 0.045, 0, 0, 0, 0.040, 0.046, 0.26, 0.010);
+    [-1, 1].forEach((s) => addG(xb, wBoxGeo, mWepBlade, s * 0.072, 0.008, 0.138, 0, -s * 0.34, 0, 0.145, 0.022, 0.030, 0.009));
+    [-1, 1].forEach((s) => addG(xb, wCylGeo, wepTier >= 6 ? mWepOrb : mSteel, s * 0.068, 0.014, 0.078, Math.PI * 0.5, 0, s * 0.90, 0.0055, 0.148, 0.0055, 0.002));
+    addG(xb, wCylGeo, wepTier >= 5 ? mWepOrb : mWepTrim, 0, 0.028, 0.125, Math.PI * 0.5, 0, 0, 0.009, 0.20, 0.009, 0.005);
+    addG(xb, wHornGeo, wepTier >= 6 ? mWepOrb : mWepBlade, 0, 0.028, 0.232, Math.PI * 0.5, 0, 0, 0.95, 1.15, 0.72, 0.007);
     if (wepTier >= 2) addG(xb, wBoxGeo, mWepTrim, 0, -0.004, -0.068, 0, 0, 0, 0.034, 0.046, 0.024, 0);
     if (wepTier >= 3) addG(xb, wRingGeo, mWepTrim, 0, 0.006, 0.165, Math.PI * 0.5, 0, 0, 0.55, 0.55, 0.72, 0);
     if (wepTier >= 4) [-0.018, 0.018].forEach((rx) => addG(xb, wBoxGeo, mWepTrim, rx, 0.022, 0.075, 0, 0, 0, 0.007, 0.014, 0.16, 0));
@@ -1020,8 +1032,9 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(xb);
   } else if (wepKind === 'thrown') {
     const ch = new THREE.Group(); ch.rotation.set(0.25, 0, Math.PI * 0.5);
-    addG(ch, wRingGeo, mWepBlade, 0, 0.030, 0, 0, 0, 0, 1.44, 1.44, 1.44, 0.005);
-    addG(ch, wBoxGeo, mWepTrim, 0, 0.030, 0, 0, 0, 0, 0.016, 0.13, 0.010, 0);
+    addG(ch, wRingGeo, mWepBlade, 0, 0.030, 0, 0, 0, 0, 1.56, 1.56, 1.56, 0.012);
+    addG(ch, wBoxGeo, mWepTrim, 0, 0.030, 0, 0, 0, 0, 0.024, 0.145, 0.014, 0.008);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; addG(ch, wHornGeo, mWepBlade, Math.cos(a) * 0.088, 0.030 + Math.sin(a) * 0.088, 0, 0, 0, a - Math.PI * 0.5, 0.52, 0.62, 0.42, 0.007); }
     if (wepTier >= 2) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; addG(ch, wHornGeo, mWepTrim, Math.cos(a)*0.082, 0.030 + Math.sin(a)*0.082, 0, 0, 0, a - Math.PI * 0.5, 0.60, 0.65, 0.45, 0); }
     if (wepTier >= 3) addG(ch, wRingGeo, mWepTrim, 0, 0.030, 0, 0, 0, 0, 0.92, 0.92, 0.85, 0);
     if (wepTier >= 4) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25; addG(ch, wHornGeo, mWepBlade, Math.cos(a)*0.084, 0.030 + Math.sin(a)*0.084, 0, 0, 0, a - Math.PI * 0.5, 0.65, 0.72, 0.45, 0); }
@@ -1031,9 +1044,11 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(ch);
   } else if (wepKind === 'wand') {
     const wd = new THREE.Group(); wd.rotation.set(0.32, 0, 0.15);
-    addG(wd, wCylGeo, mBowWood, 0, 0.075, 0, 0, 0, 0, 0.011, 0.22, 0.011, 0.004);
-    addG(wd, wPipGeo, mWepOrb, 0, 0.195, 0, 0, 0, 0, 1.62, 2.20, 1.62, 0);
-    if (wepTier >= 2) addG(wd, wCylGeo, mWepTrim, 0, 0.165, 0, 0, 0, 0, 0.013, 0.036, 0.013, 0);
+    addG(wd, wCylGeo, mBowWood, 0, 0.078, 0, 0, 0, 0, 0.015, 0.24, 0.015, 0.010);
+    addG(wd, wCylGeo, mWepTrim, 0, 0.162, 0, 0, 0, 0, 0.020, 0.032, 0.020, 0.007);
+    [-1, 1].forEach((s) => addG(wd, wHornGeo, mWepTrim, s * 0.020, 0.190, 0, 0, 0, -s * 0.32, 0.44, 0.72, 0.44, 0.006));
+    addG(wd, wPipGeo, mWepOrb, 0, 0.212, 0, 0, 0, 0, 1.85, 2.45, 1.85, 0.009);
+    if (wepTier >= 2) addG(wd, wCylGeo, mWepTrim, 0, 0.115, 0, 0, 0, 0, 0.018, 0.026, 0.018, 0.005);
     if (wepTier >= 3) [-1, 1].forEach((s) => addG(wd, wHornGeo, mWepTrim, s * 0.022, 0.198, 0, 0, 0, -s * 0.28, 0.52, 0.82, 0.52, 0));
     if (wepTier >= 4) addG(wd, wRingGeo, mWepTrim, 0, 0.105, 0, Math.PI * 0.5, 0.22, 0, 0.34, 0.34, 0.72, 0);
     if (wepTier >= 5) addG(wd, wRingGeo, mWepTrim, 0, 0.195, 0, 0.4, 0.3, 0, 0.88, 0.88, 0.75, 0);
@@ -1049,9 +1064,12 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     if (offTier >= 7) addG(oWep, wRingGeo, mOffOrb, 0.018, 0.030, 0.044, -0.45, -0.3, 0, 1.18, 1.18, 0.65, 0);
   } else if (wepKind === 'sunstone') {
     const sn = new THREE.Group(); sn.rotation.set(0.24, 0, 0.16);
-    addG(sn, wCylGeo, mWepTrim, 0, 0.145, 0, 0, 0, 0, 0.012, 0.44, 0.012, 0.005);
-    addG(sn, wRingGeo, mWepTrim, 0, 0.375, 0, 0, 0, 0, 1.26, 1.26, 1.26, 0.005);
-    addG(sn, wPipGeo, mWepOrb, 0, 0.375, 0, 0, 0, 0, 2.25, 2.65, 2.25, 0);
+    addG(sn, wCylGeo, mWepTrim, 0, 0.145, 0, 0, 0, 0, 0.016, 0.46, 0.016, 0.011);
+    addG(sn, wHornGeo, mWepTrim, 0, -0.095, 0, Math.PI, 0, 0, 0.85, 0.95, 0.85, 0.008);
+    addG(sn, wCylGeo, mWepTrim, 0, 0.312, 0, 0, 0, 0, 0.022, 0.044, 0.022, 0.008);
+    addG(sn, wRingGeo, mWepTrim, 0, 0.382, 0, 0, 0, 0, 1.38, 1.38, 1.38, 0.011);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; addG(sn, wHornGeo, mWepTrim, Math.cos(a) * 0.082, 0.382 + Math.sin(a) * 0.082, 0, 0, 0, a - Math.PI * 0.5, 0.55, 0.72, 0.42, 0.007); }
+    addG(sn, wPipGeo, mWepOrb, 0, 0.382, 0, 0, 0, 0, 2.45, 2.85, 2.45, 0.009);
     if (wepTier >= 2) addG(sn, wCylGeo, mLeath, 0, 0.04, 0, 0, 0, 0, 0.014, 0.092, 0.014, 0);
     if (wepTier >= 3) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; addG(sn, wHornGeo, mWepTrim, Math.cos(a)*0.078, 0.375 + Math.sin(a)*0.078, 0, 0, 0, a - Math.PI * 0.5, 0.62, 0.75, 0.45, 0); }
     if (wepTier >= 4) addG(sn, wRingGeo, mWepTrim, 0, 0.375, 0, 0.55, 0.4, 0, 1.02, 1.02, 0.80, 0);
@@ -1061,10 +1079,11 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     cWep.add(sn);
   } else if (wepKind === 'staff' || curStyle === 'magic') {
     const stf = new THREE.Group(); stf.position.set(-0.016, 0.012, 0.032); stf.rotation.set(0.14, 0, 0.20);
-    addG(stf, wCylGeo, mBowWood, 0, 0.135, 0, 0, 0, 0, 0.012, 0.44, 0.012, 0.007);
-    addG(stf, wCylGeo, mWepTrim, 0, 0.335, 0, 0, 0, 0, 0.015, 0.048, 0.015, 0);
-    addG(stf, cachedGeo('wstf_arc', () => new THREE.TorusGeometry(0.044, 0.007, 5, 10, Math.PI * 1.45)), mWepTrim, 0, 0.388, 0, 0, 0, 0.78, 1, 1, 1, 0.006);
-    addG(stf, wPipGeo, mWepOrb, 0, 0.388, 0, 0, 0, 0, 1.80, 2.58, 1.80, 0);
+    addG(stf, wCylGeo, mBowWood, 0, 0.145, 0, 0, 0, 0, 0.016, 0.48, 0.016, 0.010);
+    addG(stf, wHornGeo, mWepTrim, 0, -0.105, 0, Math.PI, 0, 0, 0.85, 0.95, 0.85, 0.007);
+    addG(stf, wCylGeo, mWepTrim, 0, 0.352, 0, 0, 0, 0, 0.022, 0.056, 0.022, 0.008);
+    addG(stf, cachedGeo('wstf_arc_v2', () => new THREE.TorusGeometry(0.056, 0.011, 6, 12, Math.PI * 1.48)), mWepTrim, 0, 0.415, 0, 0, 0, 0.78, 1, 1, 1, 0.009);
+    addG(stf, wPipGeo, mWepOrb, 0, 0.415, 0, 0, 0, 0, 2.05, 2.85, 2.05, 0.008);
     if (wepTier >= 2) {
       addG(stf, wCylGeo, mLeath, 0, 0.03, 0, 0, 0, 0, 0.014, 0.084, 0.014, 0);
       addG(stf, wRingGeo, mWepTrim, 0, 0.388, 0, 0, 0, 0, 0.96, 1.15, 0.92, 0);
@@ -1093,8 +1112,8 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     addBlade(cWep, 0.022, 0.29, [0.62, -1.36, 0.34], wepTier);
     if (offKind === 'shield') {
       const sh = new THREE.Group(); sh.position.set(0.028, 0.016, 0.044); sh.rotation.set(0.12, 0.42, 0);
-      addG(sh, wCylGeo, mOffBlade, 0, 0, 0, Math.PI * 0.5, 0, 0, 0.086, 0.018, 0.104, 0.008);
-      addG(sh, wPipGeo, mOffTrim, 0, 0, 0.015, 0, 0, 0, 1.42, 1.42, 1.0, 0);
+      addG(sh, wCylGeo, mOffBlade, 0, 0, 0, Math.PI * 0.5, 0, 0, 0.104, 0.026, 0.124, 0.012);
+      addG(sh, wPipGeo, mOffTrim, 0, 0, 0.018, 0, 0, 0, 1.62, 1.62, 1.15, 0.008);
       if (offTier >= 2) addG(sh, wRingGeo, mOffTrim, 0, 0, 0.004, 0, 0, 0, 1.92, 2.22, 1.0, 0);
       if (offTier >= 3) {
         addG(sh, wBoxGeo, mOffTrim, 0, 0, 0.010, 0, 0, 0, 0.016, 0.185, 0.012, 0);
@@ -1357,9 +1376,33 @@ function updateHeroFrame(st, now, pwx, pwz) {
   const aa = st?.stage?._agiAnim; if (aa && !aa.done && now < aa.endMs) {
     const u = Math.max(0, Math.min(1, (now - aa.startMs) / Math.max(120, aa.durMs || 900))), kind = aa.obsType || 'leap', arc = Math.sin(u * Math.PI); const dxW = (aa.toGx - aa.fromGx) * 2.0, dzW = (aa.toGy - aa.fromGy) * 3.5901;
     if (Math.hypot(dxW, dzW) > 0.05) rig._yaw = Math.atan2(dxW, dzW);
-    h.root.rotation.y = rig._yaw; h.pelvis.position.y = 0; if (kind === 'swing' || kind === 'chain') {
+    h.root.rotation.y = rig._yaw; h.pelvis.position.y = 0; if (kind === 'monkeybar') {
+      const sw = Math.sin(u * Math.PI * 8); h.root.rotation.z = sw * 0.14; h.root.rotation.x = 0.18; h.pelvis.position.y = 0.12 + Math.abs(sw) * 0.08;
+      if (h.armR) { h.armR.rotation.x = -2.75 + sw * 0.45; h.armR.rotation.z = -0.18; } if (h.armL) { h.armL.rotation.x = -2.75 - sw * 0.45; h.armL.rotation.z = 0.18; }
+      if (h.legR) h.legR.rotation.x = 0.42 + sw * 0.36; if (h.legL) h.legL.rotation.x = 0.42 - sw * 0.36;
+    } else if (kind === 'swing' || kind === 'chain') {
       h.root.rotation.x = Math.cos(u * Math.PI) * 0.48; h.pelvis.position.y = arc * 0.32; if (h.armR) { h.armR.rotation.x = -2.82; h.armR.rotation.z = -0.16; }
       if (h.armL) { h.armL.rotation.x = -2.82; h.armL.rotation.z = 0.16; } if (h.legR) h.legR.rotation.x = 0.65; if (h.legL) h.legL.rotation.x = 0.48;
+    } else if (kind === 'wallrun') {
+      const wr = Math.sin(u * Math.PI * 10); h.root.rotation.z = -0.44 * arc; if (h.torso) h.torso.rotation.x = 0.24; h.pelvis.position.y = 0.18 * arc;
+      if (h.armR) { h.armR.rotation.x = -1.15; h.armR.rotation.z = -0.65; } if (h.armL) { h.armL.rotation.x = wr * 0.85; h.armL.rotation.z = 0.22; }
+      if (h.legR) h.legR.rotation.x = -0.35 + wr * 0.72; if (h.legL) h.legL.rotation.x = -0.35 - wr * 0.72;
+    } else if (kind === 'vault') {
+      h.pelvis.position.y = arc * 0.56; if (h.torso) { h.torso.rotation.x = 0.55 * arc; h.torso.rotation.z = -0.48 * arc; }
+      if (h.armR) { h.armR.rotation.x = 0.35; h.armR.rotation.z = -0.25; } if (h.armL) { h.armL.rotation.x = -1.45 * arc; h.armL.rotation.z = 0.45 * arc; }
+      if (h.legR) h.legR.rotation.x = -1.15 * arc; if (h.legL) h.legL.rotation.x = -1.25 * arc;
+    } else if (kind === 'bounce') {
+      h.pelvis.position.y = arc * 0.82; if (h.torso) h.torso.rotation.x = -0.22 * arc;
+      if (h.armR) { h.armR.rotation.x = -2.15 * arc; h.armR.rotation.z = -0.95 * arc; } if (h.armL) { h.armL.rotation.x = -2.15 * arc; h.armL.rotation.z = 0.95 * arc; }
+      if (h.legR) h.legR.rotation.x = -0.85 * arc; if (h.legL) h.legL.rotation.x = 0.55 * arc;
+    } else if (kind === 'catwalk') {
+      const sp = Math.sin(u * Math.PI * 10); if (h.torso) h.torso.rotation.x = 0.22; h.pelvis.position.y = Math.abs(sp) * 0.09;
+      if (h.armR) { h.armR.rotation.x = sp * 0.92; h.armR.rotation.z = -0.14; } if (h.armL) { h.armL.rotation.x = -sp * 0.92; h.armL.rotation.z = 0.14; }
+      if (h.legR) h.legR.rotation.x = -sp * 0.88; if (h.legL) h.legL.rotation.x = sp * 0.88;
+    } else if (kind === 'roll') {
+      h.pelvis.position.y = arc * 0.34; h.root.rotation.x = u * Math.PI * 2.0; if (h.torso) h.torso.rotation.x = 0.45 * arc;
+      if (h.armR) { h.armR.rotation.x = -1.35 * arc; h.armR.rotation.z = -0.35 * arc; } if (h.armL) { h.armL.rotation.x = -1.35 * arc; h.armL.rotation.z = 0.35 * arc; }
+      if (h.legR) h.legR.rotation.x = -1.25 * arc; if (h.legL) h.legL.rotation.x = -1.25 * arc;
     } else if (kind === 'tightrope' || kind === 'beam') {
       const wob = Math.sin(u * Math.PI * 6); if (h.torso) h.torso.rotation.z = wob * 0.18; if (h.armR) { h.armR.rotation.x = -0.15; h.armR.rotation.z = -1.28 + wob * 0.18; }
       if (h.armL) { h.armL.rotation.x = -0.15; h.armL.rotation.z = 1.28 + wob * 0.18; } if (h.legR) h.legR.rotation.x = wob * 0.48; if (h.legL) h.legL.rotation.x = -wob * 0.48;

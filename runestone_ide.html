@@ -1922,7 +1922,7 @@ async function buildFullDiagnosticReceipt(bootData) {
     try { await syncHansDaemonFiles('PULL'); } catch (e) {}
   }
 
-  const shortAlias = (f) => ({ 'data_catalogs.js': 'cat', 'engine_core.js': 'eng', 'index.html': 'idx', 'runestone_ide.html': 'ide', 'ui_renderer.js': 'ui', 'wiki_codex.js': 'wiki', 'hans_agy_daemon.py': 'agy' }[f] || f.replace(/^hans_extension\//, 'ext/'));
+  const shortAlias = (f) => ({ 'data_catalogs.js': 'cat', 'engine_core.js': 'eng', 'index.html': 'idx', 'runestone_ide.html': 'ide', 'ui_renderer.js': 'ui', 'wiki_codex.js': 'wiki', 'hans_agy_daemon.py': 'agy', 'hans_runtime/hans_agy_daemon.py': 'agy' }[f] || f.replace(/^hans_extension\//, 'ext/'));
   const isEphemeralOrExternalFile = (f) => f === 'HANS_ANTIGRAVITY_TASK.md' || f === 'rs_hans_ui_rules.json' || /^discord_bot\//i.test(f) || /^\.ide_backups\//i.test(f);
   const urgentIssues = [], taskUnfinished = [], advisories = [];
   const loadedFileSet = new Set(FILE_LIST);
@@ -2058,8 +2058,9 @@ async function buildFullDiagnosticReceipt(bootData) {
     coreParts.push('ext:' + presentExt.length + '/' + extExpected.length);
     urgentIssues.push('MISSING_EXT[' + extExpected.filter(f => !liveFiles[f]).map(shortAlias).join(',') + ']');
   }
-  if (liveFiles['hans_agy_daemon.py']) coreParts.push('agy:' + Math.round(liveFiles['hans_agy_daemon.py'].len / 1000) + 'k#' + liveFiles['hans_agy_daemon.py'].hash);
-  else if (loadedFiles.length > 0) urgentIssues.push('MISSING_FILE[hans_agy_daemon.py]');
+  const _agyIdeLf = liveFiles['hans_runtime/hans_agy_daemon.py'] || liveFiles['hans_agy_daemon.py'];
+  if (_agyIdeLf) coreParts.push('agy:' + Math.round(_agyIdeLf.len / 1000) + 'k#' + _agyIdeLf.hash);
+  else if (loadedFiles.length > 0) urgentIssues.push('MISSING_FILE[hans_runtime/hans_agy_daemon.py]');
 
   let ar = await auditAllGameAssets(), hasAssetSource = Boolean(dirHandle && !dirHandle._isDaemonShim);
   if (Object.values(ar || {}).reduce((a, v) => a + (Number(v) || 0), 0) === 0 && window._hansAgyBridgeOnline && Date.now() >= (window._hansAssetRetryAfter || 0)) {
@@ -4835,7 +4836,8 @@ function getHansWorkspaceIndex() {
   const shortAlias = (f) => ({
     'data_catalogs.js': 'cat', 'engine_core.js': 'eng', 'index.html': 'idx',
     'runestone_ide.html': 'ide', 'ui_renderer.js': 'ui', 'wiki_codex.js': 'wiki',
-    'hans_agy_daemon.py': 'agy'
+    'hans_agy_daemon.py': 'agy',
+    'hans_runtime/hans_agy_daemon.py': 'agy'
   }[f] || f.replace(/^hans_extension\//, 'ext/'));
 
   const loadedFiles = [...new Set([...FILE_LIST, ...Object.keys(fileContents || {})])].filter(f => typeof fileContents[f] === 'string' && fileContents[f].length > 0);

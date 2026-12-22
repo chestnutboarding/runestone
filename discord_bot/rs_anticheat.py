@@ -49,9 +49,9 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
         # 1. Botter Cadence Detector (inhumanly uniform intervals across >= 20 action events)
         recent_actions = db.query_game_events(player_id=pid, hours=4, limit=80)
         action_ts = sorted(
-            int(r["ts_sec"])
+            _safe_int(r.get("ts_sec"))
             for r in recent_actions
-            if r.get("event_type") in ("kill", "craft", "action", "gather", "agility", "click")
+            if r.get("event_type") in ("kill", "craft", "action", "gather", "agility", "click") and _safe_int(r.get("ts_sec")) > 0
         )
         if len(action_ts) >= 20:
             deltas = [action_ts[i] - action_ts[i - 1] for i in range(1, len(action_ts)) if 0 < (action_ts[i] - action_ts[i - 1]) <= 120]
@@ -76,7 +76,7 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
 
         # 2. Continuous Unbroken Uptime Detector (>16h continuous active ticks with no gap > 10m)
         day_events = db.query_game_events(player_id=pid, hours=24, limit=200)
-        all_ts = sorted(set(int(r["ts_sec"]) for r in day_events))
+        all_ts = sorted(set(_safe_int(r.get("ts_sec")) for r in day_events if _safe_int(r.get("ts_sec")) > 0))
         if len(all_ts) >= 30:
             run_start = all_ts[0]
             longest_run_sec = 0
@@ -107,7 +107,7 @@ def evaluate_ingested_events(db, events: list, market_entries: list = None) -> l
         if hasattr(db, "count_game_events"):
             hour_kills_cnt = db.count_game_events(event_type="kill", player_id=pid, hours=1)
         else:
-            hour_kills_cnt = len([r for r in recent_actions if r.get("event_type") == "kill" and r["ts_sec"] >= int(time.time()) - 3600])
+            hour_kills_cnt = len([r for r in recent_actions if r.get("event_type") == "kill" and _safe_int(r.get("ts_sec")) >= int(time.time()) - 3600])
         if hour_kills_cnt >= 1200:
             flag = {
                 "player_id": pid,
@@ -210,7 +210,9 @@ def build_player_forensic_dossier(db, player_query: str, hours: int = 72) -> dic
         et = ev.get("event_type", "other")
         type_counts[et] = type_counts.get(et, 0) + 1
         if et in ("kill", "craft", "action", "gather", "agility", "click"):
-            action_ts.append(int(ev["ts_sec"]))
+            ts_val = _safe_int(ev.get("ts_sec"))
+            if ts_val > 0:
+                action_ts.append(ts_val)
     action_ts.sort()
     deltas = [action_ts[i] - action_ts[i - 1] for i in range(1, len(action_ts)) if 0 < (action_ts[i] - action_ts[i - 1]) <= 120]
     cadence_stats = {

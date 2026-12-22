@@ -87,7 +87,7 @@ const state = {
     greenhouseTimerSec: 0,
     trapTimerSec: 0,
     expeditionTimerSec: 180,
-    outpostsUnlocked: [true, true, false, false]
+    outpostsUnlocked: [false, false, false, false, false]
   },
   arenaChallengesLeft: 5,
   arenaRank: 14,
@@ -630,25 +630,28 @@ function syncDustSlotsInBag() {
   if (typeof ensurePrivateerShipState === 'function') {
     ensurePrivateerShipState();
   }
-  try {
-    if (typeof RUNESTONE_SAVE_KEY !== 'undefined') {
-      const rawSave = localStorage.getItem(RUNESTONE_SAVE_KEY);
-      if (rawSave && state._lastHydratedShipRawLen !== rawSave.length) {
-        state._lastHydratedShipRawLen = rawSave.length;
-        const parsed = JSON.parse(rawSave);
-        if (parsed && typeof parsed === 'object') {
-          if (parsed.shipState && typeof parsed.shipState === 'object') {
-            state.shipState = parsed.shipState;
-            ensurePrivateerShipState();
-          }
-          if (typeof parsed.anglerMarks === 'number' && !state._anglerMarksHydratedOnce) {
-            state._anglerMarksHydratedOnce = true;
-            state.anglerMarks = parsed.anglerMarks;
+  if (!state._shipAndMarksHydratedOnce) {
+    state._shipAndMarksHydratedOnce = true;
+    try {
+      if (typeof RUNESTONE_SAVE_KEY !== 'undefined') {
+        const rawSave = localStorage.getItem(RUNESTONE_SAVE_KEY);
+        if (rawSave && state._lastHydratedShipRawLen !== rawSave.length) {
+          state._lastHydratedShipRawLen = rawSave.length;
+          const parsed = JSON.parse(rawSave);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.shipState && typeof parsed.shipState === 'object') {
+              state.shipState = parsed.shipState;
+              ensurePrivateerShipState();
+            }
+            if (typeof parsed.anglerMarks === 'number' && !state._anglerMarksHydratedOnce) {
+              state._anglerMarksHydratedOnce = true;
+              state.anglerMarks = parsed.anglerMarks;
+            }
           }
         }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   if (typeof ensureUnifiedInventoryAndEstateState === 'function') {
     ensureUnifiedInventoryAndEstateState();
@@ -983,7 +986,7 @@ function computeTelemetry() {
   const pr = state.loadout.prayers || {}, activePrayerCount = [pr.overhead, pr.mastery, pr.godPrayer].filter(Boolean).length;
   const masteryDmgBonus = (pr.mastery === 'piety' && wProf.styles.includes('melee')) || (pr.mastery === 'rigour' && wProf.styles.includes('ranged')) || (pr.mastery === 'augury' && wProf.styles.includes('magic')) ? 0.12 : 0;
   const ruinousMult = pr.mastery === 'ruinous_overdrive' ? 1.15 : 1.0, tempestHasteBonus = pr.godPrayer === 'vow_tempest' ? 0.05 : pr.godPrayer === 'stormcallers_eye' ? 0.08 : 0;
-  const relicMaxHitBonus = getEquippedRelicPotencyMult('rel_stat_max_hit') * 0.06, relicAccBonus = getEquippedRelicPotencyMult('rel_stat_accuracy') * 10;
+  const relicMaxHitBonus = getEquippedRelicPotencyMult('rel_stat_max_hit') * 0.08, relicAccBonus = getEquippedRelicPotencyMult('rel_stat_accuracy') * 10;
   const relicMinFloorBonus = getEquippedRelicPotencyMult('rel_stat_min_floor') * 10 + (hasEquippedRelic('boss_titan') ? 12 : 0) + (hasEquippedRelic('rel_def_intercept') ? 10 : 0);
   const relicHasteBonus = getEquippedRelicPotencyMult('rel_stat_atk_speed') * 0.06 + (hasEquippedRelic('boss_storm') ? 0.08 : 0) + (hasEquippedRelic('apex_chronos') ? 0.12 : 0);
   const relicCritBonus = getEquippedRelicPotencyMult('rel_stat_crit_rate') * 8, relicDefPenBonus = getEquippedRelicPotencyMult('rel_stat_def_pen') * 10;
@@ -994,13 +997,15 @@ function computeTelemetry() {
   const relicDetAmpBonus = getEquippedRelicPotencyMult('rel_stat_detonation_amp') * 14 + (hasEquippedRelic('boss_molten') ? 12 : 0);
   const relicSpecRegenBonus = getEquippedRelicPotencyMult('rel_stat_spec_regen') * 10, relicVitalityBonus = getEquippedRelicPotencyMult('rel_stat_vitality') * 10;
   const relicPetSynergyBonus = getEquippedRelicPotencyMult('rel_stat_pet_synergy') * 12 + (hasEquippedRelic('boss_packlord') ? 15 : 0);
-  const relicArmorBonus = getEquippedRelicPotencyMult('rel_stat_armor_soak') * 8 + (hasEquippedRelic('boss_titan') ? 10 : 0);
+  const petAuraBroadcastMult = +(1 + 0.20 * getEquippedRelicPotencyMult('rel_pet_aura_broadcast')).toFixed(3);
+  const relicArmorBonus = getEquippedRelicPotencyMult('rel_stat_armor_soak') * 10 + (hasEquippedRelic('boss_titan') ? 10 : 0);
   const relicEvasionBonus = getEquippedRelicPotencyMult('rel_stat_evasion') * 8 + (hasEquippedRelic('rel_def_riposte') ? 10 : 0);
   const relicThornsBonus = getEquippedRelicPotencyMult('rel_stat_thorns') * 15 + (hasEquippedRelic('apex_sovereign') ? 25 : 0);
   const relicTenacityBonus = getEquippedRelicPotencyMult('rel_stat_tenacity') * 12 + (hasEquippedRelic('rel_def_poise_mirror') ? 15 : 0);
   const relicLifestealBonus = getEquippedRelicPotencyMult('rel_stat_lifesteal') * 3.0 + (hasEquippedRelic('boss_nosferatu') ? 3.5 : 0);
   const relicMatRationBonus = getEquippedRelicPotencyMult('rel_stat_mat_ration') * 8 + getEquippedRelicPotencyMult('rel_skl_spawner_overclock') * 8;
-  const relicHighCastBonus = getEquippedRelicPotencyMult('rel_stat_high_cast') * 8 + getEquippedRelicPotencyMult('rel_skl_high_cast') * 8;
+  const activeStyleGuildKey = state.loadout?.style === 'ranged' ? 'archers' : state.loadout?.style === 'magic' ? 'mages' : 'fighters';
+  const relicHighCastBonus = getEquippedRelicPotencyMult('rel_stat_high_cast') * 8 + getEquippedRelicPotencyMult('rel_skl_high_cast') * 8 + (state.guildJoined?.[activeStyleGuildKey] ? 5 : 0);
   const relicSalvageBonus = getEquippedRelicPotencyMult('rel_eco_salvage_amplify') * 12 + getEquippedRelicPotencyMult('rel_stat_plunder') * 10;
   const computedMaxHp = Math.max(85, Math.round((30 + hpLvl * armClassProfile.hpLvlK + armStep * armClassProfile.hpArmK) * (1 + (vitalityGoldPct + relicVitalityBonus + rmTel.vitalityPct + spTel.maxHpPct) / 100) * rmTel.maxHpMult * compendiumMasteryMult));
   const computedMaxPrayer = Math.max(100, Math.round((80 + prySkillLvl * 2.3) * (1 + prayerGoldPct + (rmTel.prayerMaxPct + spTel.prayerMaxPct) / 100) * compendiumMasteryMult));
@@ -1046,15 +1051,17 @@ function computeTelemetry() {
   const covDocBoostMap = { hermaeus_mora: ['TEMPEST', 'SHATTER'], mephala: ['BLIGHT', 'TEMPEST'], namira: ['BLIGHT', 'PARASITIC'], sheogorath: ['PYRE', 'BASTION'] };
   const covPotencyBonus = covBoundId ? ((covDocBoostMap[covBoundId] && covDocBoostMap[covBoundId].some(d => activeDocs.includes(d))) ? 12 : 10) : 0;
   const nabonBossApply = (covBoundId === 'hermaeus_mora' && (state.combat.isSuperior || state.stage.mode === 'boss' || state.stage.mode === 'akaros_vault')) ? 10 : 0;
-  const doctrinePotencyBonusPct = (raceDocMatch ? 8 : 0) + (godDocMatch ? 10 : 0) + (godAffinityMatch ? 12 : 0) + (wsActiveId ? 8 : 0) + covPotencyBonus;
-  const doctrineApplyBonusPct = (raceDocMatch ? 10 : 0) + (raceSigMatch ? 8 : 0) + (wsActiveId === 'julianos' ? 12 : 0) + nabonBossApply;
+  const prayerPotBonus = (pr.mastery === 'augury' ? 10 : 0) + (pr.godPrayer === 'verdant_renewal' || pr.godPrayer === 'vow_viper' ? 8 : ['sundering_roar', 'curse_empty_fate', 'prismatic_shatter', 'divine_retribution', 'flames_of_ruin', 'stormcallers_eye'].includes(pr.godPrayer) ? 10 : 0);
+  const doctrinePotencyBonusPct = (raceDocMatch ? 8 : 0) + (godDocMatch ? 10 : 0) + (godAffinityMatch ? 12 : 0) + (wsActiveId ? 8 : 0) + covPotencyBonus + prayerPotBonus;
+  const doctrineApplyBonusPct = (raceDocMatch ? 10 : 0) + (raceSigMatch ? 8 : 0) + (wsActiveId === 'julianos' ? 12 : 0) + (pr.godPrayer === 'vow_viper' ? 8 : 0) + nabonBossApply;
   const wardenStacks = stStatuses.warden || 0, berserkStacks = stStatuses.berserk || 0;
   const isBossOrPvpOverhead = state.stage.mode === 'boss' || state.stage.mode === 'akaros_vault' || state.stage.mode === 'arena' || !!state.combat.ambush?.active;
   const overheadFortBonus = pr.overhead === 'aegis_vanguard' ? 12 : (pr.overhead && pr.overhead.startsWith('protect_')) ? (isBossOrPvpOverhead ? 20 : 35) : 0;
   const chimericFortBonus = (partyCombo.tierKey === 'CHIMERIC_GOD_BRIDGE' && state.identity.god === 'saradomin') ? 8 : 0, specAegisFort = (activeSpecBuff?.kind === 'crimson_aegis' ? 10 : 0) + (activeOffSpecBuff?.kind === 'crimson_aegis' ? 10 : 0);
   const vocFortBonus = (vBon.fortPct || 0) * favArmorMult + (vocBon.fortPct || 0), sheoFortDelta = sheoAspect ? (sheoAspect.id === 'orthos' ? 12 : -8) : 0;
-  const condFortDelta = (wardenStacks * 1.0) + chimericFortBonus + specAegisFort + vocFortBonus + expCond.fortBonus + rmTel.fortPct + spTel.fortPct + sheoFortDelta - (berserkStacks * 0.4);
-  const rawBaseFort = defLvl * armClassProfile.fortDefK + armStep * armClassProfile.fortArmK + (armorGoldPct + relicArmorBonus) * (armClassProfile.fortCap / 80) + ((armObj && armObj.chaotic) ? 5 : 0) + (wsActiveId === 'stendarr' ? 8 : 0) + condFortDelta - (pr.mastery === 'ruinous_overdrive' ? 8 : 0);
+  const condFortDelta = (wardenStacks * 1.0) + chimericFortBonus + specAegisFort + vocFortBonus + (state.loadout?.activePetId === 'leg_brimstone_colossus' ? 10 * petAuraBroadcastMult : state.loadout?.activePetId === 'tortoise' ? 10 * petAuraBroadcastMult : state.loadout?.activePetId === 'frost_imp' ? 6 * petAuraBroadcastMult : 0) + expCond.fortBonus + rmTel.fortPct + spTel.fortPct + sheoFortDelta - (berserkStacks * 0.4);
+  const stendarrArmMult = (wsActiveId === 'stendarr' ? 1.12 : 1.0) * (pr.mastery === 'piety' ? 1.15 : pr.mastery === 'rigour' ? 1.10 : 1.0);
+  const rawBaseFort = (defLvl * armClassProfile.fortDefK + armStep * armClassProfile.fortArmK + (armorGoldPct + relicArmorBonus) * (armClassProfile.fortCap / 80)) * stendarrArmMult + ((armObj && armObj.chaotic) ? 5 : 0) + (wsActiveId === 'stendarr' ? 8 : 0) + condFortDelta - (pr.mastery === 'ruinous_overdrive' ? 8 : 0);
   const dmgReductionPct = Math.max(0, Math.min(80, Math.round(Math.min(armClassProfile.fortCap, rawBaseFort) + overheadFortBonus)));
   const styleSyn = {
     styleDoctrineMult: 1.0, defToMinFloorBonus: 0, defToThornsBonus: 0, defToWardBonus: 0,
@@ -1075,24 +1082,30 @@ function computeTelemetry() {
     });
   }
   const vocRicochetPrismPct = +((vBon.ricochetPrismPct || 0) * favArmorMult + (vocBon.ricochetPrismPct || 0) + expCond.ricochetBonusPct).toFixed(1);
-  const partyAuraMult = 1 + ((effPartySize > 1 ? ((partyCombo.partyAuraPct || 12) + expCond.partyAuraBonusPct + (hasEquippedRelic('apex_sovereign') ? 8 : 0)) : expCond.partyAuraBonusPct) / 100);
+  const partyAuraMult = 1 + ((effPartySize > 1 ? ((partyCombo.partyAuraPct || 12) + expCond.partyAuraBonusPct + (hasEquippedRelic('apex_sovereign') ? 10 : 0)) : expCond.partyAuraBonusPct) / 100);
   const overloadMult = beltHasOverload ? rmTel.beltOverloadMult : 1.0, rebirthMult = 1 + ((state.rebirthBonusPct || 0) / 100);
   const elderBladeDmgBonus = state.elderBladeClaimed ? 0.25 : 0, elderBladeHasteBonus = state.elderBladeClaimed ? 0.15 : 0, elderBladeCondBonus = state.elderBladeClaimed ? 25 : 0, elderBladePlunderBonus = state.elderBladeClaimed ? 25 : 0;
   const playerHpPct = state.combat.maxHp > 0 ? (state.combat.hp / state.combat.maxHp) * 100 : 100, enemyHpPct = state.combat.enemyMaxHp > 0 ? (state.combat.enemyHp / state.combat.enemyMaxHp) * 100 : 100;
   const missingHpPct = Math.max(0, 100 - playerHpPct), hpGapTens = Math.abs(playerHpPct - enemyHpPct) / 10, prayerRatio = state.combat.maxPrayer > 0 ? (state.combat.prayer / state.combat.maxPrayer) : 1.0;
   const sacrificeStacks = stStatuses.sacrifice || 0, crucibleStacks = stStatuses.crucible || 0, tempoStacks = stStatuses.tempo || 0;
-  const martyrLinkBonus = (hasEquippedRelic('rel_def_martyr_link') || hasEquippedRelic('boss_martyr')) ? (missingHpPct * 0.006) : 0, overShieldBonus = (hasEquippedRelic('rel_def_over_shield') && state.combat.bloodWard > 0) ? 0.10 : 0;
+  const martyrLinkBonus = hasEquippedRelic('boss_martyr') ? (missingHpPct * 0.008) : (hasEquippedRelic('rel_def_martyr_link') ? (missingHpPct * 0.006) : 0), overShieldBonus = (hasEquippedRelic('rel_def_over_shield') && state.combat.bloodWard > 0) ? 0.10 : 0;
   const vocMaxHitBonus = ((vBon.maxHitPct || 0) * favArmorMult + (vocBon.maxHitPct || 0)) / 100;
   const conditionSelfDmgBonus = (berserkStacks * 0.008) + (sacrificeStacks * 0.01) + (sacrificeStacks > 0 ? missingHpPct * 0.005 : 0) + (crucibleStacks * 0.008) + ((stStatuses.judgement || 0) * 0.006 * activePrayerCount) + ((stStatuses.equilibrium || 0) * 0.006 * hpGapTens) + ((stStatuses.vigil || 0) * 0.01 * prayerRatio) + martyrLinkBonus + overShieldBonus + (getSpecPas('maxHitPct') / 100) + vocMaxHitBonus + expCond.maxHitMultBonus + (rmTel.maxHitPct / 100);
   const baseRawDamage = 6 + (combatLvl * 0.34) + (wepStep * 0.58) + (offStep * 0.24) + (armStep * 0.06);
   const additiveBuffMult = 1 + (atkGoldPct / 100) + masteryDmgBonus + relicMaxHitBonus + clanOffenseBonus + (wsActiveId === 'talos' ? 0.06 : 0) + ((sheoAspect && sheoAspect.id === 'bale') ? 0.16 : 0) + elderBladeDmgBonus + conditionSelfDmgBonus + ((styleSyn.styleDoctrineMult - 1) * 0.65);
-  const maxHit = Math.max(4, Math.round(baseRawDamage * additiveBuffMult * (doctrineEval.mode === 'pure' ? 1.08 : 1.0) * ruinousMult * partyAuraMult * overloadMult * rebirthMult * ((wepObj && wepObj.chaotic) ? 1.06 : 1.0) * compendiumMasteryMult));
+  const isBossOrSupTarget = Boolean(state.combat.isSuperior || state.stage.mode === 'boss' || state.stage.mode === 'akaros_vault' || state.stage.mode === 'dungeon');
+  const bossSupMult = isBossOrSupTarget ? (Number.isFinite(rmTel.bossSupDmgMult) ? rmTel.bossSupDmgMult : 1.0) : 1.0;
+  const maxHit = Math.max(4, Math.round(baseRawDamage * additiveBuffMult * (doctrineEval.mode === 'pure' ? 1.08 : 1.0) * ruinousMult * partyAuraMult * overloadMult * rebirthMult * ((wepObj && wepObj.chaotic) ? 1.06 : 1.0) * compendiumMasteryMult * bossSupMult));
   const vocMinFloorBonus = (vBon.minFloorPct || 0) * favArmorMult + (vocBon.minFloorPct || 0);
-  const minHitFloorPct = Math.min(92, Math.round(15 + minFloorGoldPct + relicMinFloorBonus + styleSyn.defToMinFloorBonus + wardenStacks * 1.2 + ((state.combat.blitzFloorSwings || 0) > 0 ? 25 : 0) + getSpecPas('minFloor') + (hasBuffKind('chrono_echo') ? 20 : 0) + ((sheoAspect && sheoAspect.id === 'orthos') ? 18 : 0) + vocMinFloorBonus + expCond.minFloorBonus + rmTel.minFloorPct + spTel.minFloorPct + (pr.godPrayer === 'prismatic_shatter' ? 10 : 0)));
-  const accuracyRatingPct = Math.max(70, Math.round(100 + precisionGoldPct + relicAccBonus + styleSyn.accBonusPct + tempoStacks * 1.0 + vocAccBonus + expCond.accuracyBonus + rmTel.accuracyPct + compendiumMasteryPct + (state.identity.god === 'armadyl' ? 6 : 0)));
+  const molagStaggerFloor = covBoundId === 'molag_bal' ? ((stStatuses.stagger || 0) * 0.10) : 0;
+  const minHitFloorPct = Math.min(92, Math.round(15 + minFloorGoldPct + relicMinFloorBonus + styleSyn.defToMinFloorBonus + wardenStacks * 1.2 + ((state.combat.blitzFloorSwings || 0) > 0 ? 25 : 0) + getSpecPas('minFloor') + (hasBuffKind('chrono_echo') ? 20 : 0) + ((sheoAspect && sheoAspect.id === 'orthos') ? 18 : 0) + vocMinFloorBonus + expCond.minFloorBonus + rmTel.minFloorPct + spTel.minFloorPct + (pr.godPrayer === 'prismatic_shatter' ? 10 : 0) + molagStaggerFloor));
+  const masteryAccBonus = (pr.mastery === 'piety' && wProf.styles.includes('melee')) || (pr.mastery === 'rigour' && wProf.styles.includes('ranged')) ? 12 : (pr.mastery === 'augury' && wProf.styles.includes('magic')) ? 15 : 0;
+  const aziraAcc = (covBoundId === 'azura' && (state.combat.isSuperior || state.stage.mode === 'boss' || state.stage.mode === 'akaros_vault' || state.stage.bountyHunterMode)) ? 15 : 0;
+  const accuracyRatingPct = Math.max(70, Math.round(100 + precisionGoldPct + relicAccBonus + styleSyn.accBonusPct + tempoStacks * 1.0 + vocAccBonus + expCond.accuracyBonus + rmTel.accuracyPct + compendiumMasteryPct + masteryAccBonus + aziraAcc + (state.identity.god === 'armadyl' ? 6 : 0)));
   const vocDefPenBonus = (vBon.defPenPct || 0) * favArmorMult + (vocBon.defPenPct || 0);
   const newCondPenBonus = ((stStatuses.vengeance || 0) * 1.2) + ((stStatuses.resolve || 0) * 1.2) + ((stStatuses.blightfire || 0) * 1.2) + ((stStatuses.equilibrium || 0) * 0.6 * hpGapTens) + (partyCombo.bossPiercePct || 0) + getSpecPas('defPen') + (hasBuffKind('omni_breach') ? 22 : 0) + (activeSpecBuff?.bonusBossPierce || 0) + (activeOffSpecBuff?.bonusBossPierce || 0) + vocDefPenBonus + styleSyn.defPenBonusPct + expCond.defPenBonus + rmTel.defPenPct + spTel.defPenPct;
-  const defPenPct = Math.min(94, Math.round(defPenGoldPct + relicDefPenBonus + (stStatuses.corrosion || 0) * 1.2 + newCondPenBonus + (state.identity.god === 'bandos' ? 8 : 0) + (covBoundId === 'molag_bal' ? 15 : 0)));
+  const prayerDefPenBonus = pr.godPrayer === 'vow_earthshaker' ? 8 : pr.godPrayer === 'sundering_roar' ? 10 : 0;
+  const defPenPct = Math.min(94, Math.round(defPenGoldPct + relicDefPenBonus + (stStatuses.corrosion || 0) * 1.2 + newCondPenBonus + prayerDefPenBonus + (state.identity.god === 'bandos' ? 8 : 0) + (wsActiveId === 'talos' ? 6 : 0) + (covBoundId === 'molag_bal' ? 15 : 0)));
   const executePotencyPct = Math.round(execGoldPct + relicExecBonus + getSpecPas('execPotency') + ((vBon.execPct || 0) * favArmorMult + (vocBon.execPct || 0)) + styleSyn.execBonusPct + expCond.execBonus + rmTel.execPct + (wsActiveId === 'arkay' ? 12 : 0) + (pr.godPrayer === 'curse_empty_fate' ? 10 : 0));
   const vocHasteBonus = ((vBon.hastePct || 0) * favArmorMult + (vocBon.hastePct || 0)) / 100;
   const condHasteBonus = (berserkStacks * 0.01) + (tempoStacks * 0.01) + (getSpecPas('hastePct') / 100) + vocHasteBonus + styleSyn.hasteBonusRatio + expCond.hasteMultBonus + (rmTel.hastePct / 100) + (spTel.hastePct / 100) + (hasBuffKind('frenzy_haste') ? 0.18 : 0);
@@ -1105,11 +1118,13 @@ function computeTelemetry() {
   const totalCritChance = Math.max(5, Math.round(12 + combatLvl * 0.45 + offStep * 0.40 + critGoldPct + relicCritBonus + (wsActiveId === 'dibella' ? 10 : 0) + aziraCrit + (stStatuses.expose || 0) * 1.2 + getSpecPas('critChance') + (hasBuffKind('super_crit') ? 25 : 0) + ((vBon.critChancePct || 0) * favArmorMult + (vocBon.critChancePct || 0)) + styleSyn.critChanceBonusPct + expCond.critChanceBonus + rmTel.critChancePct + spTel.critChancePct));
   const critTier = Math.floor(totalCritChance / 100) + 1, critRemainder = totalCritChance % 100;
   const sileneCritDmg = (covBoundId === 'mephala' && ((stStatuses.tether || 0) > 0 || (stStatuses.silence || 0) > 0 || (stStatuses.venom || 0) > 0)) ? 14 : 0;
-  const totalCritDmgBonusPct = Math.round(critDmgGoldPct + relicCritDmgBonus + getSpecPas('critDmg') + ((vBon.critDmgPct || 0) * favArmorMult + (vocBon.critDmgPct || 0)) + styleSyn.critDmgBonusPct + expCond.critDmgBonus + rmTel.critDmgPct + spTel.critDmgPct + sileneCritDmg + ((sheoAspect && sheoAspect.id === 'bale') ? 12 : 0) + (hasBuffKind('super_crit') ? 35 : 0) + (stStatuses.brittle || 0) * 1.0 + (stStatuses.stasis || 0) * 1.2 + (stStatuses.vengeance || 0) * 1.2 + (wsActiveId === 'dibella' ? 12 : 0) + (state.identity.god === 'zamorak' ? 6 : 0));
-  const homesteadGatherPct = +(hstLvl * 0.50 + rmTel.hstGatherPct + (state.identity.god === 'guthix' ? 5 : 0) + getEquippedRelicPotencyMult('rel_skl_overgrowth') * 12 + expCond.hstGatherBonus + compendiumMasteryPct + (beltHasHarvester ? 15 : 0)).toFixed(1);
+  const prayerCritDmgBonus = (pr.mastery === 'rigour' ? 10 : 0) + (pr.godPrayer === 'vow_tempest' || pr.godPrayer === 'flames_of_ruin' ? 10 : 0);
+  const totalCritDmgBonusPct = Math.round(critDmgGoldPct + relicCritDmgBonus + getSpecPas('critDmg') + ((vBon.critDmgPct || 0) * favArmorMult + (vocBon.critDmgPct || 0)) + styleSyn.critDmgBonusPct + expCond.critDmgBonus + rmTel.critDmgPct + spTel.critDmgPct + sileneCritDmg + prayerCritDmgBonus + ((sheoAspect && sheoAspect.id === 'bale') ? 12 : 0) + (hasBuffKind('super_crit') ? 35 : 0) + (stStatuses.brittle || 0) * 1.0 + (stStatuses.stasis || 0) * 1.2 + (stStatuses.vengeance || 0) * 1.2 + (wsActiveId === 'dibella' ? 12 : 0) + (state.identity.god === 'zamorak' ? 6 : 0));
+  const homesteadGatherPct = +(hstLvl * 0.50 + rmTel.hstGatherPct + (state.identity.god === 'guthix' ? 5 : 0) + (wsActiveId === 'akatosh' ? 8 : 0) + getEquippedRelicPotencyMult('rel_skl_overgrowth') * 12 + expCond.hstGatherBonus + compendiumMasteryPct + (beltHasHarvester ? 15 : 0)).toFixed(1);
   const homesteadCraftSpeedPct = +(hstLvl * 0.50 + rmTel.hstSpeedPct + compendiumMasteryPct).toFixed(1), homesteadCraftOutputPct = +(hstLvl * 0.35 + compendiumMasteryPct * 0.5).toFixed(2);
-  const respawnDelay = (1.20 / Math.max(0.25, 1 + agiLvl * 0.01 + (emblemRank > 0 ? Math.min(0.25, emblemRank * 0.025) : 0) + (beltHasShadow ? 0.15 : 0) + (wsActiveId === 'akatosh' ? 0.08 : 0) + getEquippedRelicPotencyMult('rel_eco_time_bank') * 0.06)).toFixed(2);
-  const spawnerDelay = (2.00 / Math.max(0.25, 1 + (spawnerGoldPct / 100) + (rmTel.spawnerHastePct / 100) + (hstLvl * 0.005) + combatLvl * 0.004 + clanSpawnerBonus + ((state.slayerShopUnlocks?.forgeHeart || 0) * 0.02) + (wsActiveId === 'akatosh' ? 0.10 : 0) + (beltHasFlux ? 0.18 : 0) + getEquippedRelicPotencyMult('rel_stat_spawner_haste') * 0.10 + getEquippedRelicPotencyMult('rel_skl_spawner_overclock') * 0.10)).toFixed(2);
+  const respawnDelay = (1.20 / Math.max(0.25, 1 + agiLvl * 0.01 + (emblemRank > 0 ? Math.min(0.25, emblemRank * 0.025) : 0) + (beltHasShadow ? 0.15 : 0) + (wsActiveId === 'akatosh' ? 0.08 : 0) + ((state.identity?.biome || 'whitecrag') === 'riftway' ? 0.08 : 0) + getEquippedRelicPotencyMult('rel_eco_time_bank') * 0.06)).toFixed(2);
+  const petSpawnerAura = state.loadout?.activePetId === 'leg_akaros_scion' ? 0.12 * petAuraBroadcastMult : state.loadout?.activePetId === 'tzhaar' ? 0.10 * petAuraBroadcastMult : state.loadout?.activePetId === 'kraken' ? 0.09 * petAuraBroadcastMult : state.loadout?.activePetId === 'kurask' ? 0.08 * petAuraBroadcastMult : state.loadout?.activePetId === 'fire_imp' ? 0.06 * petAuraBroadcastMult : 0;
+  const spawnerDelay = (2.00 / Math.max(0.25, 1 + (spawnerGoldPct / 100) + (rmTel.spawnerHastePct / 100) + (hstLvl * 0.005) + combatLvl * 0.004 + clanSpawnerBonus + ((state.slayerShopUnlocks?.forgeHeart || 0) * 0.02) + (wsActiveId === 'akatosh' ? 0.10 : 0) + (beltHasFlux ? 0.18 : 0) + petSpawnerAura + (state.guildJoined?.[activeStyleGuildKey] ? 0.08 : 0) + ((((state.identity?.biome || 'whitecrag') === 'whitecrag' && state.loadout?.style === 'melee') || ((state.identity?.biome || 'whitecrag') === 'seerwood' && state.loadout?.style === 'ranged') || ((state.identity?.biome || 'whitecrag') === 'frosthold' && state.loadout?.style === 'magic')) ? 0.10 : 0) + getEquippedRelicPotencyMult('rel_stat_spawner_haste') * 0.10 + getEquippedRelicPotencyMult('rel_skl_spawner_overclock') * 0.10)).toFixed(2);
   const totalEvasionPct = Math.max(0, Math.min(75, Math.round(evasionGoldPct + relicEvasionBonus + ((vBon.evasionPct || 0) * favArmorMult + (vocBon.evasionPct || 0)) + styleSyn.evaBonusPct + expCond.evasionBonus + rmTel.evasionPct + spTel.evasionPct + (agiLvl * 0.15) + (stStatuses.umbral || 0) * 1.0 + (wsActiveId === 'kynareth' ? 12 : 0) + (covBoundId === 'nocturnal' ? 10 : 0))));
   const totalThornsPct = Math.round(thornsGoldPct + relicThornsBonus + styleSyn.defToThornsBonus + ((vBon.thornsPct || 0) * favArmorMult + (vocBon.thornsPct || 0)) + expCond.thornsBonus + rmTel.thornsPct + spTel.thornsPct + (stStatuses.reflect || 0) * 2.0 + (state.identity.god === 'saradomin' ? 8 : 0) + (covBoundId === 'malacath' ? 18 : 0) + (pr.godPrayer === 'divine_retribution' ? 12 : 0));
   const totalTenacityPct = Math.max(0, Math.round(tenacityGoldPct + relicTenacityBonus + rmTel.tenacityPct + spTel.tenacityPct + (vocBon.tenacityPct || 0) + (defLvl * armClassProfile.tenDefK)));
@@ -1117,19 +1132,21 @@ function computeTelemetry() {
   const specPasWard = getSpecPas('wardCapPct');
   const totalLifestealPct = +Math.min(28.0, 6.0 + partySustainBonus + ((vBon.lifestealPct || 0) * favArmorMult) + expCond.lifestealBonus + rmTel.lifestealPct + spTel.lifestealPct + specPasWard * 0.40 + lifestealGoldPct * 0.15 + relicLifestealBonus + (stStatuses.leech || 0) * 0.20 + (pr.overhead === 'vampiric_grace' ? 2.5 : 0) + (state.identity.god === 'zaros' ? 3.0 : 0) + (covBoundId === 'sanguine' ? 4.0 : 0)).toFixed(1);
   const totalSpecRegenMult = +(1 + (specRegenGoldPct + relicSpecRegenBonus + (vocBon.specRegenPct || 0) + expCond.specRegenPctBonus + rmTel.specRegenPct + spTel.specRegenPct) / 100).toFixed(2);
-  const totalPetSynergyMult = +(1 + (petSynergyGoldPct + relicPetSynergyBonus + expCond.petSynergyPctBonus + rmTel.petSynergyPct + spTel.petSynergyPct + (stStatuses.command || 0) * 1.5 + (stStatuses.lodestone || 0) * 1.2 + (covBoundId === 'hircine' ? 35 : 0)) / 100).toFixed(2);
-  const totalMatRationPct = Math.min(50, +(matRationGoldPct + relicMatRationBonus + rmTel.matRationPct + (wsActiveId === 'zenithar' ? 10 : 0)).toFixed(1));
+  const totalPetSynergyMult = +((1 + (petSynergyGoldPct + relicPetSynergyBonus + expCond.petSynergyPctBonus + rmTel.petSynergyPct + spTel.petSynergyPct + (stStatuses.command || 0) * 1.5 + (stStatuses.lodestone || 0) * 1.2 + (covBoundId === 'hircine' ? 35 : 0)) / 100) * petAuraBroadcastMult).toFixed(2);
+  const activeBiomeId = state.identity?.biome || 'whitecrag';
+  const styleBiomeBonus = ((activeBiomeId === 'whitecrag' && state.loadout?.style === 'melee') || (activeBiomeId === 'seerwood' && state.loadout?.style === 'ranged') || (activeBiomeId === 'frosthold' && state.loadout?.style === 'magic'));
+  const totalMatRationPct = Math.min(50, +(matRationGoldPct + relicMatRationBonus + rmTel.matRationPct + (wsActiveId === 'zenithar' ? 10 : 0) + (styleBiomeBonus ? 8 : 0)).toFixed(1));
   const totalHighCastPct = +(8 + highCastGoldPct + relicHighCastBonus + (covBoundId === 'clavicus' ? 10 : 0)).toFixed(1);
   const specPlunderBuff = hasBuffKind('plunder_greed') ? 28 : 0;
-  const doublePlunderPct = (thvLvl * 0.5 + (state.guildJoined.thieves ? 10 : 0) + plunderGoldPct + (covBoundId === 'nocturnal' ? 12 : 0) + (beltHasShadow ? 15 : 0) + elderBladePlunderBonus + specPlunderBuff + expCond.plunderBonus + rmTel.plunderPct + spTel.plunderPct + (stStatuses.greed || 0) * 0.8 + compendiumMasteryPct + (state.rebirthBonusPct || 0)).toFixed(1);
-  const stdGoldStealPct = '5.00', hrGoldStealPct = '100.00', sanctuaryBountyMult = Math.round(100 + thvLvl * 1.0 + (covBoundId === 'clavicus' ? 15 : 0));
-  const craftingDustBonusPct = (crfLvl * 0.50 + homesteadCraftOutputPct + plunderGoldPct + relicSalvageBonus + clanSalvageBonus + ((state.slayerShopUnlocks?.disassemblyRank || 0) * 1.5) + (wsActiveId === 'zenithar' ? 12 : 0) + (state.identity.god === 'seren' ? 10 : 0) + (covBoundId === 'namira' ? 12 : 0) + elderBladePlunderBonus + specPlunderBuff + (stStatuses.petrify || 0) * 1.0 + expCond.salvageBonus + rmTel.salvagePct + spTel.salvagePct + compendiumMasteryPct + (state.rebirthBonusPct || 0)).toFixed(2);
+  const doublePlunderPct = (thvLvl * 0.5 + (state.guildJoined.thieves ? 10 : 0) + (state.guildJoined.thieves && (state.guildQuestProgress?.thieves || 0) >= 4 ? 5 : 0) + (activeBiomeId === 'riftway' ? 12 : 0) + (state.loadout?.activePetId === 'abyssal' ? 12 * petAuraBroadcastMult : 0) + plunderGoldPct + (covBoundId === 'nocturnal' ? 12 : 0) + (beltHasShadow ? 15 : 0) + elderBladePlunderBonus + specPlunderBuff + expCond.plunderBonus + rmTel.plunderPct + spTel.plunderPct + (stStatuses.greed || 0) * 0.8 + compendiumMasteryPct + (state.rebirthBonusPct || 0)).toFixed(1);
+  const stdGoldStealPct = '5.00', hrGoldStealPct = '100.00', sanctuaryBountyMult = Math.round(100 + thvLvl * 1.0 + (covBoundId === 'clavicus' ? 15 : 0) + (state.guildJoined.thieves && (state.guildQuestProgress?.thieves || 0) >= 5 ? 10 : 0) + (state.guildJoined.dark_brethren && (state.guildQuestProgress?.dark_brethren || 0) >= 3 ? 10 : 0));
+  const craftingDustBonusPct = (crfLvl * 0.50 + homesteadCraftOutputPct + plunderGoldPct + relicSalvageBonus + clanSalvageBonus + ((state.slayerShopUnlocks?.disassemblyRank || 0) * 1.5) + (wsActiveId === 'zenithar' ? 12 : 0) + (state.identity.god === 'seren' ? 10 : 0) + (covBoundId === 'namira' ? 12 : 0) + (activeBiomeId === 'riftway' ? 10 : 0) + (state.loadout?.activePetId === 'leg_caustic_hydra' ? 15 * petAuraBroadcastMult : 0) + elderBladePlunderBonus + specPlunderBuff + (stStatuses.petrify || 0) * 1.0 + expCond.salvageBonus + rmTel.salvagePct + spTel.salvagePct + compendiumMasteryPct + (state.rebirthBonusPct || 0)).toFixed(2);
   const rawPrayerDrain = (pr.overhead ? 2.8 : 0) + (pr.mastery ? 3.4 : 0) + (pr.godPrayer ? 3.0 : 0);
   const pryEff = prySkillLvl * 0.008 + prayerGoldPct + (wsActiveId === 'mara' ? 0.15 : 0) + getEquippedRelicPotencyMult('rel_stat_prayer') * 0.10 + rmTel.prayerEffRatio + (compendiumMasteryPct / 100);
   const harmonicMult = activePrayerCount > 1 ? (1 + 0.25 * (1 - (state.slayerShopUnlocks?.harmonicTome || 0) * 0.05) * Math.pow(activePrayerCount - 1, 1.5)) : 1;
   const vocPrayerSaveMult = Math.max(0.45, 1 - (((vBon.prayerSavePct || 0) * favArmorMult + (vocBon.prayerSavePct || 0)) / 100)) * (1 - expCond.prayerSaveRatio) * rmTel.prayerDrainMult * spTel.prayerDrainMult;
   const prayerDrainPerTick = (activePrayerCount > 0 && !hasBuffKind('prayer_font')) ? +(((rawPrayerDrain * harmonicMult) / Math.max(0.25, 1 + (Number(pryEff) || 0))) * vocPrayerSaveMult).toFixed(2) : 0;
-  const crimsonWardCapRatio = Math.min(0.85, (covBoundId === 'sanguine' || hasEquippedRelic('boss_nosferatu') ? 0.35 : 0.25) + (styleSyn.defToWardBonus / 160) + (specPasWard / 100) + (((vBon.wardCapPct || 0) * favArmorMult) / 100) + expCond.wardCapBonusRatio + rmTel.wardCapRatio);
+  const crimsonWardCapRatio = Math.min(0.85, (covBoundId === 'sanguine' || hasEquippedRelic('boss_nosferatu') ? 0.35 : 0.25) + (styleSyn.defToWardBonus / 160) + (specPasWard / 100) + (((vBon.wardCapPct || 0) * favArmorMult) / 100) + (state.loadout?.activePetId === 'leg_brimstone_colossus' ? 0.10 * petAuraBroadcastMult : 0) + getEquippedRelicPotencyMult('rel_stat_lifesteal') * 0.10 + expCond.wardCapBonusRatio + rmTel.wardCapRatio);
   const cauterizeRateBonus = (stStatuses.cauterize || 0) * 1.5 + ((state.combat.cauterizeRebuildSec || 0) > 0 ? 30 : 0);
   const vocCondApplyBonus = (vBon.condApplyPct || 0) * favArmorMult + (vocBon.condApplyPct || 0), vocDetAmpBonus = (vBon.detAmpPct || 0) * favArmorMult + (vocBon.detAmpPct || 0);
   const vocCondPotencyBonus = (vBon.condPotencyPct || 0) * favArmorMult + (vocBon.condPotencyPct || 0) + (vocBon.specRegenPct || 0) * 0.35;
@@ -1144,7 +1161,7 @@ function computeTelemetry() {
     prayerDrainPerTick, crimsonWardCapRatio, maxHit, minHitFloorPct, accuracyRatingPct, defPenPct, executePotencyPct,
     effectiveInterval, attackHastePct: Math.max(0, Math.round((totalHasteMult - 1) * 100)), flurryOverflowPct, totalCritChance, critTier, critRemainder, critDmgGoldPct: totalCritDmgBonusPct,
     condApplyGoldPct: +(condApplyGoldPct + relicCondApplyBonus + doctrineApplyBonusPct + cauterizeRateBonus + vocCondApplyBonus + styleSyn.condApplyBonusPct + expCond.condApplyBonus + rmTel.condApplyPct + spTel.condApplyPct + getSpecPas('condApply') + elderBladeCondBonus).toFixed(2),
-    condPotencyGoldPct: +(condPotencyGoldPct + relicCondPotBonus + doctrinePotencyBonusPct + stigmataPotBonus + vocCondPotencyBonus + styleSyn.condPotencyBonusPct + expCond.condPotencyBonus + rmTel.condPotencyPct + getSpecPas('condPotency') + elderBladeCondBonus + (styleSyn.styleDoctrineMult - 1) * 100).toFixed(2),
+    condPotencyGoldPct: +(condPotencyGoldPct + relicCondPotBonus + (hasEquippedRelic('apex_nexus') && doctrineEval.mode === 'pure' ? 20 : 0) + (hasEquippedRelic('apex_chimaera') && Object.values(stStatuses).filter(v => v > 0).length >= 2 ? 20 : 0) + doctrinePotencyBonusPct + stigmataPotBonus + vocCondPotencyBonus + styleSyn.condPotencyBonusPct + expCond.condPotencyBonus + rmTel.condPotencyPct + getSpecPas('condPotency') + elderBladeCondBonus + (styleSyn.styleDoctrineMult - 1) * 100).toFixed(2),
     detAmpGoldPct: +(detAmpGoldPct + relicDetAmpBonus + (godDocMatch ? 10 : 0) + (godAffinityMatch ? 12 : 0) + vocDetAmpBonus + styleSyn.detAmpBonusPct + expCond.detAmpBonus + rmTel.detAmpPct + spTel.detAmpPct + getSpecPas('detAmp') + elderBladeCondBonus).toFixed(2),
     totalEvasionPct, totalThornsPct, totalTenacityPct, totalLifestealPct, totalSpecRegenMult, totalPetSynergyMult,
     totalMatRationPct, totalHighCastPct, respawnDelay, spawnerDelay, dmgReductionPct, embDrop, doublePlunderPct,
@@ -1163,7 +1180,9 @@ function grantSkillXp(skillId, amount) {
     && state.abyssalState?.completedQuests?.hermaeus_mora
     && state.abyssalState?.agreedPacts?.hermaeus_mora;
   const covXpMult = (nabonBound && (skillId === 'runecrafting' || skillId === 'siphoning' || skillId === 'herblore')) ? 1.10 : 1.0;
-  const effectiveAmount = Math.max(1, Math.round(amount * curveMult * covXpMult));
+  const wsActiveXpId = state.wayshrineState?.activeId || null;
+  const wsXpMult = (wsActiveXpId === 'talos' ? 1.08 : 1.0) * ((wsActiveXpId === 'arkay' && (skillId === 'slayer' || state.stage?.mode === 'dungeon_contract')) ? 1.10 : 1.0);
+  const effectiveAmount = Math.max(1, Math.round(amount * curveMult * covXpMult * wsXpMult));
   if (!Number.isFinite(sk.xp) || sk.xp < 0) sk.xp = 0;
   if (!Number.isFinite(sk.level) || sk.level < 1) sk.level = 1;
   sk.xp += effectiveAmount;
@@ -1962,10 +1981,10 @@ function acceptPlayerTrade() {
   state.gold = Math.max(0, curGold - offer);
   if (typeof depositItemToUnifiedBank === 'function') {
     depositItemToUnifiedBank({ id: 'sec_wyrmScaleDust', name: 'Wyrm-Scale Dust', icon: '🐉', kind: 'secondary', secKey: 'wyrmScaleDust', tier: 1, level: 1, count: 5 });
-    depositItemToUnifiedBank({ id: 'sec_abyssalRoe', name: 'Abyssal Roe', icon: '🐟', kind: 'secondary', secKey: 'abyssalRoe', tier: 2, level: 1, count: 2 });
+    depositItemToUnifiedBank({ id: 'sec_caveChitin', name: 'Cave-Chitin', icon: '🪲', kind: 'secondary', secKey: 'caveChitin', tier: 2, level: 1, count: 2 });
   } else if (state.bank && state.bank.secondaries) {
     state.bank.secondaries.wyrmScaleDust = (Number.isFinite(state.bank.secondaries.wyrmScaleDust) ? state.bank.secondaries.wyrmScaleDust : 0) + 5;
-    state.bank.secondaries.abyssalRoe = (Number.isFinite(state.bank.secondaries.abyssalRoe) ? state.bank.secondaries.abyssalRoe : 0) + 2;
+    state.bank.secondaries.caveChitin = (Number.isFinite(state.bank.secondaries.caveChitin) ? state.bank.secondaries.caveChitin : 0) + 2;
   }
   const pName = String(state.activeTradePartner.name || 'Traveler');
   const pItem = state.activeTradePartner.offerItem || '5x Wyrm Scale Dust';
@@ -2648,7 +2667,7 @@ function renderStageCanvas() {
         const op = tileToScreen(ob.gx, ob.gy);
         if (!inCull(op)) return;
         const isNext = (state.stage.rooftopStep || 0) === idx;
-        renderQueue.push({ y: op.y, draw: () => { ctx.save(); ctx.translate(op.x, op.y); ctx.fillStyle = '#241e18'; ctx.strokeStyle = isNext ? '#00ff80' : '#fbbf24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(-16, -22, 32, 18, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 8.5px "JetBrains Mono"'; ctx.fillStyle = isNext ? '#00ff80' : '#fde68a'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.textAlign = 'center'; ctx.fillText(`👟 ${ob.lbl}`, 0, -27); ctx.restore(); } });
+        renderQueue.push({ y: op.y, draw: () => { ctx.save(); ctx.translate(op.x, op.y); ctx.fillStyle = '#241e18'; ctx.strokeStyle = isNext ? '#00ff80' : '#fbbf24'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(-16, -22, 32, 18, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 8.5px "JetBrains Mono"'; ctx.fillStyle = isNext ? '#00ff80' : '#fde68a'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.textAlign = 'center'; const obLbl = String(ob.lbl || ''); const obW = ctx.measureText(obLbl).width; drawCanvasComicEmblem(ctx, '👟', -obW / 2 - 13, -36, 11); ctx.fillText(obLbl, 4, -27); ctx.restore(); } });
       });
     }
     if (!(window.RS25D && typeof window.RS25D.isReady === 'function' && window.RS25D.isReady())) {
@@ -2725,7 +2744,10 @@ function renderStageCanvas() {
           ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.6;
           ctx.beginPath(); ctx.arc(0, -24, 12 + Math.sin(animTick * 0.12) * 3, animTick * 0.08, animTick * 0.08 + Math.PI * 1.4); ctx.stroke();
           ctx.font = 'bold 9.5px "JetBrains Mono"'; ctx.fillStyle = '#f5d0fe'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.textAlign = 'center';
-          ctx.fillText(`🌀 ${gate.princeName}'s Abyssal Gate (Wave ${gate.wave}/5 • ${Math.ceil(gate.remainingSec)}s)`, 0, -60);
+          const gateLbl = `${gate.princeName}'s Abyssal Gate (Wave ${gate.wave}/5 • ${Math.ceil(gate.remainingSec)}s)`;
+          const gateW = ctx.measureText(gateLbl).width;
+          drawCanvasComicEmblem(ctx, '🌀', -gateW / 2 - 14, -70, 12);
+          ctx.fillText(gateLbl, 5, -60);
           ctx.restore();
         }
       });
@@ -2753,13 +2775,13 @@ function renderStageCanvas() {
     renderQueue.push({ y: pPos.y, draw: () => { draw2BitSprite(pPos.x, pPos.y, 1.0, myWildCol, true, 'YOU', myWildSub, myWildIcon, myActorMeta); drawPetSprite(pPos.x - 28, pPos.y + 3, state.loadout.activePetId); } });
   } else if (isCabin) {
     const doorPos = tileToScreen(18.0, 10.0 + cabHalfH);
-    renderQueue.push({ y: doorPos.y, draw: () => { ctx.save(); ctx.translate(doorPos.x, doorPos.y); ctx.fillStyle = '#3b2414'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-24, -30, 48, 26, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 9.5px "JetBrains Mono"'; ctx.fillStyle = '#ffff00'; ctx.textAlign = 'center'; ctx.fillText('🚪 Exit Cabin to Reach', 0, -35); ctx.restore(); } });
+    renderQueue.push({ y: doorPos.y, draw: () => { ctx.save(); ctx.translate(doorPos.x, doorPos.y); ctx.fillStyle = '#3b2414'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-24, -30, 48, 26, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 9.5px "JetBrains Mono"'; ctx.fillStyle = '#ffff00'; ctx.textAlign = 'center'; const doorLbl = 'Exit Cabin to Reach'; const doorW = ctx.measureText(doorLbl).width; drawCanvasComicEmblem(ctx, '🚪', -doorW / 2 - 14, -45, 12); ctx.fillText(doorLbl, 5, -35); ctx.restore(); } });
     const decorList = cs.visitingOwner ? [{ gx: 18, gy: 8, id: 'hearth_fire' }, { gx: 18, gy: 10, id: 'bear_rug' }, { gx: 15, gy: 8, id: 'weapon_rack' }, { gx: 21, gy: 8, id: 'boss_head_plinth' }] : (cs.placed || []);
     decorList.forEach(item => {
       const catObj = (window.CABIN_DECOR_CATALOG || []).find(d => d.id === item.id);
       if (!catObj) return;
       const dPos = tileToScreen(item.gx, item.gy);
-      renderQueue.push({ y: dPos.y - (item.id === 'bear_rug' ? 18 : 0), draw: () => { ctx.save(); ctx.translate(dPos.x, dPos.y); ctx.fillStyle = item.id === 'bear_rug' ? '#5c3a21' : '#261c14'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-18, -22, 36, 22, 4); ctx.fill(); ctx.stroke(); ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(catObj.icon, 0, -5); ctx.restore(); } });
+      renderQueue.push({ y: dPos.y - (item.id === 'bear_rug' ? 18 : 0), draw: () => { ctx.save(); ctx.translate(dPos.x, dPos.y); ctx.fillStyle = item.id === 'bear_rug' ? '#5c3a21' : '#261c14'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-18, -22, 36, 22, 4); ctx.fill(); ctx.stroke(); drawCanvasComicEmblem(ctx, catObj.icon, -9, -20, 18); ctx.restore(); } });
     });
     const pPos = tileToScreen(pt.x, pt.y);
     renderQueue.push({ y: pPos.y, draw: () => { draw2BitSprite(pPos.x, pPos.y, 1.0, '#fbbf24', true, 'YOU', cs.editMode ? 'Click Floor to Decorate' : 'Personal Cabin', '🏡', myActorMeta); drawPetSprite(pPos.x - 28, pPos.y + 3, state.loadout.activePetId); } });
@@ -2788,7 +2810,8 @@ function renderStageCanvas() {
     renderQueue.push({ y: pPos.y + 1, draw: () => { draw2BitSprite(pPos.x, pPos.y, 1.0, biomeObj.accent, true, 'YOU', subLbl, '✨', myActorMeta); drawPetSprite(pPos.x - 28, pPos.y + 3, state.loadout.activePetId); } });
   } else if (isGuild) {
     const exitPos = tileToScreen(10.5, 14.5);
-    const exitLbl = state.stage.guildId === 'dark_brethren' ? '🚪 Exit Sanctuary -> Sewers' : '🚪 Exit Guild to Reach';
+    const _isBasilicaExit = state.stage.mode === 'crypt' || (state.stage.guildId === 'dark_brethren' && state.stage._dbEnteredFrom === 'basilica');
+    const exitLbl = _isBasilicaExit ? '🚪 Ascend to Grand Basilica' : (state.stage.guildId === 'dark_brethren' ? '🚪 Exit Sanctuary -> Sewers' : '🚪 Exit Guild to Reach');
     renderQueue.push({ y: exitPos.y, draw: () => { ctx.save(); ctx.translate(exitPos.x, exitPos.y); ctx.fillStyle = '#2c2218'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(-24, -30, 48, 26, 4); ctx.fill(); ctx.stroke(); ctx.font = 'bold 9px "JetBrains Mono"'; ctx.fillStyle = '#ffff00'; ctx.textAlign = 'center'; ctx.fillText(exitLbl, 0, -35); ctx.restore(); } });
     activeGuild.npcs.forEach((n, nIdx) => {
       const npos = tileToScreen(n.gx, n.gy);
@@ -2814,7 +2837,7 @@ function renderStageCanvas() {
       if (rTier === 0) drawUnderSewersFloorZeroPortals(renderQueue, hTier);
     } else if (isAbyssalGate) {
       const exPos = tileToScreen(9.5, 10.0);
-      renderQueue.push({ y: exPos.y, draw: () => { ctx.save(); ctx.translate(exPos.x, exPos.y); ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(0, -20, 18, 24, 0, 0, Math.PI * 2); ctx.stroke(); ctx.font = 'bold 9px "JetBrains Mono"'; ctx.fillStyle = '#f5d0fe'; ctx.textAlign = 'center'; ctx.fillText('🌀 Exit Rift -> Marches', 0, -48); ctx.restore(); } });
+      renderQueue.push({ y: exPos.y, draw: () => { ctx.save(); ctx.translate(exPos.x, exPos.y); ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(0, -20, 18, 24, 0, 0, Math.PI * 2); ctx.stroke(); ctx.font = 'bold 9px "JetBrains Mono"'; ctx.fillStyle = '#f5d0fe'; ctx.textAlign = 'center'; const exLbl = 'Exit Rift -> Marches'; const exW = ctx.measureText(exLbl).width; drawCanvasComicEmblem(ctx, '🌀', -exW / 2 - 13, -57, 11); ctx.fillText(exLbl, 4, -48); ctx.restore(); } });
     }
 
     if (!state.stage.bountyHunterMode && (state.stage.partySize > 1 || isAbyssalGate)) {
@@ -3221,8 +3244,10 @@ function executeSingleArtisanQueueStep(task) {
     const cookLvl = state.skills?.cooking ? state.skills.cooking.level : 1;
     const estateCookBonus = state.homesteadState?.ownedEstates?.mariners_port ? 8 : 0;
     const relicCookBonus = typeof getEquippedRelicPotencyMult === 'function' ? getEquippedRelicPotencyMult('rel_skl_super_merge') * 6 : 0;
+    const raceFishCookBonus = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().fishCookBonusPct) || 0) : 0;
     const spiceBonus = useSpice ? 12 : 0;
-    const successChance = getCookingSuccessChancePct(tIdx + 1, cookLvl, estateCookBonus + relicCookBonus + spiceBonus);
+    const anglersT4CookBonus = (state.guildJoined?.anglers && (state.guildQuestProgress?.anglers || 0) >= 4) ? 6 : 0;
+    const successChance = getCookingSuccessChancePct(tIdx + 1, cookLvl, estateCookBonus + relicCookBonus + spiceBonus + raceFishCookBonus + anglersT4CookBonus);
     const hasCookedStack = state.bagSlots.some(s => s && s.kind === 'cooked_food' && (s.tier || 1) === (tIdx + 1) && Boolean(s.spiced) === Boolean(useSpice));
     const hasBurntStack = successChance >= 100 || state.bagSlots.some(s => s && s.kind === 'burnt_food' && (s.tier || 1) === (tIdx + 1));
     const hasCookRoom = state.bagSlots.some(s => s == null)
@@ -3287,20 +3312,22 @@ function executeSingleArtisanQueueStep(task) {
     if (h2Qty > 0) deductFromBag(matchH2, h2Qty);
     deductFromBag(matchSec, sQty);
 
+    const herbYieldBonusPct = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().herbloreBonusPct) || 0) : 0;
+    const brewQty = 1 + (herbYieldBonusPct > 0 && Math.random() * 100 < herbYieldBonusPct ? 1 : 0);
     const brewedPot = {
       id: `potion_${rec.id}`, name: rec.name, icon: rec.icon || '🧪',
-      kind: 'potion', potionId: rec.id, tier: rec.herbTier || (h1Idx + 1), level: 1, count: 1
+      kind: 'potion', potionId: rec.id, tier: rec.herbTier || (h1Idx + 1), level: 1, count: brewQty
     };
     if (!addBagItem(brewedPot, { noEncumber: true })) {
       if (typeof depositItemToUnifiedBank === 'function') depositItemToUnifiedBank(brewedPot);
       else return false;
     }
     if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState();
-    grantSkillXp('herblore', rec.xp || 85);
+    grantSkillXp('herblore', (rec.xp || 85) * brewQty);
     task.remaining--;
     const canContBrew = task.remaining > 0 && countInBag(matchH1) >= h1Qty && (h2Qty === 0 || countInBag(matchH2) >= h2Qty) && countInBag(matchSec) >= sQty;
     if (!canContBrew && typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
-    showToast(`🧪 Brewed 1x ${rec.name} into Bag (${task.remaining} left)!`, 'border-emerald-500');
+    showToast(`🧪 Brewed ${brewQty}x ${rec.name}${brewQty > 1 ? ' (Bonus!)' : ''} into Bag (${task.remaining} left)!`, 'border-emerald-500');
     updateHud();
     return canContBrew;
   }
@@ -3358,7 +3385,8 @@ function setupStageEnemy(justKilledIdx = null) {
 
     const pSize = state.stage.bountyHunterMode ? 1 : (state.stage.partySize || 1);
     const baseSupRate = pSize === 4 ? (1 / 35) : pSize === 3 ? (1 / 40) : pSize === 2 ? (1 / 45) : (1 / 50);
-    const beaconBonus = 1 + getEquippedRelicPotencyMult('rel_eco_superior_beacon') * 0.12 + ((state.clan.fortStructures?.[4]?.level || 0) * 0.002);
+    const slayerT2SupBonus = (state.guildJoined?.slayers && (state.guildQuestProgress?.slayers || 0) >= 2) ? 0.04 : 0;
+    const beaconBonus = 1 + getEquippedRelicPotencyMult('rel_eco_superior_beacon') * 0.12 + ((state.clan.fortStructures?.[4]?.level || 0) * 0.002) + slayerT2SupBonus;
     const isSup = Math.random() < (baseSupRate * beaconBonus);
     state.combat.isSuperior = isSup;
     const weakName = mob.weakness === 'ranged' ? 'ARCHERY' : mob.weakness.toUpperCase();
@@ -3660,14 +3688,15 @@ function executeSpecialAttack(spec, barKind = 'main') {
   const roomN = Math.max(1, state.stage.mode === 'dungeon_contract' ? (state.stage.contractFloor || 1) : state.stage.mode === 'boss' ? (state.selectedBossFloor || 1) : (state.stage.tier || 1));
 
   if (spec.id === 'ruby_piercer') {
+    const curEnemyHp = Math.max(0, Number.isFinite(Number(state.combat.enemyHp)) ? Number(state.combat.enemyHp) : 0);
     const carveDmg = isPvP
-      ? Math.min(Math.round(tel.maxHit * 1.8), Math.round(state.combat.enemyHp * 0.12))
+      ? Math.min(Math.round(safeMaxHit * 1.8), Math.round(curEnemyHp * 0.12))
       : isBossTarget
-      ? Math.min(Math.round(tel.maxHit * 1.6), Math.round(state.combat.enemyHp * 0.04))
-      : Math.round(state.combat.enemyHp * 0.10);
+      ? Math.min(Math.round(safeMaxHit * 1.6), Math.round(curEnemyHp * 0.04))
+      : Math.round(curEnemyHp * 0.10);
     rawDmg += carveDmg;
   } else if (spec.id === 'sundering_slam') {
-    st.stagger = (st.stagger || 0) + 10;
+    st.stagger = Math.min(200, (st.stagger || 0) + 10);
   } else if (spec.id === 'vanguard_tremor') {
     if (isMultiRoom || state.stage.mode === 'dungeon_contract') rawDmg = Math.round(rawDmg * 1.25);
     state.combat.vanguardFortSec = 8.0;
@@ -3687,12 +3716,12 @@ function executeSpecialAttack(spec, barKind = 'main') {
     state.combat.prayer = Math.min(state.combat.maxPrayer, +(state.combat.prayer + 20).toFixed(1));
     spawnSplat(pPos.x, pPos.y - 42, '✨ PURGED & HEALED', '#4ade80', false, 'heal');
   } else if (spec.id === 'elemental_surge') {
-    st.blast = (st.blast || 0) + 12;
+    st.blast = Math.min(200, (st.blast || 0) + 12);
   } else if (spec.id === 'glacial_prison') {
-    st.torpor = (st.torpor || 0) + 8;
+    st.torpor = Math.min(200, (st.torpor || 0) + 8);
   } else if (spec.id === 'cataclysm_storm') {
     if (isMultiRoom) rawDmg = Math.round(rawDmg * 1.22);
-    st[spec.status] = (st[spec.status] || 0) + 12;
+    st[spec.status] = Math.min(200, (st[spec.status] || 0) + 12);
     const topOver = Object.entries(st).filter(([_, v]) => v >= 10).sort((a, b) => b[1] - a[1])[0]?.[0] || spec.status;
     let overExtra = Math.round(safeMaxHit * 1.15);
     if (typeof processExpandedConditionsTickAndReactions === 'function') {
@@ -3708,9 +3737,9 @@ function executeSpecialAttack(spec, barKind = 'main') {
 
   if ((st.blast || 0) >= 10) rawDmg += Math.round(safeMaxHit * 0.65);
 
-  if (spec.status) st[spec.status] = (st[spec.status] || 0) + (spec.stacks || 10) + (hitCount > 2 ? hitCount : 0);
+  if (spec.status) st[spec.status] = Math.min(200, (st[spec.status] || 0) + (spec.stacks || 10) + (hitCount > 2 ? hitCount : 0));
   if (spec.partnerStatus) {
-    st[spec.partnerStatus] = (st[spec.partnerStatus] || 0) + (spec.partnerStacks || 6) + (comboMatch.bonusPartnerStacks || 0);
+    st[spec.partnerStatus] = Math.min(200, (st[spec.partnerStatus] || 0) + (spec.partnerStacks || 6) + (comboMatch.bonusPartnerStacks || 0));
   }
 
   if (spec.isBossSpec && spec.activeBuff) {
@@ -3815,8 +3844,10 @@ function simulateIncomingAmbush(isOrganic = false) {
   const aHp = Math.max(140, Math.round((rmBase.hp || 180) * (isSkulledSelf ? 2.1 : 1.55)));
 
   state.combat.ambush.active = true;
-  state.combat.ambush.timer = 7.2;
-  state.combat.ambush.maxTimer = 7.2;
+  const dbS2AmbushBonus = (state.guildJoined?.dark_brethren && (state.guildQuestProgress?.dark_brethren || 0) >= 2) ? 1.0 : 0;
+  const ambushDur = +(7.2 + dbS2AmbushBonus).toFixed(1);
+  state.combat.ambush.timer = ambushDur;
+  state.combat.ambush.maxTimer = ambushDur;
   state.combat.ambush.assassinName = isSkulledSelf ? 'Vigilante Bounty-Seeker' : 'Crimson-Skulled Outlaw';
   state.combat.ambush.assassinHp = aHp;
   state.combat.ambush.assassinMaxHp = aHp;
@@ -3974,7 +4005,7 @@ function runGameTick() {
     state.wayshrineState.remainingSec = 86400;
   }
 
-  if (!state.homesteadState) state.homesteadState = { greenhouseTimerSec: 0, trapTimerSec: 0, expeditionTimerSec: 0, outpostsUnlocked: [true, true, false, false] };
+  if (!state.homesteadState) state.homesteadState = { greenhouseTimerSec: 0, trapTimerSec: 0, expeditionTimerSec: 0, outpostsUnlocked: [false, false, false, false, false] };
   const rawHstRoll = parseFloat(tel.homesteadGatherPct || 0);
   const hstGatherRoll = Number.isFinite(rawHstRoll) ? Math.max(0, rawHstRoll) : 0;
   const hstMultiYield = Math.floor(hstGatherRoll / 100) + 1 + (Math.random() * 100 < (hstGatherRoll % 100) ? 1 : 0);
@@ -3983,9 +4014,11 @@ function runGameTick() {
   if (state.homesteadState.greenhouseTimerSec >= 18) {
     state.homesteadState.greenhouseTimerSec = 0;
     const maxHerbT = Math.max(1, Math.min(7, getPlayerMaxUnlockedStoneTier() || 1));
-    routeHerbDropToPouchOrBag(Math.floor(Math.random() * maxHerbT), hstMultiYield);
-    grantSkillXp('homesteading', 22 * hstMultiYield);
-    grantSkillXp('beastmastery', 18 * hstMultiYield);
+    const maraGhBonus = (state.wayshrineState?.activeId === 'mara' && Math.random() < 0.15) ? 1 : 0;
+    const ghYield = hstMultiYield + maraGhBonus;
+    routeHerbDropToPouchOrBag(Math.floor(Math.random() * maxHerbT), ghYield);
+    grantSkillXp('homesteading', 22 * ghYield);
+    grantSkillXp('beastmastery', 18 * ghYield);
   }
 
   state.homesteadState.expeditionTimerSec = (Number.isFinite(state.homesteadState.expeditionTimerSec) ? state.homesteadState.expeditionTimerSec : 0) + tickDeltaSec;
@@ -4004,9 +4037,21 @@ function runGameTick() {
     }
   }
 
-  const freeSipChance = getEquippedRelicPotencyMult('rel_eco_free_sip') * 0.12 + ((state.clan.fortStructures?.[3]?.level || 0) * 0.002) + (hasEquippedRelic('apex_chronos') ? 0.25 : 0);
+  state.homesteadState.trapTimerSec = (Number.isFinite(state.homesteadState.trapTimerSec) ? state.homesteadState.trapTimerSec : 0) + tickDeltaSec;
+  if (state.homesteadState.trapTimerSec >= 24) {
+    state.homesteadState.trapTimerSec = 0;
+    const trapTierIdx = Math.max(0, Math.min(3, (getPlayerMaxUnlockedStoneTier() || 1) - 1));
+    const trapYield = Math.max(1, hstMultiYield);
+    state.bank.essences[trapTierIdx] = (Number.isFinite(state.bank.essences[trapTierIdx]) ? state.bank.essences[trapTierIdx] : 0) + trapYield;
+    grantSkillXp('homesteading', 16 * trapYield);
+    grantSkillXp('beastmastery', 14 * trapYield);
+  }
+
+  const activeDuelForTick = state.stage?.colosseumDuel?.active ? state.stage.colosseumDuel : (state.colosseumDuel?.active ? state.colosseumDuel : null);
+  const arenaRulesForTick = state.stage?.mode === 'arena' ? state.combat?.arenaRules : null;
+  const duelNoPotions = Boolean((activeDuelForTick && (activeDuelForTick.rules?.noDrinks || activeDuelForTick.rules?.noPotions)) || arenaRulesForTick?.noDrinks || arenaRulesForTick?.noPotions);
+  const freeSipChance = Math.min(0.85, getEquippedRelicPotencyMult('rel_eco_free_sip') * 0.12 + ((state.clan.fortStructures?.[3]?.level || 0) * 0.002) + (hasEquippedRelic('apex_chronos') ? 0.25 : 0) + (Number(tel.raceMutTel?.freeSipBonusRatio) || 0));
   const saurianDurMult = state.identity.race === 'saurian' ? 1.12 : 1.0;
-  const timerTriggerRatio = Math.max(0, Math.min(0.95, (state.beltSettings?.autoDrinkTimerPct ?? 20) / 100));
   const beltTickStep = +(tickDeltaSec * (expTimers.beltDecayMult || 1.0)).toFixed(3);
   ['overload', 'harvesterDraught', 'alchemicalFluxElixir', 'shadowStrideTonic'].forEach(potKey => {
     if (!state.potionTimers[potKey]) state.potionTimers[potKey] = { activeSec: 0, maxSec: Math.round(180 * saurianDurMult) };
@@ -4021,20 +4066,14 @@ function runGameTick() {
       || ((potKey === 'harvesterDraught' || potKey === 'alchemicalFluxElixir') && inSkillingOrArtisan);
     if (pTimer.activeSec > 0 && shouldRun) pTimer.activeSec = Math.max(0, +(pTimer.activeSec - beltTickStep).toFixed(2));
     const onBelt = (state.beltSlots || []).includes(potKey);
-    const remRatio = pTimer.maxSec > 0 ? (pTimer.activeSec / pTimer.maxSec) : 0;
-    if (state.autoBelt && onBelt && shouldRun && remRatio <= timerTriggerRatio) {
-      const hasBankP = (state.bank.potions?.[potKey] || 0) > 0;
-      const vPIdx = !hasBankP && Array.isArray(state.bank.vaultItems) ? state.bank.vaultItems.findIndex(v => v && v.kind === 'potion' && (v.potionId || v.id) === potKey && (v.count || 1) > 0) : -1;
-      const bPIdx = !hasBankP && vPIdx === -1 && Array.isArray(state.bagSlots) ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.id) === potKey && (s.count || 1) > 0) : -1;
-      if (hasBankP || vPIdx !== -1 || bPIdx !== -1) {
-        if (Math.random() >= freeSipChance) {
-          if (hasBankP) state.bank.potions[potKey]--;
-          else if (vPIdx !== -1) { const vp = state.bank.vaultItems[vPIdx]; if ((vp.count || 1) > 1) vp.count--; else state.bank.vaultItems.splice(vPIdx, 1); }
-          else if (bPIdx !== -1) { const bp = state.bagSlots[bPIdx]; if ((bp.count || 1) > 1) bp.count--; else { state.bagSlots[bPIdx] = null; if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState(); } }
-        }
-        pTimer.maxSec = Math.round(180 * saurianDurMult);
-        pTimer.activeSec = pTimer.maxSec;
+    const beltQty = Math.max(0, Math.floor(Number(state.beltStock?.[potKey]) || 0));
+    if (!duelNoPotions && state.autoDrink !== false && onBelt && shouldRun && beltQty > 0 && pTimer.activeSec <= Math.max(1, beltTickStep)) {
+      if (Math.random() >= freeSipChance) {
+        if (!state.beltStock || typeof state.beltStock !== 'object') state.beltStock = {};
+        state.beltStock[potKey] = Math.max(0, beltQty - 1);
       }
+      pTimer.maxSec = Math.round(180 * saurianDurMult);
+      pTimer.activeSec = pTimer.maxSec;
     }
   });
 
@@ -4112,9 +4151,12 @@ function runGameTick() {
       const fTier = Math.max(1, Math.min(7, state.fishingTierSelect || 1));
       const fIdx = fTier - 1;
       const fObj = FISH_CATALOG[fIdx] || FISH_CATALOG[0];
-      const catchChance = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, (state.identity.biome === 'mariners_port' ? 12 : 0) + getEquippedRelicPotencyMult('rel_skl_super_merge') * 8);
+      const anglersBonus = (state.guildJoined?.anglers ? 12 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 1 ? 4 : 0);
+      const raceFishCookBonus = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().fishCookBonusPct) || 0) : 0;
+      const catchChance = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, (state.identity.biome === 'mariners_port' ? 12 : 0) + anglersBonus + getEquippedRelicPotencyMult('rel_skl_super_merge') * 8 + raceFishCookBonus);
       if (Math.random() * 100 < catchChance) {
-        const qty = (Math.random() < (getGoldBuffScaledPct('high_cast') * 0.01 + (tel.beltHasHarvester ? 0.15 : 0)) ? 2 : 1) * hstMultiYield * multiHarvestMult;
+        const dblBonus = (state.guildJoined?.anglers ? 0.10 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 2 ? 0.05 : 0);
+        const qty = (Math.random() < (getGoldBuffScaledPct('high_cast') * 0.01 + (tel.beltHasHarvester ? 0.15 : 0) + dblBonus) ? 2 : 1) * hstMultiYield * multiHarvestMult;
         if (state.pantryAutoCollect !== false) { state.bank.rawFish[fIdx] = (Number.isFinite(state.bank.rawFish[fIdx]) ? state.bank.rawFish[fIdx] : 0) + qty; if (Math.random() < transmuteChance && fIdx < 6) state.bank.rawFish[fIdx + 1] = (Number.isFinite(state.bank.rawFish[fIdx + 1]) ? state.bank.rawFish[fIdx + 1] : 0) + 1; }
         else if (!addBagItem({ id: `raw_fish_${fTier}`, name: fObj.rawName, icon: '🦑', kind: 'raw_food', tier: fTier, level: 1, count: qty })) state.bank.rawFish[fIdx] = (Number.isFinite(state.bank.rawFish[fIdx]) ? state.bank.rawFish[fIdx] : 0) + qty;
         grantSkillXp('fishing', fTier * 28 * qty); grantSkillXp('homesteading', 8 * hstMultiYield);
@@ -4127,9 +4169,11 @@ function runGameTick() {
       if ((state.bank?.herbs?.[tierIdx] || 0) > 0 && (state.bank?.secondaries?.wyrmScaleDust || 0) > 0) {
         state.bank.herbs[tierIdx]--; state.bank.secondaries.wyrmScaleDust--;
         if (!state.bank.potions || typeof state.bank.potions !== 'object') state.bank.potions = {};
-        state.bank.potions.overload = (Number.isFinite(state.bank.potions.overload) ? state.bank.potions.overload : 0) + hstMultiYield;
-        grantSkillXp('herblore', 60 * hstMultiYield); grantSkillXp('homesteading', 10);
-        spawnSplat(nPos.x, nPos.y - 24, `🧪 +${hstMultiYield} Elixir`, '#34d399', false, 'poison');
+        const herbYieldBonusPct = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().herbloreBonusPct) || 0) : 0;
+        const elixirYield = hstMultiYield + (herbYieldBonusPct > 0 && Math.random() * 100 < herbYieldBonusPct ? 1 : 0);
+        state.bank.potions.overload = (Number.isFinite(state.bank.potions.overload) ? state.bank.potions.overload : 0) + elixirYield;
+        grantSkillXp('herblore', 60 * elixirYield); grantSkillXp('homesteading', 10);
+        spawnSplat(nPos.x, nPos.y - 24, `🧪 +${elixirYield} Elixir`, '#34d399', elixirYield > hstMultiYield, 'poison');
       }
     } else if (act === 'homesteading' || act === 'beastmastery') {
       routeHerbDropToPouchOrBag(tierIdx, hstMultiYield * multiHarvestMult);
@@ -4233,14 +4277,11 @@ function runGameTick() {
   if (!Number.isFinite(state.combat.hp)) state.combat.hp = safeMaxHp;
   if (!Number.isFinite(state.combat.prayer)) state.combat.prayer = safeMaxPray;
   const tryConsumeSuperPrayer = (allowFreeBeat) => {
-    const hasBankPot = (state.bank.potions?.superPrayer || 0) > 0;
-    const vPotIdx = !hasBankPot && Array.isArray(state.bank.vaultItems) ? state.bank.vaultItems.findIndex(v => v && v.kind === 'potion' && (v.potionId || v.id) === 'superPrayer' && (v.count || 1) > 0) : -1;
-    const bPotIdx = !hasBankPot && vPotIdx === -1 && Array.isArray(state.bagSlots) ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.id) === 'superPrayer' && (s.count || 1) > 0) : -1;
-    if (!hasBankPot && vPotIdx === -1 && bPotIdx === -1) return false;
+    const beltQty = Math.max(0, Math.floor(Number(state.beltStock?.superPrayer) || 0));
+    if (beltQty <= 0) return false;
     if (!(allowFreeBeat && isTempoFreeBeat) && Math.random() >= freeSipChance) {
-      if (hasBankPot) state.bank.potions.superPrayer--;
-      else if (vPotIdx !== -1) { const vp = state.bank.vaultItems[vPotIdx]; if ((vp.count || 1) > 1) vp.count--; else state.bank.vaultItems.splice(vPotIdx, 1); }
-      else if (bPotIdx !== -1) { const bp = state.bagSlots[bPotIdx]; if ((bp.count || 1) > 1) bp.count--; else { state.bagSlots[bPotIdx] = null; if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState(); } }
+      if (!state.beltStock || typeof state.beltStock !== 'object') state.beltStock = {};
+      state.beltStock.superPrayer = Math.max(0, beltQty - 1);
     }
     state.combat.prayer = Math.min(safeMaxPray, +(state.combat.prayer + 120).toFixed(1));
     spawnSplat(pPos.x, pPos.y - 46, '+120 PRAYER', '#38bdf8', false, 'heal');
@@ -4248,9 +4289,12 @@ function runGameTick() {
   };
   let drankPrayerThisTick = false;
   if (tel.prayerDrainPerTick > 0 && !isTempoFreeBeat) {
+    if (!duelNoPotions && state.autoDrink !== false && (state.beltSlots || []).includes('superPrayer') && state.combat.prayer <= Math.max(tel.prayerDrainPerTick, 1) && tryConsumeSuperPrayer(false)) {
+      drankPrayerThisTick = true;
+    }
     state.combat.prayer = Math.max(0, +(state.combat.prayer - tel.prayerDrainPerTick).toFixed(1));
     if (state.combat.prayer <= 0) {
-      if (state.autoBelt && (state.beltSlots || []).includes('superPrayer') && tryConsumeSuperPrayer(false)) {
+      if (!duelNoPotions && state.autoDrink !== false && (state.beltSlots || []).includes('superPrayer') && tryConsumeSuperPrayer(false)) {
         drankPrayerThisTick = true;
       } else {
         state.loadout.prayers = { overhead: null, mastery: null, godPrayer: null };
@@ -4262,34 +4306,29 @@ function runGameTick() {
   }
 
   const eatThresholdRatio = Math.max(0.05, Math.min(0.95, (state.beltSettings?.autoEatHpPct ?? 65) / 100));
-  if (state.autoBelt && state.combat.hp <= safeMaxHp * eatThresholdRatio) {
-    const ft = Math.max(1, Math.min(7, state.bank.equippedFoodTier || 5));
+  const ft = Math.max(0, Math.min(7, Number(state.bank.equippedFoodTier) || 0));
+  const beltFoodQty = ft > 0 ? Math.max(0, Math.floor(Number(state.beltFoodStock?.[ft]) || 0)) : 0;
+  if (ft > 0 && beltFoodQty > 0 && state.combat.hp <= safeMaxHp * eatThresholdRatio) {
     const fObj = FISH_CATALOG[ft - 1] || FISH_CATALOG[4];
     const isFallowGod = (typeof normalizeGodId === 'function' ? normalizeGodId(state.identity.god) : state.identity.god) === 'guthix';
     const perkFoodMult = tel.stonePerksTel?.foodHealMult || 1.0;
-    const bagFoodIdx = Array.isArray(state.bagSlots) ? state.bagSlots.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft) : -1;
-    const vaultFoodIdx = Array.isArray(state.bank?.vaultItems) ? state.bank.vaultItems.findIndex(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft && (s.count || 1) > 0) : -1;
-    const hasBankFood = Array.isArray(state.bank?.cookedFood) && (state.bank.cookedFood[ft - 1] || 0) > 0;
-    if (hasBankFood || vaultFoodIdx !== -1 || bagFoodIdx !== -1) {
-      const eatenSpiced = !hasBankFood && (vaultFoodIdx !== -1 ? Boolean(state.bank.vaultItems[vaultFoodIdx]?.spiced) : Boolean(state.bagSlots[bagFoodIdx]?.spiced));
-      const healAmt = Math.round((fObj.heal || 500) * (eatenSpiced ? 1.25 : 1.0) * (isFallowGod ? 1.08 : 1.0) * (tel.wsActiveId === 'mara' ? 1.12 : 1.0) * perkFoodMult);
-      if (!isTempoFreeBeat && Math.random() >= freeSipChance) {
-        if (hasBankFood) state.bank.cookedFood[ft - 1]--;
-        else if (vaultFoodIdx !== -1) { const vs = state.bank.vaultItems[vaultFoodIdx]; if ((vs.count || 1) > 1) vs.count--; else state.bank.vaultItems.splice(vaultFoodIdx, 1); }
-        else if (bagFoodIdx !== -1) { const bs = state.bagSlots[bagFoodIdx]; if ((bs.count || 1) > 1) bs.count--; else { state.bagSlots[bagFoodIdx] = null; if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState(); } }
-      }
-      const rawNewHp = state.combat.hp + healAmt;
-      if (ft === 7 && rawNewHp > safeMaxHp) {
-        const wardCap = Math.round(safeMaxHp * (Number.isFinite(tel.crimsonWardCapRatio) ? tel.crimsonWardCapRatio : 0.35));
-        state.combat.bloodWard = Math.min(wardCap, (state.combat.bloodWard || 0) + Math.min(Math.round(safeMaxHp * 0.15), rawNewHp - safeMaxHp));
-      }
-      state.combat.hp = Math.min(safeMaxHp, rawNewHp);
-      spawnSplat(pPos.x, pPos.y - 36, `+${healAmt} HP (${fObj.cookedName}${eatenSpiced ? ' 🌶️' : ''})`, '#ffffff', false, 'heal');
+    const anglersT5FoodMult = (state.guildJoined?.anglers && (state.guildQuestProgress?.anglers || 0) >= 5) ? 1.10 : 1.0;
+    const rmFoodMult = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().foodHealMult) || 1.0) : 1.0;
+    const healAmt = Math.round((fObj.heal || 500) * (isFallowGod ? 1.08 : 1.0) * (tel.wsActiveId === 'mara' ? 1.12 : 1.0) * (state.loadout?.prayers?.godPrayer === 'verdant_renewal' ? 1.10 : 1.0) * perkFoodMult * anglersT5FoodMult * rmFoodMult);
+    if (!isTempoFreeBeat && Math.random() >= freeSipChance) {
+      if (!state.beltFoodStock || typeof state.beltFoodStock !== 'object') state.beltFoodStock = {};
+      state.beltFoodStock[ft] = Math.max(0, beltFoodQty - 1);
     }
+    const rawNewHp = state.combat.hp + healAmt;
+    if (ft === 7 && rawNewHp > safeMaxHp) {
+      const wardCap = Math.round(safeMaxHp * (Number.isFinite(tel.crimsonWardCapRatio) ? tel.crimsonWardCapRatio : 0.35));
+      state.combat.bloodWard = Math.min(wardCap, (state.combat.bloodWard || 0) + Math.min(Math.round(safeMaxHp * 0.15), rawNewHp - safeMaxHp));
+    }
+    state.combat.hp = Math.min(safeMaxHp, rawNewHp);
+    spawnSplat(pPos.x, pPos.y - 36, `+${healAmt} HP (${fObj.cookedName})`, '#ffffff', false, 'heal');
   }
 
-  const prayThresholdRatio = Math.max(0.05, Math.min(0.95, (state.beltSettings?.autoDrinkPrayerPct ?? 40) / 100));
-  if (!drankPrayerThisTick && state.autoBelt && (state.beltSlots || []).includes('superPrayer') && state.combat.prayer <= safeMaxPray * prayThresholdRatio) {
+  if (!duelNoPotions && !drankPrayerThisTick && state.autoDrink !== false && (state.beltSlots || []).includes('superPrayer') && state.combat.prayer <= Math.max(tel.prayerDrainPerTick || 1, 1)) {
     tryConsumeSuperPrayer(true);
   }
 
@@ -4414,10 +4453,12 @@ function handleMonsterKill(tel) {
       state.totalKills = (Number.isFinite(Number(state.totalKills)) ? Math.max(0, Math.floor(Number(state.totalKills))) : 0) + 1;
       if (isBountyTask) {
         const curRed = Math.max(0, Math.min(10, bs.redSkullLevel || state.stage.bloodEmblem || 0));
-        const embJump = targetWasSkulled ? 2 : (Math.random() < 0.25 ? 2 : 1);
+        const dbS4VengeanceMult = (targetWasSkulled && state.guildJoined?.dark_brethren && (state.guildQuestProgress?.dark_brethren || 0) >= 4) ? 2 : 1;
+        const dbS5Bonus = (state.guildJoined?.dark_brethren && (state.guildQuestProgress?.dark_brethren || 0) >= 5) ? 0.15 : 0;
+        const embJump = targetWasSkulled ? 2 : (Math.random() < (0.25 + dbS5Bonus) ? 2 : 1);
         const nextRed = Math.min(10, curRed + embJump);
-        const levelPoints = nextRed * 6;
-        const baseMarks = targetWasSkulled ? (bTarget.sackMarks || 16) * 2 : (bTarget.sackMarks || 8);
+        const levelPoints = nextRed * 6 * dbS4VengeanceMult;
+        const baseMarks = (targetWasSkulled ? (bTarget.sackMarks || 16) * 2 : (bTarget.sackMarks || 8)) * dbS4VengeanceMult;
         const marksWon = baseMarks + levelPoints;
         bs.plunderMarks = (Number.isFinite(bs.plunderMarks) ? bs.plunderMarks : 0) + marksWon;
         bs.bountyPoints = (Number.isFinite(bs.bountyPoints) ? bs.bountyPoints : 0) + levelPoints;
@@ -4428,7 +4469,7 @@ function handleMonsterKill(tel) {
         if (state.guildJoined?.dark_brethren && state.guildQuestProgress && (state.guildQuestProgress.dark_brethren || 0) < 5) state.guildQuestProgress.dark_brethren = (state.guildQuestProgress.dark_brethren || 0) + 1;
         if (targetWasSkulled) {
           bs.rogueKills = (bs.rogueKills || 0) + 1;
-          showToast(`🔴 Bounty Task Complete! Executed Skulled ${bTarget.name}: +${lootGold.toLocaleString()} Sack GP, +${marksWon} Marks (+${levelPoints} Red Skull Lv.${nextRed} Pts) — No New Skull!`, 'border-emerald-400');
+          showToast(`🔴 Bounty Task Complete! Executed Skulled ${bTarget.name}: +${lootGold.toLocaleString()} Sack GP, +${marksWon} Marks (+${levelPoints} Red Skull Lv.${nextRed} Pts${dbS4VengeanceMult === 2 ? ' • 2x Vengeance' : ''}) — No New Skull!`, 'border-emerald-400');
           addLog(`[Bounty Task • Anti-PK] Eliminated skulled target ${bTarget.name}: +${lootGold.toLocaleString()} GP, +${marksWon} Blood Marks (Red Skull Lv.${nextRed} bonus: +${levelPoints} pts).`, 'log');
         } else {
           bs.skullType = 'red';
@@ -4484,14 +4525,17 @@ function handleMonsterKill(tel) {
     const rankStep = wasRanked ? (Math.random() < 0.30 ? 2 : 1) : 0;
     state.arenaRank = Math.max(1, prevRank - rankStep);
     const marksEarned = wasRanked ? (15 + Math.max(0, Math.floor((50 - state.arenaRank) / 5))) : 5;
-    state.fighterMarks = (Number.isFinite(state.fighterMarks) ? state.fighterMarks : 0) + marksEarned;
+    const arenaStyle = state.loadout?.style || 'melee';
+    const arenaMarkKey = arenaStyle === 'ranged' ? 'archeryTickets' : (arenaStyle === 'magic' ? 'arcaneSigils' : 'fighterMarks');
+    const arenaMarkLabel = arenaStyle === 'ranged' ? 'Archery Tickets' : (arenaStyle === 'magic' ? 'Arcane Sigils' : 'Fighter Marks');
+    state[arenaMarkKey] = (Number.isFinite(Number(state[arenaMarkKey])) ? Number(state[arenaMarkKey]) : 0) + marksEarned;
     grantSkillXp('agility', 95);
     state.combat.hp = state.combat.maxHp;
     state.combat.pendingRespawnMobIdx = null;
     state.combat.respawnTimerSec = 1.2;
     if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
-    showToast(`🏆 Arena Victory! ${wasRanked ? 'Climbed Rank #' + prevRank + ' -> #' + state.arenaRank + ' & ' : 'Unranked Spar: '}Earned +${marksEarned} Fighter Marks!`, 'border-emerald-500');
-    addLog(`[1v1 Arena Victory] Defeated Rival Gladiator! Rank #${state.arenaRank}, +${marksEarned} Fighter Marks.`, 'log');
+    showToast(`🏆 Arena Victory! ${wasRanked ? 'Climbed Rank #' + prevRank + ' -> #' + state.arenaRank + ' & ' : 'Unranked Spar: '}Earned +${marksEarned} ${arenaMarkLabel}!`, 'border-emerald-500');
+    addLog(`[1v1 Arena Victory] Defeated Rival Gladiator! Rank #${state.arenaRank}, +${marksEarned} ${arenaMarkLabel}.`, 'log');
     updateHud();
     if (state.activeTab === 'quests' || state.activeTab === 'map') renderActiveTab();
     return;
@@ -4537,8 +4581,9 @@ function handleMonsterKill(tel) {
   const colGoldMult = colBon ? (1 + (colBon.bossGoldPct || 0) / 100) : 1.0;
   const colDustMult = colBon ? (1 + (colBon.bossDustPct || 0) / 100) : 1.0;
   const thievingGoldMult = typeof getThievingGlobalGoldMult === 'function' ? getThievingGlobalGoldMult() : (1 + effectiveScaledLevel(state.skills?.thieving?.level || 1) * 0.005);
+  const wsGoldVaultMult = state.wayshrineState?.activeId === 'zenithar' ? 1.15 : 1.0;
   const expRoomGoldBase = isOutskirts ? 4 : Math.max(3, Math.round(2.1 * Math.pow(1.0655, roomNum - 1) * (1 + roomNum * 0.008)));
-  const rawGoldGain = Math.round(expRoomGoldBase * supMult * weaknessLootMult * thievingLootMult * thievingGoldMult * colGoldMult);
+  const rawGoldGain = Math.round(expRoomGoldBase * supMult * weaknessLootMult * thievingLootMult * thievingGoldMult * colGoldMult * wsGoldVaultMult);
   const goldGain = Number.isFinite(rawGoldGain) ? Math.max(1, rawGoldGain) : 1;
   state.gold = (Number.isFinite(state.gold) ? state.gold : 0) + goldGain;
   if (bs) bs.tripGoldEarned = (Number.isFinite(bs.tripGoldEarned) ? bs.tripGoldEarned : 0) + goldGain;
@@ -4606,7 +4651,8 @@ function handleMonsterKill(tel) {
   if (state.slayerUi.activeTask.remaining === 0) {
     state.slayerUi.streak = (state.slayerUi.streak || 0) + 1;
     const streakBonus = (state.slayerUi.streak % 10 === 0) ? 2.5 : 1.0;
-    const pts = Math.max(8, Math.round((8 + effFloorCalc * 1.8) * streakBonus));
+    const slayerT5Mult = (state.guildJoined?.slayers && (state.guildQuestProgress?.slayers || 0) >= 5) ? 1.15 : 1.0;
+    const pts = Math.max(8, Math.round((8 + effFloorCalc * 1.8) * streakBonus * slayerT5Mult));
     const mandateXp = Math.round((90 + effFloorCalc * 16) * streakBonus);
     state.slayerPoints = (Number.isFinite(state.slayerPoints) ? state.slayerPoints : 0) + pts;
     grantSkillXp('slayer', mandateXp);
@@ -5001,9 +5047,18 @@ function updateHud() {
   const eqSpecFill = document.getElementById('equipSpecBarFill');
   const eqSpecText = document.getElementById('equipSpecBarText');
   if (eqSpecFill && eqSpecText) {
-    eqSpecFill.style.width = `${Math.min(100, state.combat.specEnergy || 0)}%`;
+    const eqPct = Math.min(100, state.combat.specEnergy || 0);
+    const wantFillCls = `h-full ${!specObj ? 'bg-[#2b303a]/55' : specStyleMismatch ? 'bg-red-500/70' : (state.classicUiMode ? 'bg-[#0e7490]' : 'bg-[#0891b2]')} transition-all`;
+    if (eqSpecFill.className !== wantFillCls) eqSpecFill.className = wantFillCls;
+    eqSpecFill.style.width = `${eqPct}%`;
+    const wantTxtCls = !specObj ? 'text-amber-100/80' : 'text-white';
+    if (eqSpecText.dataset.tone !== wantTxtCls) {
+      eqSpecText.dataset.tone = wantTxtCls;
+      eqSpecText.classList.remove('text-white', 'text-amber-100/80');
+      eqSpecText.classList.add(wantTxtCls);
+    }
     eqSpecText.textContent = !specObj
-      ? `⚡ ${state.combat.specEnergy || 0}% (Equip Special Stone)`
+      ? `⚡ ${state.combat.specEnergy || 0}% ${state.classicUiMode ? '(No Spec)' : '(No Special Stone)'}`
       : specStyleMismatch
       ? `⚠️ NEED ${specObj.style === 'ranged' ? 'ARCHERY' : specObj.style.toUpperCase()}`
       : `⚡ ${specObj.name} • ${state.combat.specEnergy || 0}% / ${specEffCost}%`;
@@ -5056,8 +5111,9 @@ function updateHud() {
     const combatActive = inCombatMode && (isPlayerInRangeForAction() || (state.combat.respawnTimerSec || 0) > 0);
     const nearSkillingNode = (effMode === 'home' && state.stage.focusedNodeId && state.autoActionMode > 0) ? getNearbyHomeNode(1.95) : null;
     const homeGatheringActive = nearSkillingNode !== null;
-    const eqFoodTier = state.bank.equippedFoodTier || 5;
-    const bagFoodCnt = (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === eqFoodTier).reduce((a, b) => a + (b.count || 1), 0);
+    const eqFoodTier = typeof state.bank.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 5;
+    const beltFoodCnt = eqFoodTier > 0 ? Math.max(0, Math.floor(Number(state.beltFoodStock?.[eqFoodTier]) || 0)) : 0;
+    const bagFoodCnt = eqFoodTier > 0 ? (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === eqFoodTier).reduce((a, b) => a + (b.count || 1), 0) : 0;
 
     if (task) {
       if (idleBar) idleBar.classList.remove('hidden');
@@ -5100,7 +5156,9 @@ function updateHud() {
       document.getElementById('hudIdleActivityTitle').textContent = `⚔️ Combat (${trainedLabel}): ${state.combat.enemyName}${respLabel}`;
       setHudText('hudIdleSkillLvlBadge', wProf.styles.length > 1 ? `${wProf.styles.map(s => state.skills[s]?.level || 1).join('/')} (${lvlPct}%)` : `${trainedLabel} Lvl ${skObj.level} (${lvlPct}%)`);
       document.getElementById('hudIdleRateMetric').textContent = `⚔️ ${killsPerHr.toLocaleString()}/hr • 📈 ${(perSkillXpHr / 1000).toFixed(1)}k XP/hr EACH`;
-      document.getElementById('hudIdleEtaMetric').textContent = `🍖 Bag Food: ${bagFoodCnt.toLocaleString()}x T${eqFoodTier}`;
+      document.getElementById('hudIdleEtaMetric').textContent = eqFoodTier > 0
+        ? `🍖 Belt Food: ${beltFoodCnt.toLocaleString()}x T${eqFoodTier}${bagFoodCnt > 0 ? ` (+${bagFoodCnt.toLocaleString()} bag)` : ''}`
+        : '🍖 Belt Food: None';
       document.getElementById('hudIdleActionFill').style.width = `${enemyHpProgress}%`;
       document.getElementById('hudIdleXpFill').style.width = `${lvlPct}%`;
     } else if (homeGatheringActive) {
@@ -5723,6 +5781,43 @@ function processOfflineTimeBankProgress(elapsedSec, isManualSim) {
       }
     });
   }
+  const ghCycles = Math.floor(cappedSec / 18);
+  const trapCycles = Math.floor(cappedSec / 24);
+  const expCycles = Math.floor(cappedSec / 30);
+  const maxUnlockedMatT = Math.max(1, Math.min(4, Number(getPlayerMaxUnlockedStoneTier()) || 1));
+  if (ghCycles > 0) {
+    const maxHerbT = Math.max(1, Math.min(7, Number(getPlayerMaxUnlockedStoneTier()) || 1));
+    const maraGhMult = state.wayshrineState?.activeId === 'mara' ? 1.15 : 1.0;
+    const ghYield = Math.max(1, Math.round(ghCycles * hstMult * maraGhMult));
+    const baseHerb = Math.floor(ghYield / maxHerbT);
+    const remHerb = ghYield % maxHerbT;
+    for (let hi = 0; hi < maxHerbT; hi++) {
+      const hQty = baseHerb + (hi < remHerb ? 1 : 0);
+      if (hQty > 0) routeHerbDropToPouchOrBag(hi, hQty);
+    }
+    grantSkillXp('homesteading', 22 * ghYield);
+    grantSkillXp('beastmastery', 18 * ghYield);
+    totalCrateItemsAdded += ghYield;
+  }
+  if (trapCycles > 0) {
+    const trapTierIdx = Math.max(0, Math.min(3, maxUnlockedMatT - 1));
+    const trapYield = Math.max(1, Math.round(trapCycles * hstMult));
+    state.bank.essences[trapTierIdx] = (Number.isFinite(state.bank.essences[trapTierIdx]) ? state.bank.essences[trapTierIdx] : 0) + trapYield;
+    grantSkillXp('homesteading', 16 * trapYield);
+    grantSkillXp('beastmastery', 14 * trapYield);
+    totalCrateItemsAdded += trapYield;
+  }
+  const activeOutpostsOffline = (state.homesteadState?.outpostsUnlocked || []).filter(Boolean).length;
+  if (expCycles > 0 && activeOutpostsOffline > 0) {
+    const matGain = Math.max(1, Math.round(expCycles * activeOutpostsOffline * hstMult));
+    for (let mi = 0; mi < maxUnlockedMatT; mi++) {
+      state.bank.ores[mi] = (Number.isFinite(state.bank.ores[mi]) ? state.bank.ores[mi] : 0) + matGain;
+      state.bank.logs[mi] = (Number.isFinite(state.bank.logs[mi]) ? state.bank.logs[mi] : 0) + matGain;
+      state.bank.essences[mi] = (Number.isFinite(state.bank.essences[mi]) ? state.bank.essences[mi] : 0) + matGain;
+    }
+    grantSkillXp('homesteading', 30 * activeOutpostsOffline * expCycles);
+    totalCrateItemsAdded += matGain * maxUnlockedMatT * 3;
+  }
   const routeBagOrVault = (itemObj) => { if (!addBagItem(itemObj, { noEncumber: true })) depositItemToUnifiedBank(itemObj); };
   if ((state.stage.mode === 'calderon' || state.stage.mode === 'home' || state.stage.mode === 'town' || state.stage.mode === 'town_idle_skip') && (state.stage.onRooftop || state.stage.rooftopAutoLap)) {
     const agiLvl = state.skills.agility?.level || 1;
@@ -5759,9 +5854,10 @@ function processOfflineTimeBankProgress(elapsedSec, isManualSim) {
       const fObj = FISH_CATALOG[fTier - 1] || FISH_CATALOG[0];
       const fishCycleSec = 1.75 + fTier * 0.32;
       const anglersBonus = (state.guildJoined?.anglers ? 12 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 1 ? 4 : 0);
-      const catchPct = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, anglersBonus + getEquippedRelicPotencyMult('rel_skl_super_merge') * 6);
+      const raceFishCookBonus = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().fishCookBonusPct) || 0) : 0;
+      const catchPct = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, (state.identity?.biome === 'mariners_port' ? 12 : 0) + anglersBonus + getEquippedRelicPotencyMult('rel_skl_super_merge') * 8 + raceFishCookBonus);
       const attempts = Math.max(1, Math.floor(cappedSec / fishCycleSec));
-      const dblBonus = (state.guildJoined?.anglers ? 0.10 : 0) + (estBuff.doubleChance || 0);
+      const dblBonus = (state.guildJoined?.anglers ? 0.10 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 2 ? 0.05 : 0) + (estBuff.doubleChance || 0);
       const caught = Math.max(1, Math.round(attempts * (catchPct / 100) * (1.06 + dblBonus)));
       routeBagOrVault({ id: `raw_fish_${fTier}`, name: fObj.rawName, icon: '🦑', kind: 'raw_food', tier: fTier, level: 1, count: caught });
       if (state.guildJoined?.anglers) state.anglerMarks = (Number.isFinite(Number(state.anglerMarks)) ? Number(state.anglerMarks) : 0) + Math.max(1, Math.round(caught * 0.22));
@@ -5775,7 +5871,7 @@ function processOfflineTimeBankProgress(elapsedSec, isManualSim) {
       const voyages = Math.max(1, Math.floor(cappedSec / sailSec));
       const ss = ensurePrivateerShipState();
       ss.voyagesCompleted = (Number.isFinite(Number(ss.voyagesCompleted)) ? Number(ss.voyagesCompleted) : 0) + voyages;
-      const dblChance = Math.min(0.95, ((parseFloat(tel.doublePlunderPct || 0) + (state.guildJoined?.thieves ? 10 : 0)) / 100) + shipBon.doublePlunderChance);
+      const dblChance = Math.min(0.95, (parseFloat(tel.doublePlunderPct || 0) / 100) + shipBon.doublePlunderChance);
       const plunderMult = (1 + dblChance) * (estBuff.plunderMult || 1.0);
       const rawGpEarned = Math.round(voyages * (6 + thvLvl * 0.42) * shipBon.goldMult * plunderMult * thvGoldMult);
       const gpEarned = Number.isFinite(rawGpEarned) ? Math.max(0, rawGpEarned) : 0;
@@ -5988,9 +6084,9 @@ function saveGameStateToStorage(force = false) {
       guildJoined: state.guildJoined, guildQuestProgress: state.guildQuestProgress, guildOffhandTierUnlocked: state.guildOffhandTierUnlocked,
       slayerShopUnlocks: state.slayerShopUnlocks, slayerUi: state.slayerUi ? { streak: state.slayerUi.streak || 0, activeTask: state.slayerUi.activeTask || null } : null,
       collections: state.collections || { discovered: {} }, bossKills: state.bossKills || {},
-      arenaRank: state.arenaRank || 14, arenaChallengesLeft: state.arenaChallengesLeft ?? 5, autoBelt: !!state.autoBelt,
+      arenaRank: state.arenaRank || 14, arenaChallengesLeft: state.arenaChallengesLeft ?? 5, autoBelt: !!state.autoBelt, autoDrink: state.autoDrink !== false,
       wayshrineState: state.wayshrineState, abyssalState: state.abyssalState, beltSettings: state.beltSettings,
-      beltSlots: state.beltSlots, potionTimers: state.potionTimers, fishingTierSelect: state.fishingTierSelect, houseTier: state.stage?.houseTier || 1, clan: state.clan, activeTab: state.activeTab,
+      beltSlots: state.beltSlots, beltStock: state.beltStock && typeof state.beltStock === 'object' ? { ...state.beltStock } : {}, beltFoodStock: state.beltFoodStock && typeof state.beltFoodStock === 'object' ? { ...state.beltFoodStock } : {}, potionTimers: state.potionTimers, fishingTierSelect: state.fishingTierSelect, houseTier: state.stage?.houseTier || 1, clan: state.clan, activeTab: state.activeTab,
       starterPetLevels: state.starterPetLevels && typeof state.starterPetLevels === 'object' ? { ...state.starterPetLevels } : {},
       wildPets: typeof WILD_EVOLVING_PETS !== 'undefined' && Array.isArray(WILD_EVOLVING_PETS) ? WILD_EVOLVING_PETS.map(p => ({ id: p.id, unlocked: p.unlocked, level: p.level, pendingEvoGate: !!p.pendingEvoGate })) : []
     };
@@ -6143,7 +6239,8 @@ function loadGameStateFromStorage() {
         if (Number.isFinite(gb.cost) && gb.cost > 0) tgt.cost = gb.cost;
       });
     }
-    ['bank', 'guildJoined', 'guildQuestProgress', 'guildOffhandTierUnlocked', 'slayerShopUnlocks', 'wayshrineState', 'abyssalState', 'beltSettings', 'potionTimers', 'homesteadState', 'slayerUi', 'clan'].forEach(k => { if (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k])) Object.assign(state[k] || (state[k] = {}), data[k]); });
+    ['bank', 'guildJoined', 'guildQuestProgress', 'guildOffhandTierUnlocked', 'slayerShopUnlocks', 'wayshrineState', 'abyssalState', 'beltSettings', 'beltStock', 'beltFoodStock', 'potionTimers', 'homesteadState', 'slayerUi', 'clan'].forEach(k => { if (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k])) Object.assign(state[k] || (state[k] = {}), data[k]); });
+    if (typeof data.autoDrink === 'boolean') state.autoDrink = data.autoDrink;
     const _fakeMembers = new Set(['you (tyler / high commander)', 'vanguard_kael', 'sylvan_lyra', 'arcane_vex', 'iron_bora', 'shadow_malkin', 'shadow_khalin', 'rime_piercer', 'bog_alchemist']);
     const _fakeClans = new Set(['lash — sovereign vanguard', 'lash — sovereign vanguard (you)', 'obsidian dreadnoughts', 'gilded archons', 'crimson nightblades', 'astral covenant']);
     if (state.clan) {
@@ -6717,7 +6814,7 @@ function getContractTotalWavesForFloor(floor) {
 // ============================================================================
 // 14. UNIFIED OVERWORLD, CAPITAL, MARCHES, CABIN & DUNGEON CLICK DISPATCHER
 // ============================================================================
-window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx, gy, halfW = 0.48, heightY = 1.45, padPx = 0) {
+window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx, gy, halfW = 0.48, heightY = 1.45, padPx = 0, halfZ = 0) {
   if (typeof canvas === 'undefined' || !canvas) return false;
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return false;
@@ -6729,10 +6826,15 @@ window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx
     const wp = typeof api3d.tileToWorld === 'function' ? api3d.tileToWorld(gx, gy) : { x: gx * tw, z: gy * tz };
     const sY = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(gx, gy) : 0;
     const v = window._rsHitV || (window._rsHitV = new THREE.Vector3());
-    const hw = Math.max(0.16, halfW * 0.58), hh = Math.max(0.18, heightY * 0.88), hz = hw * 0.78;
-    const pts = hh <= 0.65
-      ? [[wp.x - hw, sY + 0.06, wp.z], [wp.x + hw, sY + 0.06, wp.z], [wp.x, sY + 0.06, wp.z - hz], [wp.x, sY + 0.06, wp.z + hz], [wp.x, sY + hh, wp.z]]
-      : [[wp.x, sY + 0.05, wp.z], [wp.x, sY + hh, wp.z], [wp.x - hw, sY + hh * 0.48, wp.z], [wp.x + hw, sY + hh * 0.48, wp.z], [wp.x, sY + hh * 0.48, wp.z + hz * 0.45], [wp.x, sY + hh * 0.48, wp.z - hz * 0.45]];
+    const useExactBox = halfZ > 0;
+    const hw = useExactBox ? Math.max(0.25, halfW) : Math.max(0.16, halfW * 0.58);
+    const hh = useExactBox ? Math.max(0.25, heightY) : Math.max(0.18, heightY * 0.88);
+    const hz = useExactBox ? Math.max(0.25, halfZ) : hw * 0.78;
+    const pts = useExactBox
+      ? [[wp.x - hw, sY + 0.06, wp.z - hz], [wp.x + hw, sY + 0.06, wp.z - hz], [wp.x - hw, sY + 0.06, wp.z + hz], [wp.x + hw, sY + 0.06, wp.z + hz], [wp.x - hw, sY + hh, wp.z - hz], [wp.x + hw, sY + hh, wp.z - hz], [wp.x - hw, sY + hh, wp.z + hz], [wp.x + hw, sY + hh, wp.z + hz]]
+      : (hh <= 0.65
+        ? [[wp.x - hw, sY + 0.06, wp.z], [wp.x + hw, sY + 0.06, wp.z], [wp.x, sY + 0.06, wp.z - hz], [wp.x, sY + 0.06, wp.z + hz], [wp.x, sY + hh, wp.z]]
+        : [[wp.x, sY + 0.05, wp.z], [wp.x, sY + hh, wp.z], [wp.x - hw, sY + hh * 0.48, wp.z], [wp.x + hw, sY + hh * 0.48, wp.z], [wp.x, sY + hh * 0.48, wp.z + hz * 0.45], [wp.x, sY + hh * 0.48, wp.z - hz * 0.45]]);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, valid = 0;
     for (let i = 0; i < pts.length; i++) {
       v.set(pts[i][0], pts[i][1], pts[i][2]).project(api3d.camera);
@@ -6808,8 +6910,8 @@ function handleStageCanvasClick(e) {
     }
     const hit = (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []).find(lm => {
       if (!lm || lm.walkIn) return false;
-      const hw = lm.kind === 'ge' || lm.kind === 'reach_gate' ? 1.15 : (lm.kind === 'sewer_grate' ? 0.85 : 0.90);
-      const hy = lm.kind === 'sewer_grate' ? 0.35 : 2.15;
+      const hw = lm.kind === 'ge' || lm.kind === 'reach_gate' ? 1.15 : (lm.kind === 'sewer_grate' ? 1.45 : 0.90);
+      const hy = lm.kind === 'sewer_grate' ? 0.95 : 2.15;
       return hit3d(lm.gx, lm.gy, hw, hy);
     });
     if (hit) {
@@ -6830,7 +6932,7 @@ function handleStageCanvasClick(e) {
       else if (typeof triggerContextPortal === 'function') triggerContextPortal(hit.kind, hit.id, hit.gx, hit.gy);
       return;
     }
-    if (state.stage.mode === 'crypt') {
+    if (state.stage.mode === 'crypt' || (state.stage.mode === 'guild' && state.stage.guildId === 'dark_brethren')) {
       if (hit3d(10.5, 14.5, 0.95, 2.0) && typeof executeOverworldPortalOrCourseAction === 'function') {
         executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 });
         showToast('🏛️ Ascended the Crypt steps back into Calderon Grand Basilica!', 'border-sky-400');
@@ -7049,9 +7151,14 @@ function handleStageCanvasClick(e) {
     return;
   }
 
-  if (state.stage.mode === 'guild') {
+  if (state.stage.mode === 'guild' || state.stage.mode === 'crypt') {
     state.stage.focusedNodeId = ''; state.autoActionMode = 0; state.spawnerProgressSec = 0;
     if (hit3d(10.5, 14.5, 0.95, 2.0)) {
+      const _isBasilicaExit = state.stage.mode === 'crypt' || (state.stage.guildId === 'dark_brethren' && state.stage._dbEnteredFrom === 'basilica');
+      if (_isBasilicaExit && typeof executeOverworldPortalOrCourseAction === 'function') {
+        executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 });
+        return;
+      }
       if (state.stage.guildId === 'dark_brethren') {
         state.stage.mode = 'monster'; state.stage.tier = 0;
         state.stage.playerTile.x = 29.0; state.stage.playerTile.y = 5.6;
@@ -7173,7 +7280,7 @@ function awardCombatDamageXp(effectiveDamageDealt) {
   if (styleXp > 0) activeStyles.forEach(stKey => grantSkillXp(stKey, styleXp));
   if (hpXp > 0) grantSkillXp('hitpoints', hpXp);
   if (defXp > 0) grantSkillXp('defense', defXp);
-  if (prayXp > 0) grantSkillXp('prayer', prayXp);
+    if (prayXp > 0) grantSkillXp('prayer', Math.round(prayXp * (state.wayshrineState?.activeId === 'arkay' ? 1.10 : 1.0)));
   if (isPveMandate) {
     const slXp = rollFracXp(normalizedDmg * 0.07 * rmSlayerMult);
     if (slXp > 0) grantSkillXp('slayer', slXp);
@@ -7336,9 +7443,9 @@ function runUtilitySkillAction(actionType, idx = 0) {
     updateHud(); renderActiveTab(); return;
   }
   if (actionType === 'unlock_outpost') {
-    if (!state.homesteadState) state.homesteadState = { greenhouseTimerSec: 0, trapTimerSec: 0, expeditionTimerSec: 0, outpostsUnlocked: [true, true, false, false] };
-    if (!Array.isArray(state.homesteadState.outpostsUnlocked)) state.homesteadState.outpostsUnlocked = [true, true, false, false];
-    state.homesteadState.outpostsUnlocked[Math.max(0, Math.min(3, Number(idx) || 0))] = true;
+    if (!state.homesteadState) state.homesteadState = { greenhouseTimerSec: 0, trapTimerSec: 0, expeditionTimerSec: 0, outpostsUnlocked: [false, false, false, false, false] };
+    if (!Array.isArray(state.homesteadState.outpostsUnlocked)) state.homesteadState.outpostsUnlocked = [false, false, false, false, false];
+    state.homesteadState.outpostsUnlocked[Math.max(0, Math.min(4, Number(idx) || 0))] = true;
     updateHud(); renderActiveTab(); return;
   }
   if (actionType === 'close_charter_modal') { openEstatePurchaseModal('CLOSE'); return; }
@@ -9755,7 +9862,7 @@ function computeRacesAndMutationsTelemetry() {
     hstSpeedPct: (rStats.hstSpeed || 0) + (rStats.siphonSpeed || 0), spawnerHastePct: rStats.spawnerHaste || 0,
     matRationPct: rStats.matRation || 0, plunderPct: rStats.plunder || 0, salvagePct: rStats.salvageDust || 0,
     freeSipBonusRatio: (rStats.freeSip || 0) / 100, fishCookBonusPct: rStats.fishCook || 0,
-    slayerXpMult: 1 + ((rStats.slayerXp || 0) / 100), herbloreBonusPct: rStats.herbloreYield || 0,
+    slayerXpMult: 1 + ((rStats.slayerXp || 0) / 100), herbloreBonusPct: (rStats.herbloreYield || 0) + (state.wayshrineState?.activeId === 'julianos' ? 10 : 0) + (state.loadout?.activePetId === 'leg_caustic_hydra' ? 15 : state.loadout?.activePetId === 'hespori' ? 10 : state.loadout?.activePetId === 'moss_imp' ? 8 : 0),
     elixirDurMult: 1 + ((rStats.elixirDurPct || 0) / 100), marketTaxHalf: !!rStats.marketTaxHalf,
     goldBuffPotencyPct: rStats.goldBuffPotency || 0, goldBuffEscrowBonusPct: rStats.goldBuffEscrowBonus || 0,
     enemyAccCutRatio: 0, enemyAtkCutRatio: 0, pierceHalfDodge: false, onHitConds: []
@@ -10748,38 +10855,36 @@ function initLocalSocialAndLobbyEngine() {
       const clickedSelf = !clickedActor && hit3dOr2d(ptRef.x, ptRef.y, 38, 1.5);
       const safeWalkX = Number.isFinite(coords?.gx) ? coords.gx.toFixed(2) : '52.00';
       const safeWalkY = Number.isFinite(coords?.gy) ? coords.gy.toFixed(2) : '64.00';
-      let html = `<div class="osrs-context-header">Choose Option</div><div class="osrs-context-item" onclick="hideContextMenu(); if(typeof walkHereFromContext==='function'){walkHereFromContext(${safeWalkX},${safeWalkY});}else if(state?.stage?.playerTile){state.followingActorName=null;state.stage.playerTile.tx=${safeWalkX};state.stage.playerTile.ty=${safeWalkY};}">Walk here</div>`;
+      let html = `<div class="osrs-context-header">Choose Option</div>`;
       if (typeof window.getStageBuildingSignposts === 'function') {
         window.getStageBuildingSignposts().forEach((sg) => {
           if (hit3dOr2d(sg.gx, sg.gy, 44, 2.4)) html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${sg.gx}, ${(sg.gy + 0.9).toFixed(2)}, 'open_signpost', '${sg.id}')">Read <span class="text-[#00ff80]">${sg.shortLbl} Signpost</span></div>`;
         });
       }
-      const appendCourseCtx = (crs) => {
-        const obsList = crs?.obstacles || [];
-        if (!obsList.length) return;
-        const allowIdx = state.stage.onRooftop ? Math.max(0, Math.min(obsList.length - 1, state.stage.rooftopStep || 0)) : 0;
-        const ob = obsList[allowIdx];
-        if (!ob || !hit3dOr2d(ob.gx, ob.gy, 44, ob.elevY || 3.1)) return;
-        if (!state.stage.onRooftop) {
-          html += `<div class="osrs-context-item" onclick="startReachRooftopAutoLaps(false)">Auto-Run <span class="text-[#ffff00]">${crs.name || 'Rooftop Agility Course'}</span></div>`;
-          html += `<div class="osrs-context-item" onclick="startReachRooftopAutoLaps(true)">Start <span class="text-[#00ff80]">${ob.lbl} (1 Lap)</span></div>`;
-        } else {
-          html += `<div class="osrs-context-item" onclick="triggerContextPortal('rooftop_obs', '${allowIdx}', ${ob.gx}, ${ob.gy}, 0, 0, 'chain')">Continue <span class="text-[#00ff80]">${ob.lbl}</span></div>`;
-          html += `<div class="osrs-context-item" onclick="hideContextMenu(); if(window._rsAgiStepTimer){clearTimeout(window._rsAgiStepTimer);window._rsAgiStepTimer=null;} state.stage.rooftopAutoLap=false; state.stage.onRooftop=false; state.stage.rooftopElevY=0; state.stage._agiAnim=null; state.stage._agiAutoSynced=false; state.stage.pendingInteraction=null; updateHud();">Climb-down <span class="text-[#fca5a5]">Stop Course</span></div>`;
-        }
-      };
+      const appendCourseCtx = () => { return; };
       if (mode === 'calderon' || ((mode === 'town' || mode === 'town_idle_skip') && state.stage.kingdomId === 'calderon')) {
         (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []).forEach((lm) => {
-          if (lm.walkIn || !hit3dOr2d(lm.gx, lm.gy, lm.kind === 'reach_gate' || lm.kind === 'ge' ? 50 : 46, lm.kind === 'sewer_grate' ? 0.35 : 2.0)) return;
-          if (lm.kind === 'reach_gate') html += `<div class="osrs-context-item" onclick="triggerContextPortal('enter_wilds', '${lm.cardinal || 'S'}', ${lm.gx}, ${lm.gy}, ${lm.wildsX || 600}, ${lm.wildsY || 556})"><span class="text-[#ffff00]">${lm.optLbl || lm.lbl}</span></div>`;
+          const hitRad = lm.kind === 'roulette_table' ? 145 : lm.kind === 'blackjack_table' ? 120 : lm.kind === 'poker_table' ? 95 : lm.kind === 'lodge_seat' ? 38 : (lm.kind === 'sewer_grate' ? 62 : (lm.kind === 'reach_gate' || lm.kind === 'ge' ? 50 : 46));
+          const hitY = lm.kind === 'sewer_grate' ? 0.95 : (lm.kind === 'roulette_table' || lm.kind === 'blackjack_table' || lm.kind === 'poker_table' || lm.kind === 'lodge_seat' ? 1.25 : 2.0);
+          const isHit = lm.kind === 'sewer_grate' && typeof window.hitTestStageEntity3D === 'function'
+            ? window.hitTestStageEntity3D(e.clientX, e.clientY, lm.gx, lm.gy, 1.65, 0.95, 24, 1.35)
+            : hit3dOr2d(lm.gx, lm.gy, hitRad, hitY);
+          if (lm.walkIn || !isHit) return;
+          if (lm.kind === 'roulette_table') html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${lm.gx}, ${(lm.gy + 1.15).toFixed(2)}, 'open_roulette', ${lm.tableId || 1})">Play <span class="text-[#ffff00]">${String(lm.shortLbl || lm.lbl || 'Roulette').replace(/</g, '&lt;')}</span></div>`;
+          else if (lm.kind === 'blackjack_table') html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${lm.gx}, ${(lm.gy + 1.15).toFixed(2)}, 'open_blackjack', ${lm.tableId || 1})">Play <span class="text-[#ffff00]">${String(lm.shortLbl || lm.lbl || 'Blackjack').replace(/</g, '&lt;')}</span></div>`;
+          else if (lm.kind === 'poker_table') html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${lm.gx}, ${(lm.gy + 1.15).toFixed(2)}, 'open_poker', ${lm.tableId || 1})">Play <span class="text-[#ffff00]">${String(lm.shortLbl || lm.lbl || 'Poker').replace(/</g, '&lt;')}</span></div>`;
+          else if (lm.kind === 'lodge_seat') {
+            const sId = String(lm.id || '').replace(/'/g, ''), sType = String(lm.seatType || 'chair').replace(/'/g, ''), sLbl = String(lm.lbl || 'Seat').replace(/['"<>&]/g, ''), sOpt = String(lm.optLbl || `Sit at ${sLbl}`).replace(/</g, '&lt;');
+            html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${lm.gx}, ${lm.gy}, 'sit_lodge_seat', '${sId}', { gx: ${lm.gx}, gy: ${lm.gy}, faceYaw: ${lm.faceYaw || 0}, seatType: '${sType}', lbl: '${sLbl}' })">${sOpt}</div>`;
+          } else if (lm.kind === 'reach_gate') html += `<div class="osrs-context-item" onclick="triggerContextPortal('enter_wilds', '${lm.cardinal || 'S'}', ${lm.gx}, ${lm.gy}, ${lm.wildsX || 600}, ${lm.wildsY || 556})"><span class="text-[#ffff00]">${lm.optLbl || lm.lbl}</span></div>`;
           else if (lm.kind === 'crypt_stairs') html += `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${lm.gx}, ${lm.gy + 1.0}, 'enter_basilica_crypt', 'dark_brethren', {})">Descend <span class="text-[#fca5a5]">${lm.shortLbl || lm.lbl || 'Basilica Crypt Stairs'}</span></div>`;
           else if (lm.kind === 'colosseum_stairs') html += `<div class="osrs-context-item" onclick="triggerContextPortal('colosseum_stairs', '${lm.id}', ${lm.gx}, ${lm.gy})"><span class="text-[#ffff00]">${lm.optLbl || lm.lbl}</span></div>`;
           else {
-            const actMap = { ge: 'open_ge', bank: 'open_bank', wayshrine: 'open_wayshrine', dungeon_gate: 'open_threshold', sewer_grate: 'enter_sewers' };
-            if (actMap[lm.kind]) html += `<div class="osrs-context-item" onclick="triggerContextPortal('${actMap[lm.kind]}', '${lm.id}', ${lm.gx}, ${lm.gy})"><span class="text-[#ffff00]">${lm.optLbl || lm.lbl}</span></div>`;
+            const actMap = { ge: 'open_ge', bank: 'open_bank', wayshrine: 'open_wayshrine', arena_gate: 'enter_colosseum', guild_hall: 'enter_guild', clan_citadel: 'enter_guild', dungeon_gate: 'open_threshold', sewer_grate: 'enter_sewers' };
+            const actLbl = String(lm.optLbl || lm.lbl || (lm.kind === 'sewer_grate' ? 'Enter Under-Sewers (Fl. 0)' : 'Interact')).replace(/</g, '&lt;');
+            if (actMap[lm.kind]) html += `<div class="osrs-context-item" onclick="triggerContextPortal('${actMap[lm.kind]}', '${lm.id}', ${lm.gx}, ${lm.gy})"><span class="text-[#ffff00]">${actLbl}</span></div>`;
           }
         });
-        appendCourseCtx(window.CALDERON_CAPITAL_LAYOUT?.agilityCourse);
       } else if (mode === 'wilds') {
         (window.ensureAbyssalGateWorldState().active || []).forEach((g) => { if (hit3dOr2d(g.gx, g.gy, 52, 2.5)) html += `<div class="osrs-context-item" onclick="triggerContextPortal('enter_abyssal_gate', '${g.id}', ${g.gx}, ${g.gy + 0.8})">Enter <span class="text-[#e879f9]">${g.princeName}'s Abyssal Gate (Wave ${g.wave}/5)</span></div>`; });
         (window.OUTER_MARCHES_LAYOUT?.calderonGates || []).forEach((cg) => { if (hit3dOr2d(cg.gx, cg.gy, 52, 2.6)) html += `<div class="osrs-context-item" onclick="triggerContextPortal('enter_calderon', '${cg.cardinal || 'S'}', ${cg.gx}, ${cg.gy}, ${cg.spawnX || 66}, ${cg.spawnY || 112})"><span class="text-[#ffff00]">${cg.optLbl || cg.lbl || 'Enter Calderon'}</span></div>`; });
@@ -10800,7 +10905,6 @@ function initLocalSocialAndLobbyEngine() {
           const pAct = prt.kind === 'calderon_gate' || prt.kind === 'reach_gate' ? 'enter_wilds' : (prt.kind === 'guild_door' || prt.kind === 'guild_hall') ? 'enter_guild' : prt.kind === 'ge' ? 'open_ge' : 'open_bank';
           html += `<div class="osrs-context-item" onclick="triggerContextPortal('${pAct}', '${prt.guildId || prt.id}', ${prt.gx}, ${prt.gy}, ${prt.wildsX || 18}, ${prt.wildsY || 13})"><span class="text-[#ffff00]">${prt.optLbl || prt.lbl}</span></div>`;
         });
-        appendCourseCtx(rLayout?.rooftops);
         (typeof HOME_NODES !== 'undefined' ? HOME_NODES : []).forEach((node) => {
           if (!node || !hit3dOr2d(node.gx, node.gy, 48, node.act === 'fishing' ? 0.5 : 1.9)) return;
           if (node.id === 'house') {
@@ -10873,12 +10977,23 @@ function initLocalSocialAndLobbyEngine() {
       const listInside = (b) => npcs.filter(n => Math.abs(n.gx - b.gx) <= (b.wTiles || 8) * 0.55 && Math.abs(n.gy - b.gy) <= (b.dTiles || 5) * 0.55).map(n => `${n.name} — ${n.svcLbl || n.role || 'Steward'}`);
       if (m === 'calderon' || ((m === 'town' || m === 'town_idle_skip') && state.stage.kingdomId === 'calderon')) {
         const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [], out = [];
-        const spots = { basilica_threshold: [52.5, 57.4, 44.5, 44.5, ['Arch-Prelate Vaelen — Pantheon Vows & Wayshrines', 'Basilica Crypt Stairwell -> Dark Brethren & 16 Prince Shrines']], calderon_slayer_hall: [54.5, 74.6, 44.5, 86.5, ['Slayer Contracts, 16 Crucible Rites & Cinder-Cask Bar', '24h Velvet Canopy Suites & Hans Casino (Poker, Blackjack, Roulette)']], calderon_clan_citadel: [77.5, 74.6, 86.5, 86.5, ['Clan Tributes, Clan Boss Rallies & Sovereign War Table']] };
+        const snapSign = (sx, sy) => {
+          if (typeof isStageTileBlocked !== 'function' || !isStageTileBlocked(sx, sy, 0.24)) return [sx, sy];
+          const tries = [[0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]];
+          for (const [ox, oy] of tries) {
+            const nx = +(sx + ox).toFixed(2), ny = +(sy + oy).toFixed(2);
+            if (!isStageTileBlocked(nx, ny, 0.24)) return [nx, ny];
+          }
+          return [sx, sy];
+        };
+        const spots = { basilica_threshold: [47.6, 51.6, 48.7, 48.7, ['Arch-Prelate Vaelen — Pantheon Vows & Wayshrines', 'Basilica Crypt Stairwell -> Dark Brethren & 16 Prince Shrines']], calderon_slayer_hall: [47.6, 80.4, 48.7, 83.3, ['Slayer Contracts, 16 Crucible Rites & Cinder-Cask Bar', '24h Velvet Canopy Suites & Hans Casino (Poker, Blackjack, Roulette)']], calderon_clan_citadel: [84.4, 80.4, 83.3, 83.3, ['Clan Tributes, Clan Boss Rallies & Sovereign War Table']] };
         lms.forEach((b) => {
           const sp = spots[b.id]; if (!sp) return;
-          out.push({ id: 'sign_' + b.id, kind: 'building_sign', gx: sp[0], gy: sp[1], walkX: sp[2], walkY: sp[3], title: b.lbl, shortLbl: b.shortLbl || b.lbl, desc: b.desc || '', services: [...listInside(b), ...sp[4]] });
+          const [sx, sy] = snapSign(sp[0], sp[1]);
+          out.push({ id: 'sign_' + b.id, kind: 'building_sign', gx: sx, gy: sy, walkX: sp[2], walkY: sp[3], title: b.lbl, shortLbl: b.shortLbl || b.lbl, desc: b.desc || '', services: [...listInside(b), ...sp[4]] });
         });
-        out.push({ id: 'sign_calderon_colosseum', kind: 'building_sign', gx: 77.5, gy: 60.4, walkX: 77.5, walkY: 60.4, title: 'Calderon Duel Colosseum (NE Quadrant)', shortLbl: 'Duel Colosseum', desc: 'Quarter-city arena flanked by the North and East Spectator Galleries. Challenge real players to Honor or Staked GP Duels with custom OSRS-style rules.', services: ['Right-click any Player -> Challenge Duel (Honor or Staked GP)', 'Earn Fighter Marks in ranked bouts for the Fighter Mark Shop', 'North & East Spectator Gallery Stairwells • Zero item loss'] });
+        const [cxS, cyS] = snapSign(84.4, 51.6);
+        out.push({ id: 'sign_calderon_colosseum', kind: 'building_sign', gx: cxS, gy: cyS, walkX: 83.3, walkY: 48.7, title: 'Calderon Duel Colosseum (NE Quadrant)', shortLbl: 'Duel Colosseum', desc: 'Quarter-city arena flanked by the North and East Spectator Galleries. Challenge real players to Honor or Staked GP Duels with custom OSRS-style rules.', services: ['Right-click any Player -> Challenge Duel (Honor or Staked GP)', 'Earn Fighter Marks in ranked bouts for the Fighter Mark Shop', 'North & East Spectator Gallery Stairwells • Zero item loss'] });
         return out;
       }
       if (m === 'home' || m === 'town' || m === 'town_idle_skip') {
@@ -10933,46 +11048,10 @@ function ensureWorldOverworldAndCabinCatalogs() {
   window._rsOverworldCatalogsV10ColosseumBuilt = true;
   window._rsOverworldCatalogsV8LargeWildsBuilt = true;
 
-  window.CALDERON_CAPITAL_LAYOUT = {
-    id: 'calderon', cols: 104, rows: 104,
-    name: 'Calderon — The Seal-Capital',
-    subtitle: 'Circular Caldera Capital • 4 Cardinal Gates, Central Market & 1/4-Ring Duel Colosseum',
-    cx: 52.0, cy: 52.0, rx: 48.0, ry: 48.0, radius: 48.0,
-    colosseum: {
-      cx: 52.0, cy: 52.0, innerR: 21.0, outerR: 39.0,
-      galleryInnerR: 40.5, galleryOuterR: 44.5,
-      a0: -80 * Math.PI / 180, a1: -10 * Math.PI / 180,
-      spawnA: { gx: 68.5, gy: 28.5 }, spawnB: { gx: 76.5, gy: 36.5 },
-      exitSpot: { gx: 63.0, gy: 41.0 }
-    },
-    landmarks: [
-      { id: 'ge_exchange', kind: 'ge', gx: 52.0, gy: 52.0, col: '#fde047', top: '#3b2f14', lbl: '⚖️ Market Square Exchange', optLbl: 'Open Market Square' },
-      { id: 'duel_colosseum', kind: 'arena_gate', gx: 64.7, gy: 39.3, col: '#fb923c', top: '#3b1e10', lbl: '⚔️ Colosseum Duel Arch', optLbl: 'Challenge / Enter Duel Colosseum' },
-      { id: 'colosseum_stairs_n', kind: 'colosseum_stairs', gx: 58.0, gy: 10.0, galleryX: 60.5, galleryY: 11.2, col: '#cbd5e1', top: '#334155', lbl: '🪜 North Colosseum Spectator Stairs', optLbl: 'Climb to Spectator Gallery' },
-      { id: 'colosseum_stairs_e', kind: 'colosseum_stairs', gx: 94.0, gy: 46.0, galleryX: 92.8, galleryY: 43.5, col: '#cbd5e1', top: '#334155', lbl: '🪜 East Colosseum Spectator Stairs', optLbl: 'Climb to Spectator Gallery' },
-      { id: 'sewer_grate_w', kind: 'sewer_grate', gx: 44.0, gy: 59.0, col: '#a3e635', top: '#1c2414', lbl: '🕳️ Under-Sewers Grate (Fl. 0 & Dark Brethren)', shortLbl: '🕳️ Under-Sewers (Fl. 0)', optLbl: 'Climb Down Under-Sewers (Floor 0)' },
-      { id: 'sewer_grate_e', kind: 'sewer_grate', gx: 60.0, gy: 59.0, col: '#a3e635', top: '#1c2414', lbl: '🕳️ East Sewer Grate (Floor 0)', shortLbl: '🕳️ East Sewer Grate', optLbl: 'Climb Down Under-Sewers (Floor 0)' },
-      { id: 'gate_north', kind: 'reach_gate', cardinal: 'N', wildsX: 600.0, wildsY: 444.5, gx: 52.0, gy: 5.5, col: '#fde047', top: '#2b241b', lbl: '⛩️ North Bastion Gate -> Outer Marches', optLbl: 'Step Out North Gate (Outer Marches)' },
-      { id: 'gate_south', kind: 'reach_gate', cardinal: 'S', wildsX: 600.0, wildsY: 555.5, gx: 52.0, gy: 98.5, col: '#fde047', top: '#2b241b', lbl: '⛩️ South Bastion Gate -> Outer Marches', optLbl: 'Step Out South Gate (Outer Marches)' },
-      { id: 'gate_west', kind: 'reach_gate', cardinal: 'W', wildsX: 544.5, wildsY: 500.0, gx: 5.5, gy: 52.0, col: '#fde047', top: '#2b241b', lbl: '⛩️ West Bastion Gate -> Outer Marches', optLbl: 'Step Out West Gate (Outer Marches)' },
-      { id: 'gate_east', kind: 'reach_gate', cardinal: 'E', wildsX: 655.5, wildsY: 500.0, gx: 98.5, gy: 52.0, col: '#fde047', top: '#2b241b', lbl: '⛩️ East Bastion Gate -> Outer Marches', optLbl: 'Step Out East Gate (Outer Marches)' }
-    ],
-    agilityCourse: {
-      name: 'Calderon Caldera Rim & Parapet Course',
-      obstacles: [
-        { gx: 36.0, gy: 40.0, lbl: '1. Scale West Rim Buttress', xp: 34 },
-        { gx: 44.0, gy: 32.0, lbl: '2. Cross North Gate Tightrope', xp: 38 },
-        { gx: 52.0, gy: 30.0, lbl: '3. Leap Caldera Aqueduct Span', xp: 42 },
-        { gx: 60.0, gy: 36.0, lbl: '4. Balance Colosseum Parapet', xp: 46 },
-        { gx: 66.0, gy: 58.0, lbl: '5. Swing Brazier Chain', xp: 52 },
-        { gx: 58.0, gy: 68.0, lbl: '6. Hurdle Market Gable Ridge', xp: 56 },
-        { gx: 46.0, gy: 68.0, lbl: '7. Vault Cistern Archway', xp: 62 },
-        { gx: 36.0, gy: 58.0, lbl: '8. Drop Watch-Balcony', xp: 85 }
-      ]
-    }
-  };
+  // Legacy 104x104 CALDERON_CAPITAL_LAYOUT removed; canonical 132x132 schemaVersion: 2 blueprint lives in upgradeCalderonAndOuterMarchesWorldV10.
 
   window.OUTER_MARCHES_LAYOUT = {
+    schemaVersion: 2, blueprintSource: 'canonical',
     id: 'wilds', cols: 1200, rows: 1000,
     name: 'The Outer Marches',
     cx: 600, cy: 500, calderonWallRadius: 52,
@@ -11019,69 +11098,6 @@ function ensureWorldOverworldAndCabinCatalogs() {
     ]
   };
 
-  window.FIVE_REACHES_LAYOUTS = {
-    whitecrag: {
-      id: 'whitecrag', cols: 36, rows: 20, name: 'Whitecrag Reach', regionalSkill: 'mining', weaponStyle: 'melee', guildId: 'fighters', guildLbl: "🏛️ Fighter's Guild Hall",
-      activeNodes: [
-        { id: 'mining', label: 'Central Crucible Weapon Vein (Melee Stones)', act: 'mining', gx: 18.0, gy: 9.8, color: '#f97316', topColor: '#272c35' },
-        { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 8.5, gy: 4.0, color: '#fbbf24', topColor: '#3f321e' }
-      ],
-      portals: [
-        { id: 'guild_fighters', kind: 'guild_door', guildId: 'fighters', gx: 27.5, gy: 4.0, col: '#f97316', top: '#3d1c12', lbl: "🏛️ Fighter's Guild Hall", optLbl: "Enter Fighter's Guild" },
-        { id: 'gate_calderon', kind: 'calderon_gate', wildsX: 228.0, wildsY: 163.5, spawnX: 18.0, spawnY: 15.8, gx: 18.0, gy: 18.0, col: '#fde047', top: '#2d2418', lbl: '⛩️ Main Gate -> Outer Marches', optLbl: 'Exit Main Gate to Outer Marches' }
-      ],
-      rooftops: null
-    },
-    seerwood: {
-      id: 'seerwood', cols: 36, rows: 20, name: 'Seerwood Reach', regionalSkill: 'woodcutting', weaponStyle: 'ranged', guildId: 'archers', guildLbl: "🏛️ Archer's Guild Hall",
-      activeNodes: [
-        { id: 'woodcutting', label: 'Central Elder Heart-Tree (Archery Stones)', act: 'woodcutting', gx: 18.0, gy: 9.8, color: '#4ade80', topColor: '#14331d' },
-        { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 8.5, gy: 4.0, color: '#fbbf24', topColor: '#3f321e' }
-      ],
-      portals: [
-        { id: 'guild_archers', kind: 'guild_door', guildId: 'archers', gx: 27.5, gy: 4.0, col: '#4ade80', top: '#14331d', lbl: "🏛️ Archer's Guild Hall", optLbl: "Enter Archer's Guild" },
-        { id: 'gate_calderon', kind: 'calderon_gate', wildsX: 154.5, wildsY: 585.0, spawnX: 18.0, spawnY: 15.8, gx: 18.0, gy: 18.0, col: '#fde047', top: '#2d2418', lbl: '⛩️ Main Gate -> Outer Marches', optLbl: 'Exit Main Gate to Outer Marches' }
-      ],
-      rooftops: null
-    },
-    frosthold: {
-      id: 'frosthold', cols: 36, rows: 20, name: 'Frosthold Reach', regionalSkill: 'siphoning', weaponStyle: 'magic', guildId: 'mages', guildLbl: "🏛️ Mage's Guild Spire",
-      activeNodes: [
-        { id: 'siphoning', label: 'Central Runic Ley-Obelisk (Magic Stones)', act: 'siphoning', gx: 18.0, gy: 9.8, color: '#818cf8', topColor: '#1e1b4b' },
-        { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 8.5, gy: 4.0, color: '#fbbf24', topColor: '#3f321e' }
-      ],
-      portals: [
-        { id: 'guild_mages', kind: 'guild_door', guildId: 'mages', gx: 27.5, gy: 4.0, col: '#818cf8', top: '#1e1b4b', lbl: "🏛️ Mage's Guild Spire", optLbl: "Enter Mage's Guild" },
-        { id: 'gate_calderon', kind: 'calderon_gate', wildsX: 926.5, wildsY: 105.0, spawnX: 18.0, spawnY: 15.8, gx: 18.0, gy: 18.0, col: '#fde047', top: '#2d2418', lbl: '⛩️ Main Gate -> Outer Marches', optLbl: 'Exit Main Gate to Outer Marches' }
-      ],
-      rooftops: null
-    },
-    mariners_port: {
-      id: 'mariners_port', cols: 36, rows: 20, name: "Mariner's Port Reach", regionalSkill: 'fishing', weaponStyle: null, guildId: 'anglers', guildLbl: '🎣 Fishing Guild Wharf',
-      activeNodes: [
-        { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 8.5, gy: 4.0, color: '#fbbf24', topColor: '#3f321e' }
-      ],
-      portals: [
-        { id: 'guild_anglers', kind: 'guild_door', guildId: 'anglers', gx: 27.5, gy: 4.0, col: '#2dd4bf', top: '#0f2938', lbl: '🎣 Fishing Guild Hall', optLbl: 'Enter Fishing Guild' },
-        { id: 'gate_calderon', kind: 'calderon_gate', wildsX: 358.0, wildsY: 841.5, spawnX: 18.0, spawnY: 5.5, gx: 18.0, gy: 3.6, col: '#fde047', top: '#2d2418', lbl: '⛩️ Main Gate -> Outer Marches', optLbl: 'Exit Main Gate to Outer Marches' }
-      ],
-      rooftops: null
-    },
-    riftway: {
-      id: 'riftway', cols: 36, rows: 20, name: 'Riftway Pirate Freeport', regionalSkill: 'thieving', weaponStyle: null, guildId: 'thieves', guildLbl: "⚓ Thieves' Guild & Shipwright",
-      activeNodes: [
-        { id: 'thieving_dock_west', label: 'West Pier Plunder Berth', shortLbl: '⚓ West Pier Berth', act: 'thieving', reqLvl: 1, gx: 8.0, gy: 16.45, standX: 8.0, standY: 15.35, color: '#c084fc', topColor: '#27173a' },
-        { id: 'thieving_dock_center', label: 'Central Pier Plunder Berth', shortLbl: '⚓ Central Pier Berth', act: 'thieving', reqLvl: 1, gx: 18.0, gy: 16.45, standX: 18.0, standY: 15.35, color: '#c084fc', topColor: '#27173a' },
-        { id: 'thieving_dock_east', label: 'East Pier Plunder Berth', shortLbl: '⚓ East Pier Berth', act: 'thieving', reqLvl: 1, gx: 28.0, gy: 16.45, standX: 28.0, standY: 15.35, color: '#c084fc', topColor: '#27173a' },
-        { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 8.5, gy: 4.0, color: '#fbbf24', topColor: '#3f321e' }
-      ],
-      portals: [
-        { id: 'guild_thieves', kind: 'guild_door', guildId: 'thieves', gx: 27.5, gy: 4.0, col: '#c084fc', top: '#27173a', lbl: "⚓ Thieves' Guild & Shipwright", optLbl: "Enter Thieves' Guild & Shipwright" },
-        { id: 'gate_calderon', kind: 'calderon_gate', wildsX: 893.0, wildsY: 756.5, spawnX: 18.0, spawnY: 5.5, gx: 18.0, gy: 3.6, col: '#fde047', top: '#2d2418', lbl: '⛩️ Main Gate -> Outer Marches', optLbl: 'Exit Main Gate to Outer Marches' }
-      ],
-      rooftops: null
-    }
-  };
 
   window.CABIN_DECOR_CATALOG = [
     { id: 'hearth_fire', name: 'Ironstone Hearthfire', icon: '🔥', costGp: 1500, reqHst: 1, desc: 'Crackling stone hearth for the center of your cabin.' },
@@ -12613,8 +12629,6 @@ function tickUnifiedHomesteadAndPotionBelt() {
     + ((Number(state.clan?.fortStructures?.[3]?.level) || 0) * 0.002) + (Number(rmBelt?.freeSipBonusRatio) || 0)
     + (typeof hasEquippedRelic === 'function' && hasEquippedRelic('apex_chronos') ? 0.25 : 0);
   const freeSipChance = Number.isFinite(rawFreeSip) ? Math.max(0, Math.min(0.85, rawFreeSip)) : 0;
-  const timerTriggerRatio = Math.max(0, Math.min(0.95, (Number(state.beltSettings?.autoDrinkTimerPct ?? 20) || 0) / 100));
-  const prayThresholdRatio = Math.max(0, Math.min(0.95, (Number(state.beltSettings?.autoDrinkPrayerPct ?? 40) || 0) / 100));
   const activeDuel = state.stage?.colosseumDuel?.active ? state.stage.colosseumDuel : (state.colosseumDuel?.active ? state.colosseumDuel : null);
   const arenaRules = state.stage?.mode === 'arena' ? state.combat?.arenaRules : null;
   const duelNoPotions = Boolean((activeDuel && (activeDuel.rules?.noDrinks || activeDuel.rules?.noPotions)) || arenaRules?.noDrinks || arenaRules?.noPotions);
@@ -12630,48 +12644,30 @@ function tickUnifiedHomesteadAndPotionBelt() {
     }
     const pt = state.potionTimers[rec.id], shouldRun = homePotions.has(rec.id) ? inHomeStage : inLiveCombat;
     if (!legacyRunTickPotions.has(rec.id) && pt.activeSec > 0 && shouldRun) pt.activeSec = Math.max(0, +(pt.activeSec - tickSec).toFixed(2));
-    const onBelt = (state.beltSlots || []).includes(rec.id), remRatio = pt.maxSec > 0 ? (pt.activeSec / pt.maxSec) : 0;
-    if (!duelNoPotions && state.autoBelt && onBelt && shouldRun && remRatio <= timerTriggerRatio) {
-      const hasBankPot = (state.bank?.potions?.[rec.id] || 0) > 0;
-      const vPotIdx = !hasBankPot && Array.isArray(state.bank?.vaultItems)
-        ? state.bank.vaultItems.findIndex(v => v && v.kind === 'potion' && (v.potionId || v.potKey || String(v.id || '').replace(/^(potion_|pot_)/, '')) === rec.id && (v.count || 1) > 0)
-        : -1;
-      const bagPotIdx = !hasBankPot && vPotIdx === -1 && Array.isArray(state.bagSlots)
-        ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.potKey || String(s.id || '').replace(/^(potion_|pot_)/, '')) === rec.id)
-        : -1;
-      if (hasBankPot || vPotIdx !== -1 || bagPotIdx !== -1) {
-        if (Math.random() >= freeSipChance) {
-          if (hasBankPot) state.bank.potions[rec.id]--;
-          else if (vPotIdx !== -1) { const vp = state.bank.vaultItems[vPotIdx]; if ((vp.count || 1) > 1) vp.count--; else state.bank.vaultItems.splice(vPotIdx, 1); }
-          else { const bSlot = state.bagSlots[bagPotIdx]; if ((bSlot.count || 1) > 1) bSlot.count--; else state.bagSlots[bagPotIdx] = null; refreshBagEncumbranceState(); consumedFromBag = true; }
-        }
-        pt.maxSec = baseDur; pt.activeSec = baseDur;
+    const onBelt = (state.beltSlots || []).includes(rec.id);
+    const beltPotQty = Math.max(0, Math.floor(Number(state.beltStock?.[rec.id]) || 0));
+    if (!duelNoPotions && state.autoDrink !== false && onBelt && shouldRun && beltPotQty > 0 && pt.activeSec <= Math.max(1, tickSec)) {
+      if (Math.random() >= freeSipChance) {
+        if (!state.beltStock || typeof state.beltStock !== 'object') state.beltStock = {};
+        state.beltStock[rec.id] = Math.max(0, beltPotQty - 1);
       }
+      pt.maxSec = baseDur; pt.activeSec = baseDur;
     }
   });
 
-  if (!duelNoPotions && state.autoBelt && inLiveCombat && (state.beltSlots || []).includes('superPrayer')) {
+  if (!duelNoPotions && state.autoDrink !== false && inLiveCombat && (state.beltSlots || []).includes('superPrayer')) {
     if (!state.combat) state.combat = { hp: 100, maxHp: 100, prayer: 100, maxPrayer: 100 };
     const rawMaxPray = Number(state.combat.maxPrayer);
     const safeMaxPray = Number.isFinite(rawMaxPray) && rawMaxPray > 0 ? rawMaxPray : 100;
     const rawCurPray = Number(state.combat.prayer);
     const curPray = Number.isFinite(rawCurPray) ? rawCurPray : safeMaxPray;
-    if (curPray <= Math.max(6, safeMaxPray * prayThresholdRatio)) {
-      const hasBankPray = (state.bank?.potions?.superPrayer || 0) > 0;
-      const vPrayIdx = !hasBankPray && Array.isArray(state.bank?.vaultItems)
-        ? state.bank.vaultItems.findIndex(v => v && v.kind === 'potion' && (v.potionId === 'superPrayer' || v.id === 'potion_superPrayer') && (v.count || 1) > 0)
-        : -1;
-      const prayBagIdx = !hasBankPray && vPrayIdx === -1 && Array.isArray(state.bagSlots)
-        ? state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId === 'superPrayer' || s.id === 'potion_superPrayer'))
-        : -1;
-      if (hasBankPray || vPrayIdx !== -1 || prayBagIdx !== -1) {
-        if (Math.random() >= freeSipChance) {
-          if (hasBankPray) state.bank.potions.superPrayer--;
-          else if (vPrayIdx !== -1) { const vp = state.bank.vaultItems[vPrayIdx]; if ((vp.count || 1) > 1) vp.count--; else state.bank.vaultItems.splice(vPrayIdx, 1); }
-          else { const pSlot = state.bagSlots[prayBagIdx]; if ((pSlot.count || 1) > 1) pSlot.count--; else state.bagSlots[prayBagIdx] = null; refreshBagEncumbranceState(); consumedFromBag = true; }
-        }
-        state.combat.prayer = Math.min(safeMaxPray, +(curPray + 120).toFixed(1));
+    const beltPrayQty = Math.max(0, Math.floor(Number(state.beltStock?.superPrayer) || 0));
+    if (beltPrayQty > 0 && curPray <= Math.max(6, Math.ceil(safeMaxPray * 0.08))) {
+      if (Math.random() >= freeSipChance) {
+        if (!state.beltStock || typeof state.beltStock !== 'object') state.beltStock = {};
+        state.beltStock.superPrayer = Math.max(0, beltPrayQty - 1);
       }
+      state.combat.prayer = Math.min(safeMaxPray, +(curPray + 120).toFixed(1));
     }
   }
   if (consumedFromBag && (state.activeTab === 'bag' || state.classicRightTab === 'bag' || state.classicViewportTab === 'bag') && typeof renderActiveTab === 'function') renderActiveTab();
@@ -12714,6 +12710,7 @@ function collectEstateCrateToBank(estateIdOrAll) {
     return 0;
   }
   if (typeof sortUnifiedBankVaultItems === 'function') sortUnifiedBankVaultItems();
+  if (state.uiTutorialFlags) state.uiTutorialFlags.usedBankOrCrate = true;
   const hstXp = Math.round(totalMoved * (35 + ownedCount * 12));
   grantSkillXp('homesteading', hstXp);
   if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
@@ -12837,6 +12834,7 @@ function bindEncumbranceAndTwelvePotionsHooks() {
       }
       if (active('aetherfontElixir')) {
         tel.prayerDrainPerTick = +((tel.prayerDrainPerTick || 0) * 0.70).toFixed(2);
+        tel.totalSpecRegenMult = +((tel.totalSpecRegenMult || 1) * 1.20).toFixed(2);
       }
       if (active('crucibleBerserkDraught')) {
         tel.maxHit = Math.max(1, Math.round((tel.maxHit || 1) * 1.22));
@@ -12877,13 +12875,16 @@ function bindHomeEstateFrontCrateStageOverlay() {
     if (Array.isArray(state.bank?.rawFish)) state.bank.rawFish.fill(0);
     if (Array.isArray(state.bank?.cookedFood)) state.bank.cookedFood.fill(0);
 
-    const curEqTier = state.bank?.equippedFoodTier || 1;
-    const hasPreferredInBag = (state.bagSlots || []).some(s => s && s.kind === 'cooked_food' && (s.tier || 1) === curEqTier);
-    if (!hasPreferredInBag && state.bank) {
-      const bestBagFood = (state.bagSlots || [])
-        .filter(s => s && s.kind === 'cooked_food')
-        .sort((a, b) => (b.tier || 1) - (a.tier || 1))[0];
-      if (bestBagFood) state.bank.equippedFoodTier = bestBagFood.tier || 1;
+    const curEqTier = typeof state.bank?.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 1;
+    if (curEqTier > 0) {
+      const hasPreferredOnBelt = Math.max(0, Math.floor(Number(state.beltFoodStock?.[curEqTier]) || 0)) > 0;
+      const hasPreferredInBag = (state.bagSlots || []).some(s => s && s.kind === 'cooked_food' && (s.tier || 1) === curEqTier);
+      if (!hasPreferredOnBelt && !hasPreferredInBag && state.bank) {
+        const bestBagFood = (state.bagSlots || [])
+          .filter(s => s && s.kind === 'cooked_food')
+          .sort((a, b) => (b.tier || 1) - (a.tier || 1))[0];
+        if (bestBagFood) state.bank.equippedFoodTier = bestBagFood.tier || 1;
+      }
     }
 
     const cnv = document.getElementById('stageCanvas');
@@ -13059,7 +13060,7 @@ function ensureStyleLoadoutSlotsState() {
     weaponCosmetic: null, armorCosmetic: null,
     prayers: { overhead: null, mastery: null, godPrayer: null },
     beltSlots: [null, null, null, null, null],
-    equippedFoodTier: state.bank?.equippedFoodTier || 1,
+    equippedFoodTier: typeof state.bank?.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 1,
     beltSettings: { ...(state.beltSettings || { autoEatHpPct: 65, autoDrinkPrayerPct: 40, autoDrinkTimerPct: 20 }) }
   });
 
@@ -13146,7 +13147,7 @@ function syncActiveStyleLoadoutSnapshot() {
     armorCosmetic: cloneGear(state.loadout.armorCosmetic),
     prayers: { ...(state.loadout.prayers || { overhead: null, mastery: null, godPrayer: null }) },
     beltSlots: (Array.isArray(state.beltSlots) && state.beltSlots.length === 5) ? [...state.beltSlots] : [null, null, null, null, null],
-    equippedFoodTier: state.bank?.equippedFoodTier || 1,
+    equippedFoodTier: typeof state.bank?.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 1,
     beltSettings: { ...(state.beltSettings || { autoEatHpPct: 65, autoDrinkPrayerPct: 40, autoDrinkTimerPct: 20 }) }
   };
 }
@@ -13210,8 +13211,8 @@ function switchStyleLoadoutSlot(targetStyle) {
     ? { overhead: null, mastery: null, godPrayer: null }
     : { ...(nextSlot.prayers || { overhead: null, mastery: null, godPrayer: null }) };
   state.beltSlots = (Array.isArray(nextSlot.beltSlots) && nextSlot.beltSlots.length === 5) ? [...nextSlot.beltSlots] : [null, null, null, null, null];
-  if (state.bank && nextSlot.equippedFoodTier) {
-    state.bank.equippedFoodTier = Math.max(1, Math.min(7, Math.floor(Number(nextSlot.equippedFoodTier) || 1)));
+  if (state.bank && typeof nextSlot.equippedFoodTier === 'number') {
+    state.bank.equippedFoodTier = Math.max(0, Math.min(7, Math.floor(nextSlot.equippedFoodTier)));
   }
   if (nextSlot.beltSettings) {
     state.beltSettings = { ...nextSlot.beltSettings };
@@ -14441,7 +14442,6 @@ function ensureProceduralTerrainShaderCache(forceRebuild) {
       if (mode === 'home' || mode === 'town') return this.maps[reach] ? reach : 'whitecrag';
       if (mode === 'cabin') return 'tpl_cabin';
       if (mode === 'crypt' || (mode === 'guild' && typeof state !== 'undefined' && state?.stage?.guildId === 'dark_brethren')) return 'tpl_dungeon_crypt';
-      if (mode === 'crypt' || (mode === 'guild' && typeof state !== 'undefined' && state?.stage?.guildId === 'dark_brethren')) return 'tpl_dungeon_crypt';
       if (mode === 'guild') return 'tpl_guild';
       if (mode === 'arena' || mode === 'clan_war') return 'tpl_arena';
       if (mode === 'abyssal_gate') return 'tpl_dungeon_abyss';
@@ -15045,6 +15045,7 @@ function ensureRegionalEconomyAndFenceArbitrageEngine() {
       if (state.homesteadState) {
         state.homesteadState.greenhouseTimerSec = 0;
         state.homesteadState.expeditionTimerSec = 0;
+        state.homesteadState.trapTimerSec = 0;
       }
       if (isPlayerInSafeZone() && state.combat) {
         state.combat.respawnTimerSec = 0;
@@ -15524,6 +15525,81 @@ function getOrMutateStudioTownSnapshot(action, zoneId, payload) {
     const prevSheets = Object.assign({}, tm.sheets); window.RS_THREE_LAYER_MAP_ENGINE = null; ensureProceduralTerrainShaderCache(true); if (typeof upgradeCalderonAndOuterMarchesWorldV10 === 'function') upgradeCalderonAndOuterMarchesWorldV10();
     Object.entries(prevSheets).forEach(([sid, sObj]) => { if (!sObj.builtIn) window.RS_THREE_LAYER_MAP_ENGINE.sheets[sid] = sObj; }); window._rsStudioWorldRev = (window._rsStudioWorldRev || 0) + 1; window.RS_THREE_LAYER_MAP_ENGINE.persistToIdb(); return { ok: true };
   }
+  if (action === 'DIFF') {
+    let allSaved = {};
+    try { allSaved = JSON.parse(localStorage.getItem('rs_custom_town_layouts_v1') || '{}') || {}; } catch (e) { allSaved = {}; }
+    const savedZone = allSaved[zId] || null;
+    const diffs = [];
+    const cmpList = (label, liveArr, savedArr) => {
+      const a = Array.isArray(liveArr) ? liveArr : [], b = Array.isArray(savedArr) ? savedArr : [];
+      if (a.length !== b.length) diffs.push({ key: label, liveCount: a.length, savedCount: b.length });
+      const n = Math.min(a.length, b.length);
+      for (let i = 0; i < n; i++) {
+        const ax = Number(a[i] && a[i].gx), ay = Number(a[i] && a[i].gy), bx = Number(b[i] && b[i].gx), by = Number(b[i] && b[i].gy);
+        if (Math.abs(ax - bx) > 0.01 || Math.abs(ay - by) > 0.01) diffs.push({ key: label + '[' + i + ']', id: (a[i] && a[i].id) || String(i), live: [ax, ay], saved: [bx, by] });
+      }
+    };
+    if (zId === 'calderon' && window.CALDERON_CAPITAL_LAYOUT && savedZone) cmpList('landmarks', window.CALDERON_CAPITAL_LAYOUT.landmarks, savedZone.landmarks);
+    else if (zId === 'wilds' && window.OUTER_MARCHES_LAYOUT && savedZone) { cmpList('calderonGates', window.OUTER_MARCHES_LAYOUT.calderonGates, savedZone.calderonGates); cmpList('reachEntrances', window.OUTER_MARCHES_LAYOUT.reachEntrances, savedZone.reachEntrances); cmpList('wayshrines', window.OUTER_MARCHES_LAYOUT.wayshrines, savedZone.wayshrines); }
+    else if (window.FIVE_REACHES_LAYOUTS && window.FIVE_REACHES_LAYOUTS[zId] && savedZone) { cmpList('activeNodes', window.FIVE_REACHES_LAYOUTS[zId].activeNodes, savedZone.activeNodes); cmpList('portals', window.FIVE_REACHES_LAYOUTS[zId].portals, savedZone.portals); }
+    const schemaVer = zId === 'calderon'
+      ? Number((window.CALDERON_CAPITAL_LAYOUT && window.CALDERON_CAPITAL_LAYOUT.schemaVersion) || 1)
+      : (zId === 'wilds'
+        ? Number((window.OUTER_MARCHES_LAYOUT && window.OUTER_MARCHES_LAYOUT.schemaVersion) || 1)
+        : Number((window.FIVE_REACHES_LAYOUTS && window.FIVE_REACHES_LAYOUTS[zId] && window.FIVE_REACHES_LAYOUTS[zId].schemaVersion) || 1));
+    const savedSchema = Number(allSaved._v14Schema || 1);
+    const staleOverride = Boolean(savedZone && savedSchema < schemaVer);
+    return { ok: true, zoneId: zId, schemaVersion: schemaVer, savedSchemaVersion: savedSchema, staleOverride, hasSavedOverride: Boolean(savedZone), diffs, prefabsReady: Boolean(window.RS25D_PREFABS), buildersReady: Boolean(window.RS25D_BLUEPRINT_BUILDERS) };
+  }
+  if (action === 'AUDIT_ALL' || action === 'AUDIT_REACHABILITY') {
+    const zones = (action === 'AUDIT_ALL') ? ['calderon', 'wilds', 'whitecrag', 'seerwood', 'frosthold', 'mariners_port', 'riftway'] : [zId];
+    const report = [];
+    const checkPt = (colMap, gx, gy, label, out) => {
+      if (!Number.isFinite(gx) || !Number.isFinite(gy)) return;
+      const k = Math.round(gx) + ',' + Math.round(gy);
+      if (colMap && colMap[k]) out.push({ label, gx: +Number(gx).toFixed(2), gy: +Number(gy).toFixed(2), tile: k });
+    };
+    for (let zi = 0; zi < zones.length; zi++) {
+      const id = zones[zi];
+      const zm = (tm && tm.maps && tm.maps[id]) || null;
+      const colMap = (zm && zm.collision) || null;
+      const blocked = [];
+      let checked = 0;
+      if (id === 'calderon' && window.CALDERON_CAPITAL_LAYOUT) {
+        const cal = window.CALDERON_CAPITAL_LAYOUT;
+        (cal.landmarks || []).forEach((lm) => {
+          if (!lm) return;
+          if (!lm.sectorHall) { checked++; checkPt(colMap, lm.gx, lm.gy, 'lm:' + (lm.id || lm.kind), blocked); }
+          if (Number.isFinite(lm.galleryX) && Number.isFinite(lm.galleryY)) { checked++; checkPt(colMap, lm.galleryX, lm.galleryY, 'gallery:' + (lm.id || lm.kind), blocked); }
+        });
+        if (cal.colosseum) {
+          if (cal.colosseum.spawnA) { checked++; checkPt(colMap, cal.colosseum.spawnA.gx, cal.colosseum.spawnA.gy, 'spawn:colosseum_A', blocked); }
+          if (cal.colosseum.spawnB) { checked++; checkPt(colMap, cal.colosseum.spawnB.gx, cal.colosseum.spawnB.gy, 'spawn:colosseum_B', blocked); }
+          if (cal.colosseum.exitSpot) { checked++; checkPt(colMap, cal.colosseum.exitSpot.gx, cal.colosseum.exitSpot.gy, 'exit:colosseum', blocked); }
+        }
+        const calObs0 = cal.agilityCourse && cal.agilityCourse.obstacles && cal.agilityCourse.obstacles[0];
+        if (calObs0 && Number.isFinite(calObs0.gx) && Number.isFinite(calObs0.gy)) { checked++; checkPt(colMap, calObs0.gx, calObs0.gy, 'agility:start', blocked); }
+      } else if (id === 'wilds' && window.OUTER_MARCHES_LAYOUT) {
+        const om = window.OUTER_MARCHES_LAYOUT;
+        if (om.calderonHub) { checked++; checkPt(colMap, om.calderonHub.gx, om.calderonHub.gy, 'hub:' + (om.calderonHub.id || 'calderon'), blocked); }
+        (om.calderonGates || []).forEach((g) => { if (!g) return; checked++; checkPt(colMap, g.gx, g.gy, 'cgate:' + g.id, blocked); });
+        (om.reachEntrances || []).forEach((g) => { if (!g) return; checked++; checkPt(colMap, g.gx, g.gy, 'rgate:' + g.id, blocked); });
+        (om.wayshrines || []).forEach((w) => { if (!w) return; checked++; checkPt(colMap, w.gx, w.gy, 'shrine:' + w.id, blocked); });
+        (om.sectors || []).forEach((s) => { if (!s) return; checked++; checkPt(colMap, s.gx, s.gy, 'sector:' + s.id, blocked); });
+      } else if (window.FIVE_REACHES_LAYOUTS && window.FIVE_REACHES_LAYOUTS[id]) {
+        const rl = window.FIVE_REACHES_LAYOUTS[id];
+        (rl.activeNodes || []).forEach((n) => { if (!n) return; checked++; checkPt(colMap, n.gx, n.gy, 'node:' + n.id, blocked); });
+        (rl.portals || []).forEach((p) => { if (!p) return; checked++; checkPt(colMap, p.gx, p.gy, 'portal:' + p.id, blocked); });
+        if (rl.cabin && Number.isFinite(rl.cabin.gx) && Number.isFinite(rl.cabin.gy)) { checked++; checkPt(colMap, rl.cabin.gx, rl.cabin.gy, 'cabin:' + id, blocked); }
+        const rlObs0 = rl.agilityCourse && rl.agilityCourse.obstacles && rl.agilityCourse.obstacles[0];
+        if (rlObs0 && Number.isFinite(rlObs0.gx) && Number.isFinite(rlObs0.gy)) { checked++; checkPt(colMap, rlObs0.gx, rlObs0.gy, 'agility:start', blocked); }
+      }
+      report.push({ zoneId: id, hasCollision: Boolean(colMap), checked, blockedCount: blocked.length, blocked: blocked.slice(0, 12) });
+    }
+    const totalBlocked = report.reduce((s, r) => s + r.blockedCount, 0);
+    const unverifiedZones = report.filter((r) => !r.hasCollision).length;
+    return { ok: true, totalZones: report.length, totalBlocked, unverifiedZones, report };
+  }
   return null;
 }
 
@@ -15647,7 +15723,8 @@ function upgradeThreeLayerFlexibleAssetEngine() {
         } else if (entry.relPath) {
           applySrc(entry.relPath);
           if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
-            fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent(entry.relPath))
+            const devAssetBase = String(window.__RS_LOCAL_ASSET_BASE__ || '').replace(/\/$/, '');
+            if (devAssetBase) fetch(devAssetBase + '/read_binary?path=' + encodeURIComponent(entry.relPath))
               .then(r => r.ok ? r.json() : null)
               .then(d => {
                 if (d && d.ok && d.dataUrl) {
@@ -15815,7 +15892,8 @@ function upgradeThreeLayerFlexibleAssetEngine() {
     };
 
     if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
-      fetch('http://127.0.0.1:18991/read_binary?path=' + encodeURIComponent('assets/maps/world_tilemaps.json'))
+      const devAssetBase = String(window.__RS_LOCAL_ASSET_BASE__ || '').replace(/\/$/, '');
+      if (devAssetBase) fetch(devAssetBase + '/read_binary?path=' + encodeURIComponent('assets/maps/world_tilemaps.json'))
         .then(r => r.ok ? r.json() : null)
         .then(res => {
           const b = res && res.ok ? res.json : null;
@@ -16000,12 +16078,13 @@ function executeLiveReachSkillingTick(nearNode, nPos, tel, wProf, hstMultiYield,
   if (act === 'fishing') {
     const fTier = Math.max(1, Math.min(7, state.fishingTierSelect || 1)), fIdx = fTier - 1;
     const fObj = FISH_CATALOG[fIdx] || FISH_CATALOG[0], reqFishSec = getFishingCycleSec(fTier);
-    state.spawnerProgressSec = +((Number.isFinite(state.spawnerProgressSec) ? state.spawnerProgressSec : 0) + 0.65).toFixed(2);
+    const estBuff = typeof getOwnedEstateSkillBuff === 'function' ? getOwnedEstateSkillBuff('mariners_port', 'fishing') : { speedMult: 1.0, doubleChance: 0, catchBonusPct: 0 };
+    state.spawnerProgressSec = +((Number.isFinite(state.spawnerProgressSec) ? state.spawnerProgressSec : 0) + 0.65 * (estBuff.speedMult || 1.0)).toFixed(2);
     if (state.spawnerProgressSec < reqFishSec) return;
     state.spawnerProgressSec = 0;
-    const estBuff = typeof getOwnedEstateSkillBuff === 'function' ? getOwnedEstateSkillBuff('mariners_port', 'fishing') : { doubleChance: 0 };
     const anglersBonus = (state.guildJoined?.anglers ? 12 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 1 ? 4 : 0);
-    const catchChance = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, (state.identity.biome === 'mariners_port' ? 12 : 0) + anglersBonus + getEquippedRelicPotencyMult('rel_skl_super_merge') * 8);
+    const raceFishCookBonus = typeof computeRacesAndMutationsTelemetry === 'function' ? (Number(computeRacesAndMutationsTelemetry().fishCookBonusPct) || 0) : 0;
+    const catchChance = getFishingCatchChancePct(fTier, state.skills.fishing?.level || 1, (state.identity.biome === 'mariners_port' ? 12 : 0) + (estBuff.catchBonusPct || 0) + anglersBonus + getEquippedRelicPotencyMult('rel_skl_super_merge') * 8 + raceFishCookBonus);
     if (Math.random() * 100 < catchChance) {
       const dblBonus = (state.guildJoined?.anglers ? 0.10 : 0) + ((state.guildQuestProgress?.anglers || 0) >= 2 ? 0.05 : 0) + (estBuff.doubleChance || 0);
       const qty = (Math.random() < (getGoldBuffScaledPct('high_cast') * 0.01 + (tel.beltHasHarvester ? 0.15 : 0) + dblBonus) ? 2 : 1) * hstMultiYield * multiHarvestMult;
@@ -16044,7 +16123,7 @@ function executeLiveReachSkillingTick(nearNode, nPos, tel, wProf, hstMultiYield,
     const ss = ensurePrivateerShipState();
     ss.voyagesCompleted = (Number.isFinite(Number(ss.voyagesCompleted)) ? Number(ss.voyagesCompleted) : 0) + 1;
     const thvLvl = state.skills.thieving?.level || 1;
-    const dblChance = Math.min(0.95, ((parseFloat(tel.doublePlunderPct || 0) + (state.guildJoined?.thieves ? 10 : 0)) / 100) + shipBon.doublePlunderChance);
+    const dblChance = Math.min(0.95, (parseFloat(tel.doublePlunderPct || 0) / 100) + shipBon.doublePlunderChance);
     const procMult = (Math.random() < dblChance ? 2 : 1) * multiHarvestMult * (estBuff.plunderMult || 1.0);
     // Thieving is the premier niche-supply smuggler, NOT a primary gold faucet:
     const gpGain = Math.max(3, Math.round((3 + thvLvl * 0.22) * shipBon.goldMult * Math.min(2.0, procMult)));
@@ -16110,10 +16189,56 @@ function drawUnderSewersFloorZeroPortals(renderQueue, hTier) {
       ctx.font = 'bold 9px "JetBrains Mono"';
       ctx.fillStyle = '#ffff00';
       ctx.textAlign = 'center';
-      ctx.fillText('🪜 Ladder -> Calderon', 0, -41);
+      const ladLbl = 'Ladder -> Calderon';
+      const ladW = ctx.measureText(ladLbl).width;
+      drawCanvasComicEmblem(ctx, '🪜', -ladW / 2 - 13, -50, 11);
+      ctx.fillText(ladLbl, 4, -41);
       ctx.restore();
     }
   });
+}
+
+function drawCanvasComicEmblem(ctx, rawGlyph, x, y, size) {
+  const g = String(rawGlyph || '').replace(/\uFE0F/g, '').trim();
+  const s = Number(size) > 0 ? Number(size) : 14;
+  if (!g || !ctx) return;
+  if (!window._rsComicEmblemImgCache) window._rsComicEmblemImgCache = Object.create(null);
+  let entry = window._rsComicEmblemImgCache[g];
+  if (!entry && typeof window.getCustomComicEmblemDataUrl === 'function') {
+    const src = window.getCustomComicEmblemDataUrl(g);
+    if (src) {
+      const img = new Image();
+      entry = { img, loaded: false, failed: false };
+      img.onload = () => { entry.loaded = true; };
+      img.onerror = () => { entry.failed = true; };
+      img.src = src;
+      window._rsComicEmblemImgCache[g] = entry;
+    }
+  }
+  if (entry && entry.loaded && !entry.failed) {
+    ctx.drawImage(entry.img, x, y, s, s);
+    return;
+  }
+  const cx = x + s / 2;
+  const cy = y + s / 2;
+  const r = s * 0.44;
+  ctx.save();
+  ctx.fillStyle = '#3d311a';
+  ctx.strokeStyle = '#0c090d';
+  ctx.lineWidth = Math.max(1.2, s * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx + r, cy);
+  ctx.lineTo(cx, cy + r);
+  ctx.lineTo(cx - r, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(1.4, r * 0.36), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function getFishingCycleSec(tier) {
@@ -18280,6 +18405,7 @@ function computeCreativeStyleTelemetryExtras(stStatuses, ctx) {
   const cadenceRecoverSwings = Math.max(0, cmb.cadenceRecoverSwings || 0);
   const eclipseActive = (cmb.lunarEclipseSec || 0) > 0 || hasAnySpecBuff('eclipse_sync');
   const vanguardFortBonus = (cmb.vanguardFortSec || 0) > 0 ? 20 : 0;
+  const vanguardAggroActive = (cmb.vanguardAggroSec || 0) > 0;
 
   return {
     boilerHeat,
@@ -18298,9 +18424,10 @@ function computeCreativeStyleTelemetryExtras(stStatuses, ctx) {
     cadenceLoanSwings,
     cadenceRecoverSwings,
     eclipseActive,
+    vanguardAggroActive,
     wakeAmbushReady: !!cmb.sirenWakeAmbushReady,
     maxHitExtra: invMaxHit + greedGoldDmgBonus + harmonicDrainBonus + (boilerRedlineActive ? 0.16 : 0) + (weaveCombo * 0.015) + (hasSanctumZone ? 0.10 : 0),
-    minFloorExtra: tetherSoloFloor + (sabotPrecisionLock ? Math.min(26, sabotStacks * 0.8) : 0),
+    minFloorExtra: tetherSoloFloor + (sabotPrecisionLock ? Math.min(26, sabotStacks * 0.8) : 0) + (vanguardAggroActive ? 10 : 0),
     accuracyExtra: invAccEva + (sabotPrecisionLock ? 15 : 0),
     defPenExtra: invDefPen + silencePenBonus + (sabotPrecisionLock ? Math.min(18, sabotStacks * 0.6) : 0),
     critChanceExtra: perfectionStreak * 1.2 + (profileInvertActive && enemyProfile === 'Evasive' ? 35 : 0),
@@ -18535,7 +18662,7 @@ function executeCreativeStyleMechanicsPhase(phase, stepCtx) {
       }
     }
     if (s('tether') > 0) {
-      const linkRatio = Math.min(0.45, s('tether') * 0.015);
+      const linkRatio = Math.min(0.57, s('tether') * 0.015 + (hasEquippedRelic('boss_packlord') ? 0.12 : 0));
       extraConstructDmg += Math.max(1, Math.round(maxHit * linkRatio * (state.stage?.mode === 'monster' ? 0.55 : 0.32)));
     }
 
@@ -18629,7 +18756,7 @@ function executeCreativeStyleMechanicsPhase(phase, stepCtx) {
           if (primC) st[primC] = (st[primC] || 0) + 1;
         }
       } else if (bc === 'sever') { cmb.severDisarmSec = 3.0; extraBurstFlat += Math.round(maxHit * 0.70); }
-      else if (bc === 'grapple') extraBurstFlat += Math.round(maxHit * 1.00);
+      else if (bc === 'grapple') extraBurstFlat += Math.round(maxHit * (hasEquippedRelic('boss_arisen') ? 1.12 : 1.00));
       else if (bc === 'rift') { extraBurstFlat += Math.round(maxHit * 0.90); cmb.riftStrideBank = 10; }
       else if (bc === 'blast') {
         const zCount = Array.isArray(cmb.stageZones) ? cmb.stageZones.length : 0;
@@ -18682,7 +18809,7 @@ function executeCreativeStyleMechanicsPhase(phase, stepCtx) {
       return { incoming: 0 };
     }
 
-    const slowRatio = Math.min(0.35, (s('torpor') * 0.012) + (s('grave_chill') * 0.012));
+    const slowRatio = Math.min(0.45, (s('torpor') * 0.012) + (s('grave_chill') * 0.012) + (hasEquippedRelic('boss_glacial') ? 0.10 : 0));
     const frenzyAccel = Math.min(0.45, s('frenzy') * 0.008);
     const swingRate = Math.max(0.55, 1.0 - slowRatio + frenzyAccel);
     cmb.enemySwingAccum = (cmb.enemySwingAccum || 0) + swingRate;
@@ -18795,7 +18922,8 @@ function resolveCombatOffenseAndConditionsTick(ctx) {
   let enemyDodged = false;
   if (!vBon.homingArrows && enemyProfile === 'Evasive' && (st.scourge || 0) < 25 && (state.combat.stasisFreezeSec || 0) <= 0) {
     const dodgeReduction = (((Number(tel.accuracyRatingPct) || 100) - 100) * 0.25) + ((st.scourge || 0) * 2.0) + ((st.stagger || 0) * 1.0) + ((st.petrify || 0) * 1.5) + ((st.brine || 0) * 1.2) + ((st.grapple || 0) * 1.2) + (expPre.extraDodgeReduction || 0);
-    if (Math.random() * 100 < Math.max(0, 26 - dodgeReduction)) enemyDodged = true;
+    const effDodgeChance = Math.max(0, 26 - dodgeReduction) * (tel.raceMutTel?.pierceHalfDodge ? 0.5 : 1.0);
+    if (Math.random() * 100 < effDodgeChance) enemyDodged = true;
   }
   const iscarPenBonus = (tel.covBoundId === 'boethiah' && ((st.bleed || 0) > 0 || (st.blind || 0) > 0 || (st.fear || 0) > 0 || (st.umbral || 0) > 0 || (st.shadow_stitch || 0) > 0)) ? 20 : 0;
   let fortressMult = 1.0;
@@ -18815,8 +18943,8 @@ function resolveCombatOffenseAndConditionsTick(ctx) {
     isCrit = false;
     state.combat.resolveCharges = Math.min(8, (state.combat.resolveCharges || 0) + 1);
   }
-  if (!isCrit && !sabotLocked && (hasEquippedRelic('rel_karma') || (st.karma || 0) > 0)) st.karma = Math.min(200, (st.karma || 0) + 2);
-  const minRollRatio = Math.max(0.70, Math.min(0.96, 0.65 + (tel.minHitFloorPct || 15) * 0.003 + (st.karma || 0) * 0.004));
+  if (!isCrit && !sabotLocked && (hasEquippedRelic('rel_karma') || hasEquippedRelic('boss_chaos') || (st.karma || 0) > 0)) st.karma = Math.min(200, (st.karma || 0) + 2);
+  const minRollRatio = Math.max(0.70, Math.min(0.98, 0.65 + (tel.minHitFloorPct || 15) * 0.003 + (st.karma || 0) * 0.004 + (hasEquippedRelic('boss_chaos') ? 0.04 : 0)));
   const maxRollRatio = Math.min(1.95, Math.max(1.06, ((tel.maxRollCeilingPct || 106) + (pcStats.ceilingBonusPct || 0)) / 100));
   let rollRange = minRollRatio + Math.random() * (maxRollRatio - minRollRatio);
   if (expPre.forceSmokeCrit || (state.combat.volatilityCeilingSwings || 0) > 0) {
@@ -18862,9 +18990,16 @@ function resolveCombatOffenseAndConditionsTick(ctx) {
   if (!enemyDodged && tel.covBoundId === 'mephala' && ((st.tether || 0) > 0 || (st.silence || 0) > 0 || (st.venom || 0) > 0)) {
     st.venom = Math.min(200, (st.venom || 0) + 2);
   }
+  if (!enemyDodged && Array.isArray(tel.raceMutTel?.onHitConds) && tel.raceMutTel.onHitConds.length > 0) {
+    tel.raceMutTel.onHitConds.forEach(oc => { if (oc && oc.cond && oc.stacks > 0) st[oc.cond] = Math.min(200, (st[oc.cond] || 0) + oc.stacks); });
+  }
   if (!enemyDodged && tel.sheoAspect) {
     if (tel.sheoAspect.id === 'bale') { st.frenzy = Math.min(200, (st.frenzy || 0) + 4); st.burn = Math.min(200, (st.burn || 0) + 4); }
     else { st.stasis = Math.min(200, (st.stasis || 0) + 4); st.petrify = Math.min(200, (st.petrify || 0) + 4); }
+  }
+  if (!enemyDodged && state.loadout?.prayers?.godPrayer === 'vow_earthshaker' && Math.random() < 0.12) {
+    st.stagger = Math.min(200, (st.stagger || 0) + 1);
+    st.chill = Math.min(200, (st.chill || 0) + 1);
   }
   const isFreshEnemy = (state.combat.fightElapsedSec || 0) <= 0.70 || state.combat.enemyHp >= state.combat.enemyMaxHp;
   const isBossOrSupTarget = !!(state.combat.isSuperior || state.stage.mode === 'boss' || state.stage.mode === 'dungeon_contract' || state.stage.mode === 'akaros_vault');
@@ -18969,12 +19104,19 @@ function resolveCombatOffenseAndConditionsTick(ctx) {
     lastPetDmg = petDmg;
     state.combat.enemyHp = Math.max(0, state.combat.enemyHp - petDmg);
     if (petCond) st[petCond] = Math.min(200, (st[petCond] || 0) + (activeWildPet?.isLegendary ? 2 : 1) * petHits);
+    if (activeWildPet?.id === 'leg_akaros_scion') st.burn = Math.min(200, (st.burn || 0) + 2 * petHits);
+    else if (activeWildPet?.id === 'leg_caustic_hydra') st.venom = Math.min(200, (st.venom || 0) + 2 * petHits);
+    else if (activeWildPet?.id === 'leg_brimstone_colossus') st.reflect = Math.min(200, (st.reflect || 0) + 2 * petHits);
     if ((st.alpha_mark || 0) > 0) st.bleed = Math.min(200, (st.bleed || 0) + 2 * petHits);
     state.combat.tagTeamNext = state.combat.tagTeamNext === 'pet' ? 'player' : 'pet';
     if (hasEquippedRelic('rel_pet_symbiosis')) {
       state.combat.hp = Math.min(safeMaxHp, state.combat.hp + Math.max(1, Math.round(petDmg * 0.08 * getEquippedRelicPotencyMult('rel_pet_symbiosis'))));
       if (isCrit) state.combat.prayer = Math.min(safeMaxPray, +(state.combat.prayer + 2).toFixed(1));
     }
+  }
+  if (!enemyDodged && hasEquippedRelic('rel_stat_prayer')) {
+    const pryOnHit = Math.max(0.5, 2 * getEquippedRelicPotencyMult('rel_stat_prayer'));
+    state.combat.prayer = Math.min(safeMaxPray, +(state.combat.prayer + pryOnHit).toFixed(1));
   }
   let tickDmgSum = totalDmg + lastPetDmg;
   if (typeof processExpandedConditionsTickAndReactions === 'function') {
@@ -19254,7 +19396,8 @@ function resolveCombatDefenseTick(ctx) {
   const evaRatio = (Number.isFinite(rawEvaPct) ? Math.max(0, rawEvaPct) : 10) / 100;
   const baseMiss = tri.triangleState === 'advantage' ? Math.max(0.68, evaRatio + 0.12) : evaRatio;
   const expEnemyAccCut = Math.min(0.28, ((st.tripwire || 0) * 0.012) + ((st.fog_bank || 0) * 0.012) + ((st.hallucinate || 0) * 0.013));
-  const totalMissPotential = baseMiss + Math.min(0.25, (st.blind || 0) * 0.012) + expEnemyAccCut;
+  const rmEnemyAccCut = Math.max(0, Math.min(0.35, Number(tel.raceMutTel?.enemyAccCutRatio) || 0));
+  const totalMissPotential = baseMiss + Math.min(0.25, (st.blind || 0) * 0.012) + expEnemyAccCut + rmEnemyAccCut;
   const isMonsterRoom = state.stage.mode === 'monster';
   const dodgeCap = isMonsterRoom ? 0.86 : (state.stage.mode === 'akaros_vault' ? 0.30 : 0.45);
   const effDodgeChance = Math.min(dodgeCap, totalMissPotential);
@@ -19300,7 +19443,8 @@ function resolveCombatDefenseTick(ctx) {
 
   const debuffFloor = state.stage.mode === 'akaros_vault' ? 0.68 : 0.45;
   const wightAtkRot = Math.floor((st.wight_rot || 0) / 10) * 0.005;
-  const baseEnemyRaw = Math.max(4, Math.round(rawSourceAtk * Math.max(debuffFloor, 1 - (st.fear || 0) * 0.01 - (st.sever || 0) * 0.01 - (st.siren_lull || 0) * 0.011 - wightAtkRot)));
+  const rmEnemyAtkCut = Math.max(0, Math.min(0.35, Number(tel.raceMutTel?.enemyAtkCutRatio) || 0));
+  const baseEnemyRaw = Math.max(4, Math.round(rawSourceAtk * Math.max(debuffFloor, 1 - (st.fear || 0) * 0.01 - (st.sever || 0) * 0.01 - (st.siren_lull || 0) * 0.011 - wightAtkRot - rmEnemyAtkCut)));
   const rawDmgRedPct = Number(tel.dmgReductionPct);
   const rawTriMitPct = Number(tri.mitigationBonusPct);
   const effectiveMitigationPct = Math.max(0, Math.min(82, (Number.isFinite(rawDmgRedPct) ? rawDmgRedPct : 0) + (state.stage.mode === 'akaros_vault' ? 0 : (Number.isFinite(rawTriMitPct) ? rawTriMitPct : 0))));
@@ -19807,21 +19951,21 @@ function upgradeCalderonAndOuterMarchesWorldV10() {
   const mkArt = (id, gx, gy, col, lbl, shortLbl, desc) => ({ id, kind: 'artisan_station', gx, gy, col, top: '#272219', lbl, shortLbl, optLbl: 'Use ' + shortLbl + ' (Bag Artisan)', desc });
   const mkObs = (gx, gy, elevY, obsType, lbl, xp, reqLvl = 1) => ({ gx, gy, elevY, reqLvl, obsType, lbl, xp });
   window.CALDERON_CAPITAL_LAYOUT = {
-    id: 'calderon', cols: 132, rows: 132, name: 'Calderon — The Seal-Capital',
+    id: 'calderon', schemaVersion: 2, blueprintSource: 'canonical', cols: 132, rows: 132, name: 'Calderon — The Seal-Capital',
     subtitle: '4-Quadrant Seal-Capital • NW Grand Basilica & Crypt, NE Road-Parallel Duel Colosseum, SW Slayer Lodge, Pub & Roulette, SE Clan Citadel',
     cx: 66.0, cy: 66.0, rx: 60.0, ry: 60.0, radius: 60.0, marketRingR: 18.5, roadHalfW: 7.0,
-    colosseum: { cx: 66.0, cy: 66.0, roadParallel: true, minX: 74.0, maxY: 58.0, cornerR: 20.5, innerR: 21.0, outerR: 48.0, galleryInnerR: 49.0, galleryOuterR: 54.5, a0: -90 * Math.PI / 180, a1: 0, spawnA: { gx: 86.0, gy: 44.0 }, spawnB: { gx: 94.0, gy: 44.0 }, exitSpot: { gx: 71.5, gy: 56.5 } },
+    colosseum: { cx: 66.0, cy: 66.0, roadParallel: true, minX: 73.2, maxY: 58.8, xWest: 73.2, ySouth: 58.8, pitX: 78.2, pitY: 53.8, cornerR: 20.5, innerR: 25.5, outerR: 48.0, galleryInnerR: 49.6, galleryOuterR: 54.0, a0: -90 * Math.PI / 180, a1: 0, spawnA: { gx: 86.0, gy: 42.0 }, spawnB: { gx: 94.0, gy: 42.0 }, exitSpot: { gx: 70.0, gy: 59.0 } },
     landmarks: [
       { id: 'ge_exchange', kind: 'ge', gx: 66.0, gy: 66.0, col: '#fde047', top: '#3b2f14', lbl: 'Market Square Exchange & Bank Ring', optLbl: 'Open Market Square', desc: 'Central Calderon Market Ring — post Market Offer Book orders and access your Unified Bank Vault anywhere inside the central ring.' },
       { id: 'calderon_bank_kiosk', kind: 'bank', gx: 75.2, gy: 62.2, col: '#facc15', top: '#1e293b', lbl: 'Calderon Market Bank Kiosk', shortLbl: 'Bank Kiosk', optLbl: 'Open Unified Bank Vault', desc: 'Walk up to the Calderon Market Bank Kiosk to open your Unified Bank Vault.' },
-      mkBldg('basilica_threshold', 'basilica', 36.0, 36.0, 38.0, 38.0, '#7dd3fc', '#1e293b', 'Grand Basilica of the Threshold (NW Quadrant)', 'Grand Basilica', '1/4-City Cathedral of the Seven Ascended Gods. Walk inside to speak with Arch-Prelate Vaelen or descend the Crypt stairwell into the Dark Brethren Sanctuary.', { quadrant: 'NW' }),
-      { id: 'basilica_crypt_stairs', kind: 'crypt_stairs', gx: 48.5, gy: 34.5, col: '#c084fc', top: '#2e1065', lbl: 'Basilica Crypt Stairwell (Dark Brethren)', shortLbl: 'Crypt Stairs (Dark Brethren)', optLbl: 'Descend into Basilica Crypt (Dark Brethren)', desc: 'Sunken ossuary steps inside the Grand Basilica descending into the separate Dark Brethren Crypt room.' },
-      mkBldg('calderon_slayer_hall', 'guild_hall', 36.0, 36.0, 38.0, 94.0, '#f87171', '#3b1818', 'Crucible Slayer Lodge, Pub, Suites & Roulette (SW Quadrant)', 'Slayer Lodge', "1/4-City timber-and-stone Slayer Lodge, Cinder-Cask Pub, Velvet Suites & House Roulette. Walk inside for Slayer Trials, Crucible Rites, 24h suite buffs, and Roulette.", { kind: 'guild_hall', guildId: 'slayers', quadrant: 'SW', subKind: 'slayer_pub_megahall' }),
-      mkBldg('calderon_clan_citadel', 'clan_citadel', 36.0, 36.0, 94.0, 94.0, '#eab308', '#292524', 'Calderon Clan Citadel & Great Hall (SE Quadrant)', 'Clan Citadel', '1/4-City fortified Clan Keep & Great Hall. Walk inside for Clan Tributes, Clan Boss rallies, and Clan War tables.', { quadrant: 'SE', subKind: 'clan_citadel_megahall' }),
-      { id: 'velvet_roulette_1', kind: 'roulette_table', tableId: 1, gx: 47.5, gy: 95.0, col: '#34d399', top: '#14532d', lbl: "Hans's Roulette Table", shortLbl: 'Roulette (Hans)', optLbl: 'Play Roulette (Host: Hans)', desc: 'Single House-hosted European Roulette table in front of the Slayer Lodge bar.' },
-      { id: 'lodge_blackjack_1', kind: 'blackjack_table', tableId: 1, gx: 38.5, gy: 86.5, col: '#fde047', top: '#14532d', lbl: "Hans's Blackjack Table", shortLbl: 'Blackjack (Hans)', optLbl: 'Play Blackjack (Host: Hans)', desc: 'House-hosted Blackjack table across the Slayer Lodge gaming floor.' },
-      ...[-0.95, 0, 0.95].map((bx, bi) => ({ id: 'lodge_blackjack_1_seat_' + bi, kind: 'lodge_seat', seatType: 'chair', tableId: 1, gx: +(38.5 + bx).toFixed(2), gy: 87.65, rotDeg: 180, faceYaw: Math.PI, col: '#fde047', lbl: 'Blackjack Seat', shortLbl: '', optLbl: 'Sit at Blackjack Table' })),
-      ...[[1, 30.8, 84.5, '5k/10k'], [2, 31.8, 92.8, '25k/50k'], [3, 40.8, 94.8, '100k/200k']].flatMap(([tid, px, py, blindTag]) => [
+      mkBldg('basilica_threshold', 'basilica', 0, 0, 28.0, 28.0, '#7dd3fc', '#1e293b', 'Grand Basilica of the Threshold', 'Grand Basilica', '1/4-City Cathedral of the Seven Ascended Gods. Walk inside to speak with Arch-Prelate Vaelen or descend the Crypt stairwell into the Dark Brethren Sanctuary.', { quadrant: 'NW', sectorHall: true, sx: -1, sy: -1, dRoad: 7.2, rInner: 25.2, rOuter: 54.2, roof: '#1e293b' }),
+      { id: 'basilica_crypt_stairs', kind: 'crypt_stairs', gx: 48.5, gy: 34.5, col: '#c084fc', top: '#2e1065', lbl: 'Underground Crypt Stairwell (Dark Brethren)', shortLbl: 'Crypt Stairs (Dark Brethren)', optLbl: 'Descend Crypt Stairs (Dark Brethren)', desc: 'Sunken ossuary steps inside the Grand Basilica descending into the separate Dark Brethren Crypt room.' },
+      mkBldg('calderon_slayer_hall', 'guild_hall', 0, 0, 28.0, 104.0, '#f87171', '#3b1818', "Slayer's Hunting Lodge, Pub & Velvet Suites", 'Slayer Lodge', "1/4-City timber-and-stone Slayer Lodge, Cinder-Cask Pub, Velvet Suites & House Roulette. Walk inside for Slayer Trials, Crucible Rites, 24h suite buffs, and Roulette.", { kind: 'guild_hall', guildId: 'slayers', quadrant: 'SW', subKind: 'slayer_pub_megahall', sectorHall: true, sx: -1, sy: 1, dRoad: 7.2, rInner: 25.2, rOuter: 54.2, roof: '#3b1818' }),
+      mkBldg('calderon_clan_citadel', 'clan_citadel', 0, 0, 104.0, 104.0, '#60a5fa', '#1e293b', 'Calderon Clan Citadel', 'Clan Citadel', '1/4-City fortified Clan Keep & Great Hall. Walk inside for Clan Tributes, Clan Boss rallies, and Clan War tables.', { quadrant: 'SE', subKind: 'clan_citadel_megahall', sectorHall: true, sx: 1, sy: 1, dRoad: 7.2, rInner: 25.2, rOuter: 54.2, roof: '#1e293b' }),
+      { id: 'velvet_roulette_1', kind: 'roulette_table', tableId: 1, gx: 36.9, gy: 87.2, col: '#34d399', top: '#14532d', lbl: "Hans's Roulette Table", shortLbl: 'Roulette (Hans)', optLbl: 'Play Roulette (Host: Hans)', desc: 'Single House-hosted European Roulette table along the curved SW Slayer Lodge casino arc.' },
+      { id: 'lodge_blackjack_1', kind: 'blackjack_table', tableId: 1, gx: 33.9, gy: 82.3, col: '#fde047', top: '#14532d', lbl: "Hans's Blackjack Table", shortLbl: 'Blackjack (Hans)', optLbl: 'Play Blackjack (Host: Hans)', desc: 'House-hosted Blackjack table along the curved SW Slayer Lodge casino arc.' },
+      ...[-0.95, 0, 0.95].map((bx, bi) => ({ id: 'lodge_blackjack_1_seat_' + bi, kind: 'lodge_seat', seatType: 'chair', tableId: 1, gx: +(33.9 + bx).toFixed(2), gy: 83.45, rotDeg: 180, faceYaw: Math.PI, col: '#fde047', lbl: 'Blackjack Seat', shortLbl: '', optLbl: 'Sit at Blackjack Table' })),
+      ...[[1, 27.4, 83.2, '5k/10k'], [2, 30.0, 88.0, '25k/50k'], [3, 33.2, 92.6, '100k/200k']].flatMap(([tid, px, py, blindTag]) => [
         { id: 'lodge_poker_' + tid, kind: 'poker_table', tableId: tid, gx: px, gy: py, col: '#f59e0b', top: '#14532d', lbl: `Poker Table #${tid} (${blindTag} Blinds • Host: Hans)`, shortLbl: `Poker #${tid} (${blindTag})`, optLbl: `Play Poker #${tid} (${blindTag})`, desc: `Texas Hold'em Poker table (${blindTag} fixed blinds) hosted by Hans inside the SW Slayer Lodge.` },
         ...[[0, -0.92, 0], [0, 0.92, Math.PI], [-1.35, 0, Math.PI * 0.5], [1.35, 0, -Math.PI * 0.5]].map(([ox, oy, fy], si) => ({
           id: `lodge_poker_${tid}_seat_${si}`, kind: 'lodge_seat', seatType: 'chair', tableId: tid, gx: +(px + ox).toFixed(2), gy: +(py + oy).toFixed(2), rotDeg: Math.round((fy * 180) / Math.PI), faceYaw: fy, col: '#d97706', lbl: `Poker #${tid} Seat`, shortLbl: '', optLbl: 'Sit at Poker Table'
@@ -19841,22 +19985,24 @@ function upgradeCalderonAndOuterMarchesWorldV10() {
     agilityCourse: {
       name: 'Calderon 4-Quadrant Rooftop & Spire Course',
       obstacles: [
-        mkObs(34.0, 72.2, 0.0, 'climb', '1. Scale Slayer-Pub East Buttress (Lv.1+)', 38, 1),
-        mkObs(38.0, 88.0, 7.65, 'tightrope', '2. Cross Cinder-Cask Great Gable Rope', 44, 1),
-        mkObs(57.5, 96.0, 7.65, 'swing', '3. Swing South Boulevard Banner Chain', 52, 1),
-        mkObs(74.5, 96.0, 7.85, 'leap', '4. Leap Clan Citadel Battlement Parapet', 58, 1),
-        mkObs(94.0, 88.0, 7.85, 'tightrope', '5. Balance Citadel Watchtower Banner Wire', 66, 1),
-        mkObs(66.0, 62.0, 6.05, 'swing', '6. Grapple Market Ring Rotunda (Tier 1 Finish)', 76, 1),
-        mkObs(46.5, 46.5, 8.75, 'climb', '7. Ascend Grand Basilica Flying Buttress (Lv.45+)', 92, 45),
-        mkObs(34.0, 34.0, 9.25, 'overlook', '8. Basilica High Rose-Spire Overlook (Tier 2)', 118, 45),
-        mkObs(58.0, 26.0, 8.75, 'swing', '9. Swing North Avenue Gargoyle Span (Lv.75+)', 142, 75),
-        mkObs(75.0, 26.0, 3.05, 'overlook', '10. Colosseum Road-Flank Imperial Crown -> Vault', 175, 75)
+        mkObs(34.0, 72.2, 0.0, 'climb', '1. Scale Slayer Lodge Buttress Ladder (Lv.1+)', 38, 1),
+        mkObs(38.0, 82.0, 7.65, 'vault', '2. Vault Cinder-Cask Skylight Parapet', 44, 1),
+        mkObs(44.0, 92.0, 7.65, 'catwalk', '3. Cross Lodge Scaffolding Catwalk', 52, 1),
+        mkObs(55.5, 96.0, 7.65, 'wallrun', '4. Wall-Run South Lodge Buttress', 58, 1),
+        mkObs(76.5, 96.0, 7.85, 'monkeybar', '5. South Gate Iron Monkey-Bars', 66, 1),
+        mkObs(88.0, 92.0, 7.85, 'bounce', '6. Bounce Citadel Crimson Awning (Tier 1)', 76, 1),
+        mkObs(94.0, 82.0, 7.85, 'beam', '7. Balance Citadel Battlement Beam (Lv.45+)', 92, 45),
+        mkObs(94.0, 50.0, 7.85, 'catwalk', '8. Colosseum Spectator Catwalk (Tier 2)', 118, 45),
+        mkObs(50.0, 34.0, 8.75, 'wallrun', '9. Basilica Flying Buttress Wall-Run (Lv.75+)', 142, 75),
+        mkObs(38.0, 44.0, 8.75, 'roll', '10. Basilica Rose-Spire Drop-Roll Finish', 175, 75)
       ]
     }
   };
   const mkGate = (card, wX, wY, sX, sY, gx, gy, lbl) => ({ id: 'gate_calderon', kind: 'calderon_gate', cardinal: card, wildsX: wX, wildsY: wY, spawnX: sX, spawnY: sY, gx, gy, col: '#fde047', top: '#2d2418', lbl, optLbl: 'Exit to Outer Marches' });
   window.FIVE_REACHES_LAYOUTS = {
+    _schemaVersion: 2, _blueprintSource: 'canonical',
     whitecrag: {
+      schemaVersion: 2, blueprintSource: 'canonical',
       id: 'whitecrag', cols: 68, rows: 46, name: 'Whitecrag Reach', regionalSkill: 'mining', weaponStyle: 'melee', guildId: 'fighters', guildLbl: "Fighter's Guild Citadel",
       activeNodes: [{ id: 'mining', label: 'Central Crucible Weapon Vein (Melee Stones)', act: 'mining', gx: 34.0, gy: 22.5, color: '#f97316', topColor: '#272c35' }, { id: 'house', label: 'Personal Cabin Door', act: 'homesteading', gx: 16.0, gy: 11.5, color: '#fbbf24', topColor: '#3f321e' }],
       portals: [
@@ -20045,11 +20191,11 @@ function tickCalderonColosseumAndGallery() {
   if (!window._rsNpcAndCryptHooksV15Bound && typeof canvas !== 'undefined' && canvas) {
     window._rsNpcAndCryptHooksV15Bound = true; window._rsNpcAndCryptHooksV14Bound = true; window._rsNpcAndCryptHooksV12Bound = true; window._rsSocialCtxMenuHookBound = true;
     const match3dOr2d = (rect, rawMx, rawMy, mx, my, coords, gx, gy, radPx, yTop = 1.5) => {
-      const halfW = Math.max(0.24, Math.min(0.75, (Number(radPx) || 34) / 86));
+      const halfW = Math.max(0.24, Math.min(1.85, (Number(radPx) || 34) / 86));
       if (typeof window.hitTestStageEntity3D === 'function') {
         return window.hitTestStageEntity3D(rect.left + rawMx, rect.top + rawMy, gx, gy, halfW, yTop, 0);
       }
-      const sp = tileToScreen(gx, gy); return Math.hypot(mx - sp.x, my - (sp.y - 12)) < Math.min(18, radPx * 0.36);
+      const sp = tileToScreen(gx, gy); return Math.hypot(mx - sp.x, my - (sp.y - 12)) < Math.min(48, radPx * 0.36);
     };
     window.addEventListener('click', (e) => {
       if (!state?.charCreated || e.button !== 0 || e.target !== canvas) return;
@@ -20069,14 +20215,15 @@ function tickCalderonColosseumAndGallery() {
         if (cs && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, cs.gx, cs.gy, 44, 1.6)) { e.stopImmediatePropagation(); window.queueWalkToOverworldInteractive(cs.gx, cs.gy + 1.0, 'enter_basilica_crypt', 'dark_brethren', {}); return; }
         const colSt = calLms.find(l => l.kind === 'colosseum_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 46, 2.0));
         if (colSt) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(colSt.gx, colSt.gy, colSt.lbl || 'Colosseum Gallery', '#fde047', false); window.queueWalkToOverworldInteractive(colSt.galleryX || colSt.gx, colSt.galleryY || colSt.gy, 'climb_gallery', colSt.id); return; }
-        const rt = calLms.find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 58, 1.1));
-        if (rt) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(rt.gx, rt.gy, rt.lbl || 'Roulette Table', '#fde047', false); window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1); return; }
-        const bj = calLms.find(l => l.kind === 'blackjack_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 56, 1.1));
-        if (bj) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(bj.gx, bj.gy, bj.lbl || 'Blackjack Table', '#fde047', false); window.queueWalkToOverworldInteractive(bj.gx, +(bj.gy + 1.15).toFixed(2), 'open_blackjack', bj.tableId || 1); return; }
-        const pk = calLms.find(l => l.kind === 'poker_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 54, 1.1));
-        if (pk) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(pk.gx, pk.gy, pk.lbl || 'Poker Table', '#f59e0b', false); window.queueWalkToOverworldInteractive(pk.gx, +(pk.gy + 1.15).toFixed(2), 'open_poker', pk.tableId || 1); return; }
-        const seat = calLms.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 34, 0.8));
+        const seat = calLms.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 38, 1.0));
         if (seat) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(seat.gx, seat.gy, seat.optLbl || 'Sit', '#fbbf24', false); window.queueWalkToOverworldInteractive(seat.gx, seat.gy, 'sit_lodge_seat', seat.id, { gx: seat.gx, gy: seat.gy, faceYaw: seat.faceYaw || 0, seatType: seat.seatType || 'chair', lbl: seat.lbl || 'Bar Stool' }); return; }
+        const hitTblL = (l, hw, hz, hy = 1.25) => (typeof window.hitTestStageEntity3D === 'function' ? window.hitTestStageEntity3D(rect.left + rawMx, rect.top + rawMy, l.gx, l.gy, hw, hy, 2, hz) : false);
+        const rt = calLms.find(l => l.kind === 'roulette_table' && hitTblL(l, 1.95, 1.15, 1.25));
+        if (rt) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(rt.gx, rt.gy, rt.lbl || 'Roulette Table', '#fde047', false); window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1); return; }
+        const bj = calLms.find(l => l.kind === 'blackjack_table' && hitTblL(l, 1.55, 1.00, 1.20));
+        if (bj) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(bj.gx, bj.gy, bj.lbl || 'Blackjack Table', '#fde047', false); window.queueWalkToOverworldInteractive(bj.gx, +(bj.gy + 1.15).toFixed(2), 'open_blackjack', bj.tableId || 1); return; }
+        const pk = calLms.find(l => l.kind === 'poker_table' && hitTblL(l, 1.35, 1.05, 1.20));
+        if (pk) { e.stopImmediatePropagation(); spawnInteractableClickFeedback(pk.gx, pk.gy, pk.lbl || 'Poker Table', '#f59e0b', false); window.queueWalkToOverworldInteractive(pk.gx, +(pk.gy + 1.15).toFixed(2), 'open_poker', pk.tableId || 1); return; }
         const cObs = window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles || [], cAllowIdx = state.stage.onRooftop ? Math.max(0, Math.min(cObs.length - 1, state.stage.rooftopStep || 0)) : 0, cOb = cObs[cAllowIdx];
         if (cOb && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, cOb.gx, cOb.gy, 42, cOb.elevY || 2.8)) {
           e.stopImmediatePropagation(); state.stage.focusedNodeId = '';
@@ -20142,10 +20289,11 @@ function tickCalderonColosseumAndGallery() {
       const scaleX = rect.width > 0 ? (canvas.width / rect.width) : 1, scaleY = rect.height > 0 ? (canvas.height / rect.height) : 1, zoom = Math.max(0.55, Math.min(2.25, state.stage.zoom || 1.0));
       const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom, coords = screenToGridCoords(rawMx * scaleX, rawMy * scaleY);
       const calLmsCtx = state.stage.mode === 'calderon' ? (window.CALDERON_CAPITAL_LAYOUT?.landmarks || []) : [];
-      const hitRoul = calLmsCtx.find(l => l.kind === 'roulette_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
-      const hitBj = calLmsCtx.find(l => l.kind === 'blackjack_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
-      const hitPk = calLmsCtx.find(l => l.kind === 'poker_table' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.4)) || null;
-      const hitSeat = calLmsCtx.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 34, 0.9)) || null;
+      const hitTblCtx = (l, hw, hz, hy = 1.25) => (typeof window.hitTestStageEntity3D === 'function' ? window.hitTestStageEntity3D(rect.left + rawMx, rect.top + rawMy, l.gx, l.gy, hw, hy, 2, hz) : false);
+      const hitRoul = calLmsCtx.find(l => l.kind === 'roulette_table' && hitTblCtx(l, 1.95, 1.15, 1.25)) || null;
+      const hitBj = calLmsCtx.find(l => l.kind === 'blackjack_table' && hitTblCtx(l, 1.55, 1.00, 1.20)) || null;
+      const hitPk = calLmsCtx.find(l => l.kind === 'poker_table' && hitTblCtx(l, 1.35, 1.05, 1.20)) || null;
+      const hitSeat = calLmsCtx.find(l => l.kind === 'lodge_seat' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 40, 1.15)) || null;
       const hitCrypt = calLmsCtx.find(l => l.kind === 'crypt_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 44, 1.6)) || null;
       const hitColSt = calLmsCtx.find(l => l.kind === 'colosseum_stairs' && match3dOr2d(rect, rawMx, rawMy, mx, my, coords, l.gx, l.gy, 46, 2.0)) || null;
       const hitSg = typeof window.getStageBuildingSignposts === 'function' ? (window.getStageBuildingSignposts().find(sg => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sg.gx, sg.gy, 34, 2.0)) || null) : null;
@@ -20157,32 +20305,36 @@ function tickCalderonColosseumAndGallery() {
         const walkEl = [...menu.querySelectorAll('.osrs-context-item')].find(el => el.textContent.trim() === 'Walk here');
         if (hitRoul && !menu.innerHTML.includes('open_roulette')) {
           const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitRoul.gx}, ${(hitRoul.gy + 1.15).toFixed(2)}, 'open_roulette', ${hitRoul.tableId || 1})">Play <span class="text-[#ffff00]">${hitRoul.shortLbl || hitRoul.lbl}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitBj && !menu.innerHTML.includes('open_blackjack')) {
-          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitBj.gx}, ${(hitBj.gy + 1.15).toFixed(2)}, 'open_blackjack', 1)">Play <span class="text-[#ffff00]">${hitBj.shortLbl || hitBj.lbl}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitBj.gx}, ${(hitBj.gy + 1.15).toFixed(2)}, 'open_blackjack', ${hitBj.tableId || 1})">Play <span class="text-[#ffff00]">${hitBj.shortLbl || hitBj.lbl}</span></div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitPk && !menu.innerHTML.includes('open_poker')) {
           const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitPk.gx}, ${(hitPk.gy + 1.15).toFixed(2)}, 'open_poker', ${hitPk.tableId || 1})">Play <span class="text-[#ffff00]">${hitPk.shortLbl || hitPk.lbl}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitSeat && !menu.innerHTML.includes('sit_lodge_seat')) {
-          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitSeat.gx}, ${hitSeat.gy}, 'sit_lodge_seat', '${hitSeat.id}', { gx: ${hitSeat.gx}, gy: ${hitSeat.gy}, faceYaw: ${hitSeat.faceYaw || 0}, seatType: '${hitSeat.seatType || 'chair'}', lbl: '${hitSeat.lbl || 'Bar Stool'}' })">${hitSeat.optLbl || 'Sit at Bar Stool'}</div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          const seatId = String(hitSeat.id || '').replace(/'/g, '');
+          const seatType = String(hitSeat.seatType || 'chair').replace(/'/g, '');
+          const seatLbl = String(hitSeat.lbl || 'Bar Stool').replace(/['"<>&]/g, '');
+          const seatOpt = String(hitSeat.optLbl || `Sit at ${seatLbl}`).replace(/</g, '&lt;');
+          const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitSeat.gx}, ${hitSeat.gy}, 'sit_lodge_seat', '${seatId}', { gx: ${hitSeat.gx}, gy: ${hitSeat.gy}, faceYaw: ${hitSeat.faceYaw || 0}, seatType: '${seatType}', lbl: '${seatLbl}' })">${seatOpt}</div>`;
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitCrypt && !menu.innerHTML.includes('enter_basilica_crypt')) {
           const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitCrypt.gx}, ${(hitCrypt.gy + 1.0).toFixed(2)}, 'enter_basilica_crypt', 'dark_brethren', {})">Descend <span class="text-[#c084fc]">${hitCrypt.shortLbl || hitCrypt.lbl || 'Crypt Stairs'}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitColSt && !menu.innerHTML.includes('climb_gallery')) {
           const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitColSt.galleryX || hitColSt.gx}, ${hitColSt.galleryY || hitColSt.gy}, 'climb_gallery', '${hitColSt.id}')">Climb <span class="text-[#fde047]">${hitColSt.shortLbl || hitColSt.lbl || 'Colosseum Gallery'}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitSg && !menu.innerHTML.includes('open_signpost')) {
           const sgLbl = String(hitSg.shortLbl || hitSg.title || 'Signpost').replace(/"/g, '&quot;');
           const row = `<div class="osrs-context-item" onclick="hideContextMenu(); window.queueWalkToOverworldInteractive(${hitSg.gx}, ${(hitSg.gy + 0.9).toFixed(2)}, 'open_signpost', '${hitSg.id}')">Read <span class="text-[#fde047]">${sgLbl}</span></div>`;
-          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row);
+          if (walkEl) walkEl.insertAdjacentHTML('beforebegin', row); else menu.insertAdjacentHTML('afterbegin', row);
         }
         if (hitNpcCtx && !menu.innerHTML.includes('talk_npc')) {
           const npcId = String(hitNpcCtx.npcId || hitNpcCtx.name || '').replace(/'/g, '');
@@ -20226,14 +20378,16 @@ function tickCalderonColosseumAndGallery() {
     if (duel.hp <= 0 || duel.myHp <= 0) {
       const won = duel.hp <= 0, myStk = Math.max(0, Math.floor(Number(duel.myStakeGold) || 0)), oppStk = Math.max(0, Math.floor(Number(duel.peerStakeGold) || 0)); state.stage.colosseumDuel = null; if (typeof computeTelemetry === 'function') computeTelemetry(); if (state.combat) state.combat.hp = state.combat.maxHp; ensureSocialHiscoresAndUiState();
       const fmGain = won ? (oppStk > 0 ? 4 : 2) : 0;
+      const duelMarkKey = curStyle === 'ranged' ? 'archeryTickets' : (curStyle === 'magic' ? 'arcaneSigils' : 'fighterMarks');
+      const duelMarkLabel = curStyle === 'ranged' ? 'Archery Tickets' : (curStyle === 'magic' ? 'Arcane Sigils' : 'Fighter Marks');
       if (won) {
         if (!state.pvpStats) state.pvpStats = {};
         state.gold = (Number.isFinite(Number(state.gold)) ? Number(state.gold) : 0) + myStk + oppStk;
-        state.fighterMarks = (Number.isFinite(Number(state.fighterMarks)) ? Number(state.fighterMarks) : 0) + fmGain;
+        state[duelMarkKey] = (Number.isFinite(Number(state[duelMarkKey])) ? Number(state[duelMarkKey]) : 0) + fmGain;
         state.pvpStats.duelsWon = (Number.isFinite(Number(state.pvpStats.duelsWon)) ? Number(state.pvpStats.duelsWon) : 0) + 1;
       }
       syncGlobalHiscoresLedger(true); saveGameStateToStorage(true);
-      const stakeWinTxt = (oppStk > 0 ? ` (+${oppStk.toLocaleString()} Staked GP` : ' (Honor Duel') + ` • +${fmGain} Fighter Marks)`, stakeLossTxt = myStk > 0 ? ` (-${myStk.toLocaleString()} Staked GP • Full HP Restored)` : ' (Zero Loss • Full HP Restored)';
+      const stakeWinTxt = (oppStk > 0 ? ` (+${oppStk.toLocaleString()} Staked GP` : ' (Honor Duel') + ` • +${fmGain} ${duelMarkLabel})`, stakeLossTxt = myStk > 0 ? ` (-${myStk.toLocaleString()} Staked GP • Full HP Restored)` : ' (Zero Loss • Full HP Restored)';
       showToast(won ? `🏆 Won Duel vs ${duel.opponentName}${stakeWinTxt}!` : `⚔️ ${duel.opponentName} won the Duel${stakeLossTxt}!`, won ? 'border-emerald-400' : 'border-amber-400');
       addLog(won ? `🏆 Defeated ${duel.opponentName} in an in-person Duel${stakeWinTxt}!` : `⚔️ Lost in-person Duel to ${duel.opponentName}${stakeLossTxt}.`, 'local');
       updateHud(); renderActiveTab();
@@ -21502,33 +21656,38 @@ function openVelvetRouletteModal(tableId = 1) {
     `<button onclick="handleVelvetRouletteAction('racetrack', '${rk}')" class="px-2.5 py-1 rounded-full border border-amber-300/75 ${rcls} hover:bg-[#1f5e3f] text-amber-100 mono text-[9.5px] font-extrabold shadow-inner">${rlbl}</button>`
   ).join('');
   const peerTxt = rs.peerBets.length ? `<div class="text-[10px] mono text-pink-200/90 truncate">👥 Live Table Action: ${rs.peerBets.map(p => `${escRoul(p.who)} (${(Number.isFinite(Number(p.amt)) ? Math.max(0, Math.floor(Number(p.amt))) : 0).toLocaleString()} on ${escRoul(p.label)})`).join(' • ')}</div>` : '';
-  el.innerHTML = `<div class="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3 text-stone-100 space-y-2">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b4833e] pb-1.5">
-      <div>
-        <div class="mono text-sm font-extrabold text-[#ffff00]">🎡 SLAYER LODGE — HOUSE ROULETTE TABLE (HOST: HANS)</div>
-        <div class="mono text-[10.5px] text-amber-200">Next House Spin: <strong id="rsRouletteHouseTimer" class="text-emerald-300">${Math.max(1, Math.ceil((rs.nextHouseSpinAt - Date.now()) / 1000))}s</strong> • Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Table Cap: ${maxTableBet.toLocaleString()} GP</div>
+  el.innerHTML = `<div class="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-xl border-[3px] border-[#b4833e] bg-[#140d09] shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-3 text-stone-100 space-y-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 pb-2 px-1">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-700 border border-black flex items-center justify-center text-sm shadow">🎡</div>
+        <div>
+          <div class="mono text-sm font-black tracking-wide text-[#fde047]">SLAYER LODGE • EUROPEAN ROULETTE</div>
+          <div class="mono text-[10px] text-stone-300">Host: <span class="text-amber-200 font-bold">Hans</span> • Single-Zero (0–36) • Cap: ${maxTableBet.toLocaleString()} GP</div>
+        </div>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
-        <div class="flex items-center gap-1 bg-black/60 border border-amber-500/40 px-2 py-0.5 rounded-sm">${histHtml}</div>
-        <button onclick="openVelvetRouletteModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕ Close</button>
+        <div class="px-2.5 py-1 rounded-full bg-black/75 border border-emerald-400/50 mono text-[10px] font-black text-emerald-300">NEXT SPIN: <span id="rsRouletteHouseTimer">${Math.max(1, Math.ceil((rs.nextHouseSpinAt - Date.now()) / 1000))}s</span></div>
+        <div class="px-2.5 py-1 rounded-full bg-black/75 border border-amber-400/50 mono text-[10.5px] font-black text-[#ffff00]">🪙 ${(state.gold || 0).toLocaleString()} GP</div>
+        <div class="flex items-center gap-1 bg-black/70 border border-amber-500/35 px-2 py-0.5 rounded-full">${histHtml}</div>
+        <button onclick="openVelvetRouletteModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold rounded-md">✕</button>
       </div>
     </div>
-    ${!inVelvet ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Roulette Table inside the SW Slayer Lodge to place live bets.</span><button onclick="handleVelvetRouletteAction('walk_table', '')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Roulette Table</button></div>` : ''}
-    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-600/70 px-2.5 py-1 rounded-sm text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+    ${!inVelvet ? `<div class="bg-rose-950/90 border border-rose-500/70 p-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Roulette Table inside the SW Slayer Lodge to place live bets.</span><button onclick="handleVelvetRouletteAction('walk_table', '')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Roulette Table</button></div>` : ''}
+    <div class="text-[11px] mono font-bold bg-[#0c1d14] border border-emerald-500/45 px-3 py-1.5 rounded-md text-emerald-200 flex flex-wrap items-center justify-between gap-2">
       <span>${rs.lastMsg}</span>
-      <span class="font-extrabold text-amber-300">Active Wager: ${curTotalBet.toLocaleString()} GP</span>
+      <span class="px-2 py-0.5 rounded-full bg-black/60 border border-amber-400/50 text-[10px] font-black text-[#fde047]">WAGER: ${curTotalBet.toLocaleString()} GP</span>
     </div>
     ${peerTxt}
-    <div class="grid grid-cols-1 lg:grid-cols-[232px_1fr] gap-2.5 items-stretch rounded-md border-[4px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] via-[#0a3822] to-[#072919] p-2.5 shadow-[inset_0_0_24px_rgba(0,0,0,0.75)] ${!inVelvet ? 'opacity-60 grayscale pointer-events-none' : ''}">
+    <div class="grid grid-cols-1 lg:grid-cols-[238px_1fr] gap-3 items-stretch rounded-[28px] border-[8px] border-[#4b2c15] outline outline-2 outline-[#d4af37]/70 p-3 shadow-[inset_0_0_40px_rgba(0,0,0,0.8)] ${!inVelvet ? 'opacity-60 grayscale pointer-events-none' : ''}" style="background: radial-gradient(ellipse at 60% 45%, #16653d 0%, #0d4428 58%, #072616 100%);">
       ${wheelHtml}
-      <div class="overflow-x-auto flex flex-col justify-center gap-2">
-        <div class="min-w-[540px] flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-full border-2 border-amber-300/75 bg-[#0c4228] shadow-inner">
-          <span class="mono text-[9.5px] font-extrabold text-amber-200 uppercase tracking-wide">Racetrack Call Bets:</span>
+      <div class="overflow-x-auto flex flex-col justify-center gap-2.5">
+        <div class="min-w-[540px] flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5 rounded-full border border-amber-300/65 bg-black/35 shadow-inner">
+          <span class="mono text-[9.5px] font-black text-amber-200 uppercase tracking-widest">Racetrack Call Bets</span>
           <div class="flex flex-wrap items-center gap-1">${racetrackBtns}</div>
         </div>
-        <div class="min-w-[540px] grid grid-cols-[44px_1fr] border-2 border-amber-200/90 bg-[#0f5132] shadow-[0_4px_12px_rgba(0,0,0,0.7)]">
+        <div class="min-w-[540px] grid grid-cols-[44px_1fr] rounded-md overflow-hidden border-2 border-amber-200/90 bg-[#0f5132] shadow-[0_6px_18px_rgba(0,0,0,0.75)]">
           <button onclick="handleVelvetRouletteAction('bet', 'n_0')" title="Green Zero (36x)" class="relative row-span-1 h-[108px] border-r-2 border-amber-200/90 ${winHighlight === 0 ? 'bg-amber-400/35 ring-2 ring-inset ring-yellow-300' : 'bg-[#15803d] hover:bg-[#16a34a]'} flex items-center justify-center">
-            <span class="w-7 h-12 rounded-full border-2 border-amber-100 bg-emerald-800 text-white mono text-sm font-black flex items-center justify-center">0</span>
+            <span class="w-7 h-12 rounded-full border-2 border-amber-100 bg-emerald-800 text-white mono text-sm font-black flex items-center justify-center shadow-inner">0</span>
             ${chipBadge(rs.bets.n_0)}
           </button>
           <div class="grid grid-cols-13" style="grid-template-columns: repeat(12, minmax(0, 1fr)) 38px;">
@@ -21540,19 +21699,22 @@ function openVelvetRouletteModal(tableId = 1) {
             ${outsideCells}
           </div>
         </div>
+        <div class="min-w-[540px] flex flex-wrap items-center justify-center gap-3 mono text-[9px] uppercase tracking-wider text-amber-100/75 font-bold">
+          <span>Straight 35:1</span><span>•</span><span>Column / Dozen 2:1</span><span>•</span><span>Red / Black / Even / Odd 1:1</span>
+        </div>
       </div>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1c140e] border border-amber-500/35 p-2 rounded-lg">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-[10px] mono font-bold text-amber-200 mr-1">Select Chip:</span>
-        ${chips.map(v => `<button onclick="handleVelvetRouletteAction('chip', '${v}')" class="w-9 h-9 rounded-full border-2 border-dashed border-amber-200 ${chipStyle(v)} mono text-[9.5px] font-black shadow-[0_2px_0_#000] transition-transform ${rs.chip === v ? 'scale-110 ring-2 ring-[#ffff00]' : 'opacity-80 hover:opacity-100'}">${v >= 1000 ? (v / 1000) + 'k' : v}</button>`).join('')}
+        <span class="text-[9.5px] mono font-black uppercase tracking-wider text-amber-200 mr-1">Chip</span>
+        ${chips.map(v => `<button onclick="handleVelvetRouletteAction('chip', '${v}')" class="w-9 h-9 rounded-full border-2 border-dashed border-amber-200 ${chipStyle(v)} mono text-[9.5px] font-black shadow-[0_3px_0_#000] transition-transform ${rs.chip === v ? 'scale-110 ring-2 ring-[#fde047]' : 'opacity-80 hover:opacity-100'}">${v >= 1000 ? (v / 1000) + 'k' : v}</button>`).join('')}
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
-        <button onclick="handleVelvetRouletteAction('undo', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-sky-200">↶ Undo</button>
-        <button onclick="handleVelvetRouletteAction('double', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-amber-200">2× Double</button>
-        <button onclick="handleVelvetRouletteAction('rebet', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold">↺ Rebet</button>
-        <button onclick="handleVelvetRouletteAction('clear', '')" class="ink-btn px-2.5 py-1.5 text-[10.5px] font-bold text-rose-300">✕ Clear</button>
-        <button onclick="handleVelvetRouletteAction('spin', 'manual')" class="ink-btn px-4 py-1.5 text-[11px] font-extrabold ${inVelvet && curTotalBet > 0 && !rs.spinning ? 'tab-active osrs-text-green' : 'opacity-50'}">${rs.spinning ? '🎡 Spinning...' : '🎡 Spin Wheel'}</button>
+        <button onclick="handleVelvetRouletteAction('undo', '')" class="px-2.5 py-1.5 rounded-md border border-sky-400/60 bg-sky-950/90 hover:bg-sky-900 text-sky-200 mono text-[10.5px] font-black shadow">↶ UNDO</button>
+        <button onclick="handleVelvetRouletteAction('double', '')" class="px-2.5 py-1.5 rounded-md border border-amber-300/70 bg-amber-900/80 hover:bg-amber-800 text-amber-200 mono text-[10.5px] font-black shadow">2× DOUBLE</button>
+        <button onclick="handleVelvetRouletteAction('rebet', '')" class="px-2.5 py-1.5 rounded-md border border-stone-400/60 bg-zinc-800 hover:bg-zinc-700 text-stone-100 mono text-[10.5px] font-black shadow">↺ REBET</button>
+        <button onclick="handleVelvetRouletteAction('clear', '')" class="px-2.5 py-1.5 rounded-md border border-rose-400/70 bg-rose-950 hover:bg-rose-900 text-rose-200 mono text-[10.5px] font-black shadow">✕ CLEAR</button>
+        <button onclick="handleVelvetRouletteAction('spin', 'manual')" class="px-5 py-1.5 rounded-md border-2 border-amber-200 ${inVelvet && curTotalBet > 0 && !rs.spinning ? 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-[0_3px_0_#000]' : 'bg-zinc-800 text-stone-400 opacity-60'} mono text-[11.5px] font-black">${rs.spinning ? '🎡 SPINNING...' : '🎡 SPIN WHEEL'}</button>
       </div>
     </div>
   </div>`;
@@ -21727,8 +21889,8 @@ function openLodgeBlackjackModal(act, val) {
   if (seatMatch) bj.seatIdx = Number(seatMatch[1]);
   if (act === 'walk_table') {
     openLodgeBlackjackModal('CLOSE');
-    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 38.5, spawnY: 87.65 });
-    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = 38.5; state.stage.playerTile.ty = 87.65; }
+    if (state.stage?.mode !== 'calderon' && typeof executeOverworldPortalOrCourseAction === 'function') executeOverworldPortalOrCourseAction('enter_calderon', 'calderon', { spawnX: 39.0, spawnY: 89.15 });
+    else if (state.stage?.playerTile) { state.stage.playerTile._walkPath = []; state.stage.playerTile.tx = 39.0; state.stage.playerTile.ty = 89.15; }
     showToast("👣 Walking to Hans's Blackjack Table inside the SW Slayer Lodge!", 'border-amber-400'); updateHud(); return;
   }
   if (act === 'seat' && bj.phase !== 'play') {
@@ -21736,8 +21898,8 @@ function openLodgeBlackjackModal(act, val) {
     bj.seatIdx = sIdx;
     const bx = [-0.95, 0, 0.95][sIdx] || 0;
     if (inLodge && state.stage?.playerTile) {
-      state.stage.playerTile.x = state.stage.playerTile.tx = +(38.5 + bx).toFixed(2);
-      state.stage.playerTile.y = state.stage.playerTile.ty = 87.65;
+      state.stage.playerTile.x = state.stage.playerTile.tx = +(39.0 + bx).toFixed(2);
+      state.stage.playerTile.y = state.stage.playerTile.ty = 89.15;
       state.stage.playerTile.facingYaw = Math.PI;
       state.stage.playerTile.seatedAt = `lodge_blackjack_1_seat_${sIdx}`;
       state.stage.playerTile.seatType = 'chair';
@@ -21816,39 +21978,83 @@ function openLodgeBlackjackModal(act, val) {
   let el = document.getElementById('rsLodgeBlackjackModal');
   if (!el) { el = document.createElement('div'); el.id = 'rsLodgeBlackjackModal'; el.className = 'fixed inset-0 z-[155] bg-black/80 flex items-center justify-center p-3 select-none'; el.addEventListener('click', (ev) => { if (ev.target === el) openLodgeBlackjackModal('CLOSE'); }); document.body.appendChild(el); if (!window._rsBjEscBound) { window._rsBjEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && window._rsBjState?.open) openLodgeBlackjackModal('CLOSE'); }); } }
   el.classList.remove('hidden');
-  const renderCards = (cards, hideHole) => cards.map((c, idx) => {
-    if (hideHole && idx === 1) return `<div class="w-12 h-16 rounded-sm border-2 border-amber-300 bg-rose-950 flex items-center justify-center mono text-sm font-black text-amber-300 shadow">?</div>`;
-    const isRed = c.s === '♥' || c.s === '♦';
-    return `<div class="w-12 h-16 rounded-sm border-2 border-black bg-[#faf6ee] ${isRed ? 'text-rose-700' : 'text-zinc-900'} flex flex-col items-center justify-center mono font-black shadow"><span class="text-xs">${c.r}</span><span class="text-sm">${c.s}</span></div>`;
-  }).join('');
+  const bjChips = [1000, 5000, 25000, 100000, 500000];
+  const bjChipCls = (v) => v >= 500000 ? 'bg-purple-800 border-amber-200 text-amber-100' : (v >= 100000 ? 'bg-zinc-900 border-amber-300 text-amber-200' : (v >= 25000 ? 'bg-emerald-700 border-white text-white' : (v >= 5000 ? 'bg-rose-700 border-white text-white' : 'bg-sky-700 border-white text-white')));
+  const bjFmtChip = (amt) => amt >= 1000000 ? (amt / 1000000).toFixed(amt % 1000000 ? 1 : 0) + 'M' : (amt >= 1000 ? Math.round(amt / 1000) + 'k' : amt);
+  const renderCards = (cards, hideHole) => {
+    if (!cards.length) return `<div class="w-12 h-[68px] rounded-md border border-dashed border-amber-200/35 bg-black/20"></div>`;
+    return cards.map((c, idx) => {
+      if (hideHole && idx === 1) {
+        return `<div class="relative w-12 h-[68px] rounded-md border-2 border-[#d4af37] bg-[#5c1118] shadow-[0_4px_10px_rgba(0,0,0,0.65)] flex items-center justify-center ${idx > 0 ? '-ml-3' : ''}"><div class="w-9 h-[54px] rounded-sm border border-amber-300/60 bg-[#7a1620] flex items-center justify-center text-amber-300/90 text-base font-black">❖</div></div>`;
+      }
+      const isRed = c.s === '♥' || c.s === '♦';
+      const isCourt = ['A', 'K', 'Q', 'J'].includes(c.r);
+      return `<div class="relative w-12 h-[68px] rounded-md border border-zinc-400 bg-[#fdfbf5] ${isRed ? 'text-[#b91c1c]' : 'text-[#18181b]'} shadow-[0_4px_10px_rgba(0,0,0,0.65)] ${isCourt ? 'ring-1 ring-inset ring-amber-400/50' : ''} flex flex-col justify-between p-1 mono font-black ${idx > 0 ? '-ml-3' : ''} transition-transform hover:-translate-y-1">
+        <div class="leading-none text-[10px] flex flex-col items-center w-3"><span>${c.r}</span><span class="text-[9px] -mt-0.5">${c.s}</span></div>
+        <div class="absolute inset-0 flex items-center justify-center text-[22px] opacity-90 pointer-events-none">${c.s}</div>
+        <div class="leading-none text-[10px] flex flex-col items-center w-3 self-end rotate-180"><span>${c.r}</span><span class="text-[9px] -mt-0.5">${c.s}</span></div>
+      </div>`;
+    }).join('');
+  };
   const hideHole = bj.phase === 'play';
   const curWager = bj.phase === 'play' ? (bj.activeWager || bj.bet) : bj.bet;
+  const pvNow = bj.player.length ? handVal(bj.player) : 0;
+  const dvNow = bj.dealer.length ? (hideHole ? '?' : handVal(bj.dealer)) : '-';
   const canInsure = bj.phase === 'play' && bj.player.length === 2 && bj.dealer[0]?.r === 'A' && !bj.insuranceBet;
-  el.innerHTML = `<div class="w-full max-w-xl rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3.5 text-stone-100 space-y-2.5">
-    <div class="flex items-center justify-between border-b-2 border-[#b4833e] pb-2">
-      <div><div class="mono text-sm font-extrabold text-[#ffff00]">🃏 SLAYER LODGE — BLACKJACK TABLE (HOST: HANS)</div><div class="mono text-[10.5px] text-amber-200">Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Wager: <strong>${curWager.toLocaleString()} GP</strong> • Won: ${bj.stats.won}/${bj.stats.hands} (${bj.stats.netGp >= 0 ? '+' : ''}${(bj.stats.netGp || 0).toLocaleString()} GP)</div></div>
-      <button onclick="openLodgeBlackjackModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕</button>
-    </div>
-    ${!inLodge ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Blackjack Table inside the SW Slayer Lodge to play.</span><button onclick="openLodgeBlackjackModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
-    <div class="rounded-md border-[3px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] to-[#082c1b] p-3 space-y-2 shadow-inner ${!inLodge ? 'opacity-65 pointer-events-none' : ''}">
-      <div class="flex items-center justify-between text-[10.5px] mono text-amber-200 font-bold"><span>Dealer (Hans): ${bj.dealer.length ? (hideHole ? '?' : handVal(bj.dealer)) : '-'}</span><span class="text-amber-300/80">6-Deck Shoe • Blackjack Pays 3:2</span></div>
-      <div class="flex gap-2 min-h-[64px]">${renderCards(bj.dealer, hideHole)}</div>
-      <div class="text-[10.5px] mono text-emerald-200 font-bold pt-1">Your Hand (Spot #${bj.seatIdx + 1}): ${bj.player.length ? handVal(bj.player) : '-'}</div>
-      <div class="flex gap-2 min-h-[64px]">${renderCards(bj.player, false)}</div>
-      <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-amber-300/25">
-        ${[0, 1, 2].map(si => `<button onclick="openLodgeBlackjackModal('seat', ${si})" class="py-1 px-2 rounded-sm border text-[9.5px] mono font-bold ${bj.seatIdx === si ? 'border-[#ffff00] bg-black/70 text-[#ffff00]' : 'border-amber-300/35 bg-black/35 text-stone-300 hover:text-white'}">${bj.seatIdx === si ? `💺 Seated Spot #${si + 1}` : `Spot #${si + 1} (Sit)`}</button>`).join('')}
+  const canDouble = bj.phase === 'play' && bj.player.length === 2 && (Number(state.gold) || 0) >= (bj.activeWager || bj.bet);
+  const pBadgeCls = pvNow > 21 ? 'bg-rose-700 border-rose-300 text-white' : (pvNow === 21 ? 'bg-amber-400 border-black text-black' : 'bg-black/80 border-emerald-400/70 text-emerald-200');
+  const dBadgeCls = !hideHole && dvNow > 21 ? 'bg-rose-700 border-rose-300 text-white' : (!hideHole && dvNow === 21 ? 'bg-amber-400 border-black text-black' : 'bg-black/80 border-amber-300/70 text-amber-200');
+  el.innerHTML = `<div class="w-full max-w-2xl rounded-xl border-[3px] border-[#b4833e] bg-[#140d09] shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-3 text-stone-100 space-y-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 pb-2 px-1">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-700 border border-black flex items-center justify-center text-sm shadow">🂡</div>
+        <div>
+          <div class="mono text-sm font-black tracking-wide text-[#fde047]">SLAYER LODGE • BLACKJACK</div>
+          <div class="mono text-[10px] text-stone-300">Dealer: <span class="text-amber-200 font-bold">Hans</span> • 6-Deck Shoe • Net: <span class="font-bold ${bj.stats.netGp >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${bj.stats.netGp >= 0 ? '+' : ''}${(bj.stats.netGp || 0).toLocaleString()} GP</span> (${bj.stats.won}/${bj.stats.hands})</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="px-2.5 py-1 rounded-full bg-black/75 border border-amber-400/50 mono text-[10.5px] font-black text-[#ffff00]">🪙 ${(state.gold || 0).toLocaleString()} GP</div>
+        <button onclick="openLodgeBlackjackModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold rounded-md">✕</button>
       </div>
     </div>
-    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-500/60 px-2.5 py-1.5 rounded-sm text-emerald-200">${bj.msg}</div>
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
-      <div class="flex gap-1">${[5000, 25000, 100000, 500000].map(v => `<button onclick="openLodgeBlackjackModal('bet', ${v})" class="ink-btn px-2 py-1 text-[10px] mono font-extrabold ${bj.bet === v ? 'tab-active' : ''}">${v / 1000}k</button>`).join('')}</div>
-      <div class="flex flex-wrap gap-1.5">
+    ${!inLodge ? `<div class="bg-rose-950/90 border border-rose-500/70 p-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Hans's Blackjack Table inside the SW Slayer Lodge to play.</span><button onclick="openLodgeBlackjackModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
+    <div class="relative rounded-[44px] border-[8px] border-[#4b2c15] outline outline-2 outline-[#d4af37]/70 p-4 sm:p-5 space-y-3 shadow-[inset_0_0_40px_rgba(0,0,0,0.75)] overflow-hidden ${!inLodge ? 'opacity-65 pointer-events-none' : ''}" style="background: radial-gradient(ellipse at 50% 35%, #16653d 0%, #0d4428 58%, #072616 100%);">
+      <div class="absolute top-3 right-5 hidden sm:flex items-center gap-1 px-2 py-0.5 rounded bg-black/55 border border-amber-300/35 mono text-[9px] text-amber-200 font-bold">SHOE • ${bj.deck.length || 312}</div>
+      <div class="flex flex-col items-center gap-1.5">
+        <div class="flex items-center gap-1.5"><span class="mono text-[10px] uppercase tracking-widest text-amber-100/85 font-bold">Dealer (Hans)</span><span class="px-2 py-0.5 rounded-full border mono text-[10px] font-black ${dBadgeCls}">${dvNow}</span></div>
+        <div class="flex items-center justify-center min-h-[70px]">${renderCards(bj.dealer, hideHole)}</div>
+      </div>
+      <div class="border-y border-amber-200/20 py-1.5 text-center mono text-[9.5px] uppercase tracking-[0.18em] text-amber-100/75 font-bold">
+        Blackjack Pays 3 to 2 &nbsp;•&nbsp; Dealer Stands on All 17s &nbsp;•&nbsp; Insurance Pays 2 to 1
+      </div>
+      <div class="flex flex-col items-center gap-1.5">
+        <div class="flex items-center justify-center min-h-[70px]">${renderCards(bj.player, false)}</div>
+        <div class="flex items-center gap-1.5"><span class="mono text-[10px] uppercase tracking-widest text-emerald-100 font-bold">Your Hand • Spot #${bj.seatIdx + 1}</span><span class="px-2 py-0.5 rounded-full border mono text-[10px] font-black ${pBadgeCls}">${bj.player.length ? pvNow : '-'}${bj.insuranceBet ? ' + INS' : ''}</span></div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 max-w-sm mx-auto pt-1">
+        ${[0, 1, 2].map(si => {
+          const active = bj.seatIdx === si;
+          return `<button onclick="openLodgeBlackjackModal('seat', ${si})" class="relative flex flex-col items-center justify-center py-2 px-1 rounded-full border-2 transition-all ${active ? 'border-[#fde047] bg-black/45 shadow-[0_0_16px_rgba(253,224,71,0.3)]' : 'border-amber-200/35 bg-black/20 hover:border-amber-200/70'}">
+            ${active ? `<span class="w-8 h-8 rounded-full border-2 border-dashed ${bjChipCls(curWager)} shadow-[0_3px_0_rgba(0,0,0,0.8)] flex items-center justify-center mono text-[9px] font-black">${bjFmtChip(curWager)}</span>` : `<span class="w-8 h-8 rounded-full border border-dashed border-amber-200/30 flex items-center justify-center mono text-[9px] text-amber-100/50">SIT</span>`}
+            <span class="mono text-[8.5px] font-bold mt-1 ${active ? 'text-[#fde047]' : 'text-amber-100/60'}">BOX ${si + 1}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="mono text-[11px] font-bold bg-[#0c1d14] border border-emerald-500/45 px-3 py-1.5 rounded-md text-emerald-200 text-center">${bj.msg}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1c140e] border border-amber-500/35 p-2 rounded-lg">
+      <div class="flex items-center gap-1.5">
+        ${bjChips.map(v => `<button onclick="openLodgeBlackjackModal('bet', ${v})" class="w-9 h-9 rounded-full border-2 border-dashed ${bjChipCls(v)} mono text-[9px] font-black shadow-[0_3px_0_#000] transition-transform ${bj.bet === v ? 'scale-110 ring-2 ring-[#fde047]' : 'opacity-80 hover:opacity-100'}">${bjFmtChip(v)}</button>`).join('')}
+        ${bj.phase !== 'play' ? `<button onclick="openLodgeBlackjackModal('bet', ${Math.max(1000, Math.floor(bj.bet / 2))})" class="ink-btn px-1.5 py-1 text-[9px] mono font-bold rounded">½</button><button onclick="openLodgeBlackjackModal('bet', ${Math.min(2500000, bj.bet * 2)})" class="ink-btn px-1.5 py-1 text-[9px] mono font-bold rounded text-amber-200">2×</button>` : ''}
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
         ${bj.phase === 'play'
-          ? `<button onclick="openLodgeBlackjackModal('hit')" class="ink-btn px-3 py-1 text-[11px] font-extrabold tab-active">Hit [H]</button><button onclick="openLodgeBlackjackModal('stand')" class="ink-btn px-3 py-1 text-[11px] font-extrabold">Stand [S]</button><button onclick="openLodgeBlackjackModal('double')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-amber-300">2x Double [D]</button>${canInsure ? `<button onclick="openLodgeBlackjackModal('insure')" class="ink-btn px-2.5 py-1 text-[11px] font-extrabold text-sky-300">🛡️ Insure</button>` : ''}`
-          : `<button onclick="openLodgeBlackjackModal('deal')" class="ink-btn px-4 py-1 text-[11px] font-extrabold tab-active osrs-text-green">🃏 Deal Hand [Enter]</button>`}
+          ? `<button onclick="openLodgeBlackjackModal('hit')" class="px-3.5 py-1.5 rounded-md border border-emerald-300 bg-emerald-700 hover:bg-emerald-600 text-white mono text-[11px] font-black shadow">HIT [H]</button><button onclick="openLodgeBlackjackModal('stand')" class="px-3.5 py-1.5 rounded-md border border-rose-300 bg-rose-800 hover:bg-rose-700 text-white mono text-[11px] font-black shadow">STAND [S]</button><button onclick="openLodgeBlackjackModal('double')" class="px-3 py-1.5 rounded-md border border-amber-300 bg-amber-600 hover:bg-amber-500 text-black mono text-[11px] font-black shadow ${canDouble ? '' : 'opacity-40'}">2× DOUBLE [D]</button>${canInsure ? `<button onclick="openLodgeBlackjackModal('insure')" class="px-2.5 py-1.5 rounded-md border border-sky-300 bg-sky-800 hover:bg-sky-700 text-white mono text-[10.5px] font-black shadow">INSURE</button>` : ''}`
+          : `<button onclick="openLodgeBlackjackModal('deal')" class="px-5 py-1.5 rounded-md border-2 border-amber-200 bg-emerald-700 hover:bg-emerald-600 text-white mono text-[11.5px] font-black shadow-[0_3px_0_#000]">DEAL ${bjFmtChip(bj.bet)} [Enter]</button>`}
       </div>
     </div>
-    <div class="mono text-[9.5px] text-amber-200/75 text-center">Rules: Blackjack 3:2 • Standard Win 1:1 • Insurance 2:1 • Dealer stands on all 17s • Max Bet 2,500,000 GP</div>
+    <div class="mono text-[9px] text-amber-200/65 text-center">Max Bet 2,500,000 GP • Min Bet 1,000 GP • Keyboard: [H] Hit • [S] Stand • [D] Double • [Enter] Deal</div>
   </div>`;
   if (!window._rsBjKeyBound) {
     window._rsBjKeyBound = true;
@@ -21894,7 +22100,7 @@ function openLodgePokerModal(actOrTable, val) {
   if (act === 'CLOSE') { pk.open = false; const m = document.getElementById('rsLodgePokerModal'); if (m) m.classList.add('hidden'); return; }
   const pt = state.stage?.playerTile || { x: 0, y: 0 };
   const inLodge = state.stage?.mode === 'calderon' && pt.x >= 19.0 && pt.x <= 57.0 && pt.y >= 75.0 && pt.y <= 113.0;
-  const tableCoords = { 1: [30.8, 84.5], 2: [31.8, 92.8], 3: [40.8, 94.8] };
+  const tableCoords = { 1: [36.0, 94.5], 2: [41.5, 94.5], 3: [47.0, 94.5] };
   const applySeat = (sIdx, syncWorld) => {
     pk.seatIdx = sIdx;
     pk.seats.forEach((s, idx) => {
@@ -22051,52 +22257,84 @@ function openLodgePokerModal(actOrTable, val) {
   let el = document.getElementById('rsLodgePokerModal');
   if (!el) { el = document.createElement('div'); el.id = 'rsLodgePokerModal'; el.className = 'fixed inset-0 z-[155] bg-black/80 flex items-center justify-center p-3 select-none'; el.addEventListener('click', (ev) => { if (ev.target === el) openLodgePokerModal('CLOSE'); }); document.body.appendChild(el); if (!window._rsPokerEscBound) { window._rsPokerEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && window._rsPokerState?.open) openLodgePokerModal('CLOSE'); }); } }
   el.classList.remove('hidden');
+  const pkFmt = (amt) => amt >= 1000000 ? (amt / 1000000).toFixed(amt % 1000000 ? 1 : 0) + 'M' : (amt >= 1000 ? Math.round(amt / 1000) + 'k' : amt);
   const renderCard = (c, hidden) => {
-    if (hidden) return `<div class="w-10 h-14 rounded-sm border border-amber-300 bg-rose-950 flex items-center justify-center mono text-xs font-black text-amber-300 shadow">?</div>`;
+    if (hidden) return `<div class="w-10 h-[58px] rounded-md border-2 border-[#d4af37] bg-[#5c1118] flex items-center justify-center mono text-sm font-black text-amber-300 shadow-[0_3px_8px_rgba(0,0,0,0.65)]">❖</div>`;
     const isRed = c.s === '♥' || c.s === '♦';
-    return `<div class="w-10 h-14 rounded-sm border-2 border-black bg-[#faf6ee] ${isRed ? 'text-rose-700' : 'text-zinc-900'} flex flex-col items-center justify-center mono font-black shadow"><span class="text-[11px]">${c.r}</span><span class="text-xs">${c.s}</span></div>`;
+    const isCourt = ['A', 'K', 'Q', 'J'].includes(c.r);
+    return `<div class="relative w-10 h-[58px] rounded-md border border-zinc-400 bg-[#fdfbf5] ${isRed ? 'text-[#b91c1c]' : 'text-[#18181b]'} ${isCourt ? 'ring-1 ring-inset ring-amber-400/50' : ''} flex flex-col justify-between p-0.5 mono font-black shadow-[0_3px_8px_rgba(0,0,0,0.65)]">
+      <div class="leading-none text-[9px] flex flex-col items-center w-3"><span>${c.r}</span><span class="text-[8px] -mt-0.5">${c.s}</span></div>
+      <div class="absolute inset-0 flex items-center justify-center text-[18px] opacity-90 pointer-events-none">${c.s}</div>
+      <div class="leading-none text-[9px] flex flex-col items-center w-3 self-end rotate-180"><span>${c.r}</span><span class="text-[8px] -mt-0.5">${c.s}</span></div>
+    </div>`;
   };
   const youSeat = pk.seats.find(s => s.isYou);
   const yourLiveHand = youSeat && youSeat.cards.length ? evalHoldemBest([...youSeat.cards, ...pk.board]).name : '';
-  const seatsHtml = pk.seats.map((s, idx) => {
+  const seatPod = (idx) => {
+    const s = pk.seats[idx];
     const isSeatedPlayer = Boolean(s.isYou);
     const showCards = isSeatedPlayer && s.cards.length > 0;
     const isBtn = (pk.dealerIdx || 0) === idx;
-    return `<div class="p-2 rounded-sm border ${isSeatedPlayer ? 'border-[#ffff00] bg-black/65' : 'border-amber-300/40 bg-black/45'} flex items-center justify-between gap-2">
-      <div>
-        <div class="mono text-[11px] font-extrabold ${isSeatedPlayer ? 'text-[#ffff00]' : 'text-stone-300'} flex items-center gap-1.5"><span>Seat ${idx + 1}: ${isSeatedPlayer ? (state.identity?.name || 'You') : 'Open Seat'}</span>${isBtn ? '<span class="px-1 rounded-full bg-amber-300 text-black text-[8.5px] font-black">D</span>' : ''}</div>
-        <div class="mono text-[9.5px] ${s.folded ? 'text-rose-400' : (isSeatedPlayer ? 'text-emerald-300' : 'text-stone-400')}">${isSeatedPlayer ? s.status : 'Open'}${s.bet > 0 ? ' • In: ' + s.bet.toLocaleString() : ''}${s.handName ? ' • ' + s.handName : ''}</div>
-        ${!isSeatedPlayer && pk.street === 'idle' ? `<button onclick="openLodgePokerModal('seat', ${idx})" class="mt-1 ink-btn px-1.5 py-0.5 text-[9px]">💺 Sit Here</button>` : ''}
+    const label = isSeatedPlayer ? (state.identity?.name || 'You') : 'Open Seat';
+    const initials = label.slice(0, 2).toUpperCase();
+    return `<div class="flex flex-col items-center gap-1 min-w-[138px]">
+      ${showCards ? `<div class="flex -space-x-2 z-10 -mb-2">${s.cards.map(c => renderCard(c, false)).join('')}</div>` : ''}
+      <div class="relative w-full px-2.5 py-1.5 rounded-xl border-2 ${isSeatedPlayer ? 'border-[#fde047] bg-[#120c08]/95 shadow-[0_0_16px_rgba(253,224,71,0.28)]' : 'border-amber-200/35 bg-black/65'} flex items-center gap-2">
+        ${isBtn ? '<span class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-amber-300 border-2 border-black text-black mono text-[9px] font-black flex items-center justify-center shadow">D</span>' : ''}
+        <div class="w-7 h-7 rounded-full border ${isSeatedPlayer ? 'border-[#fde047] bg-emerald-800 text-[#fde047]' : 'border-stone-500 bg-zinc-800 text-stone-400'} mono text-[10px] font-black flex items-center justify-center shrink-0">${isSeatedPlayer ? initials : '+'}</div>
+        <div class="min-w-0 flex-1">
+          <div class="mono text-[10px] font-black truncate ${isSeatedPlayer ? 'text-[#fde047]' : 'text-stone-300'}">${label}</div>
+          <div class="mono text-[8.5px] font-bold truncate ${s.folded ? 'text-rose-400' : (isSeatedPlayer ? 'text-emerald-300' : 'text-stone-400')}">${isSeatedPlayer ? (s.handName || s.status) : `Seat ${idx + 1}`}${s.bet > 0 ? ` • ${pkFmt(s.bet)}` : ''}</div>
+        </div>
+        ${!isSeatedPlayer && pk.street === 'idle' ? `<button onclick="openLodgePokerModal('seat', ${idx})" class="ink-btn px-1.5 py-0.5 text-[8.5px] rounded shrink-0">SIT</button>` : ''}
       </div>
-      <div class="flex gap-1">${showCards ? s.cards.map(c => renderCard(c, false)).join('') : '<span class="text-[10px] mono text-stone-400">' + (isSeatedPlayer ? 'Waiting' : 'Empty') + '</span>'}</div>
     </div>`;
-  }).join('');
-  el.innerHTML = `<div class="w-full max-w-2xl rounded-sm border-[3px] border-black bg-[#1b110b] shadow-[6px_6px_0_#000] p-3.5 text-stone-100 space-y-2.5">
-    <div class="flex items-center justify-between border-b-2 border-[#b4833e] pb-2">
-      <div><div class="mono text-sm font-extrabold text-[#ffff00]">♠️ SLAYER LODGE — POKER TABLE #${pk.tableId} (HOST: HANS)</div><div class="mono text-[10.5px] text-amber-200">No-Limit Hold'em • Wallet: <strong class="text-[#ffff00]">${(state.gold || 0).toLocaleString()} GP</strong> • Locked Blinds: <strong>${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP</strong></div></div>
-      <button onclick="openLodgePokerModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold">✕</button>
-    </div>
-    ${!inLodge ? `<div class="bg-rose-950/90 border-2 border-black p-2 rounded-sm flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Poker Table #${pk.tableId} inside the SW Slayer Lodge to play.</span><button onclick="openLodgePokerModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
-    <div class="rounded-md border-[3px] border-[#7a4b21] bg-gradient-to-br from-[#0e4a2e] to-[#082c1b] p-3 space-y-2.5 shadow-inner ${!inLodge ? 'opacity-65 pointer-events-none' : ''}">
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-black/50 border border-amber-300/50 px-2.5 py-1.5 rounded-sm">
-        <span class="mono text-[10.5px] font-extrabold text-amber-200">Community Board (${pk.street.toUpperCase()}):${yourLiveHand ? ` <span class="text-emerald-300">[Your Hand: ${yourLiveHand}]</span>` : ''}</span>
-        <span class="mono text-xs font-black text-[#ffff00]">💰 Pot: ${pk.pot.toLocaleString()} GP</span>
+  };
+  el.innerHTML = `<div class="w-full max-w-3xl rounded-xl border-[3px] border-[#b4833e] bg-[#140d09] shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-3 text-stone-100 space-y-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 pb-2 px-1">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-700 border border-black flex items-center justify-center text-sm shadow">♠️</div>
+        <div>
+          <div class="mono text-sm font-black tracking-wide text-[#fde047]">SLAYER LODGE • HOLD'EM TABLE #${pk.tableId}</div>
+          <div class="mono text-[10px] text-stone-300">No-Limit Texas Hold'em • Blinds: <span class="text-amber-200 font-bold">${pkFmt(pk.bigBlind / 2)}/${pkFmt(pk.bigBlind)} GP</span> • Host: Hans</div>
+        </div>
       </div>
-      <div class="flex justify-center gap-2 min-h-[56px]">
-        ${[0, 1, 2, 3, 4].map(i => pk.board[i] ? renderCard(pk.board[i], false) : `<div class="w-10 h-14 rounded-sm border border-dashed border-amber-200/35 bg-black/25"></div>`).join('')}
+      <div class="flex items-center gap-2">
+        <div class="px-2.5 py-1 rounded-full bg-black/75 border border-amber-400/50 mono text-[10.5px] font-black text-[#ffff00]">🪙 ${(state.gold || 0).toLocaleString()} GP</div>
+        <button onclick="openLodgePokerModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold rounded-md">✕</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${seatsHtml}</div>
     </div>
-    <div class="text-[11px] mono bg-[#0e1f16] border border-emerald-500/60 px-2.5 py-1.5 rounded-sm text-emerald-200">${pk.msg}</div>
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-black/55 border border-amber-500/40 p-2 rounded-sm">
-      <div class="mono text-[10px] font-extrabold text-amber-300 px-2 py-1 rounded-sm border border-amber-400/40 bg-black/50">🔒 Fixed Table Blinds: ${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP</div>
-      <div class="flex flex-wrap gap-1.5">
+    ${!inLodge ? `<div class="bg-rose-950/90 border border-rose-500/70 p-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="text-rose-100 font-bold">🔒 Walk up to Poker Table #${pk.tableId} inside the SW Slayer Lodge to play.</span><button onclick="openLodgePokerModal('walk_table')" class="ink-btn px-3 py-1 text-[10.5px] font-extrabold tab-active">👣 Walk to Table</button></div>` : ''}
+    <div class="relative rounded-[999px] border-[10px] border-[#4b2c15] outline outline-2 outline-[#d4af37]/70 px-4 py-5 sm:px-8 sm:py-6 shadow-[inset_0_0_48px_rgba(0,0,0,0.8)] ${!inLodge ? 'opacity-65 pointer-events-none' : ''}" style="background: radial-gradient(ellipse at 50% 45%, #16653d 0%, #0d4428 56%, #072616 100%);">
+      <div class="flex justify-center mb-3">${seatPod(0)}</div>
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="hidden sm:block">${seatPod(2)}</div>
+        <div class="flex flex-col items-center gap-2">
+          <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-black/65 border border-amber-300/60 shadow">
+            <span class="mono text-[9.5px] font-bold uppercase tracking-widest text-amber-200">${pk.street === 'idle' ? 'WAITING' : pk.street}</span>
+            <span class="w-px h-3 bg-amber-300/40"></span>
+            <span class="mono text-xs font-black text-[#fde047]">POT: ${pk.pot.toLocaleString()} GP</span>
+          </div>
+          <div class="flex items-center justify-center gap-1.5 min-h-[60px]">
+            ${[0, 1, 2, 3, 4].map(i => pk.board[i] ? renderCard(pk.board[i], false) : `<div class="w-10 h-[58px] rounded-md border border-dashed border-amber-200/35 bg-black/25"></div>`).join('')}
+          </div>
+          ${yourLiveHand ? `<div class="px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-400/60 mono text-[9.5px] font-black text-emerald-200 tracking-wide">${yourLiveHand}</div>` : `<div class="mono text-[9px] uppercase tracking-[0.2em] text-amber-100/45 font-bold">Slayer Lodge • No-Limit</div>`}
+        </div>
+        <div class="hidden sm:block">${seatPod(3)}</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-2 sm:hidden">${seatPod(2)}${seatPod(3)}</div>
+      <div class="flex justify-center mt-3">${seatPod(1)}</div>
+    </div>
+    <div class="mono text-[11px] font-bold bg-[#0c1d14] border border-emerald-500/45 px-3 py-1.5 rounded-md text-emerald-200 text-center">${pk.msg}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1c140e] border border-amber-500/35 p-2 rounded-lg">
+      <div class="mono text-[10px] font-extrabold text-amber-300 px-2.5 py-1 rounded-full border border-amber-400/40 bg-black/50">🔒 Blinds ${(pk.bigBlind / 2).toLocaleString()}/${pk.bigBlind.toLocaleString()} GP</div>
+      <div class="flex flex-wrap items-center gap-1.5">
         ${pk.street !== 'idle'
-          ? `<button onclick="openLodgePokerModal('fold')" class="ink-btn px-2.5 py-1 text-[11px] font-extrabold text-rose-300">Fold [F]</button><button onclick="openLodgePokerModal('call')" class="ink-btn px-3 py-1 text-[11px] font-extrabold tab-active">Check / Call [C]</button><button onclick="openLodgePokerModal('raise')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-amber-300">Raise 2x [R]</button><button onclick="openLodgePokerModal('allin')" class="ink-btn px-3 py-1 text-[11px] font-extrabold text-emerald-300">All-In</button>`
-          : `<button onclick="openLodgePokerModal('deal')" class="ink-btn px-4 py-1 text-[11px] font-extrabold tab-active osrs-text-green">♠️ Deal Hand [Enter]</button>`}
+          ? `<button onclick="openLodgePokerModal('fold')" class="px-3 py-1.5 rounded-md border border-rose-300 bg-rose-800 hover:bg-rose-700 text-white mono text-[11px] font-black shadow">FOLD [F]</button><button onclick="openLodgePokerModal('call')" class="px-3.5 py-1.5 rounded-md border border-emerald-300 bg-emerald-700 hover:bg-emerald-600 text-white mono text-[11px] font-black shadow">CALL ${pkFmt(pk.bigBlind)} [C]</button><button onclick="openLodgePokerModal('raise')" class="px-3.5 py-1.5 rounded-md border border-amber-300 bg-amber-600 hover:bg-amber-500 text-black mono text-[11px] font-black shadow">RAISE ${pkFmt(pk.bigBlind * 2)} [R]</button><button onclick="openLodgePokerModal('allin')" class="px-3 py-1.5 rounded-md border border-purple-300 bg-purple-800 hover:bg-purple-700 text-white mono text-[11px] font-black shadow">ALL-IN ${pkFmt(pk.bigBlind * 4)}</button>`
+          : `<button onclick="openLodgePokerModal('deal')" class="px-5 py-1.5 rounded-md border-2 border-amber-200 bg-emerald-700 hover:bg-emerald-600 text-white mono text-[11.5px] font-black shadow-[0_3px_0_#000]">DEAL HAND (${pkFmt(pk.bigBlind)}) [Enter]</button>`}
       </div>
     </div>
-    <div class="mono text-[9.5px] text-amber-200/75 text-center">No-Limit Texas Hold'em • Fixed Blinds Per Table • Hosted by Hans</div>
+    <div class="mono text-[9px] text-amber-200/65 text-center">No-Limit Texas Hold'em • Keyboard: [F] Fold • [C] Call • [R] Raise 2× • [Enter] Deal</div>
   </div>`;
   if (!window._rsPokerKeyBound) {
     window._rsPokerKeyBound = true;

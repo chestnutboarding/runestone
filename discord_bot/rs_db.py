@@ -346,15 +346,18 @@ class RuneStoneDatabase:
             clauses.append("LOWER(player_id) = ?")
             params.append(str(player_id).strip().lower())
         elif player_query:
-            clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ?)")
+            clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ? ESCAPE '\\')")
             pq = player_query.strip().lower()
-            params.extend([pq, f"%{pq}%"])
+            esc_pq = pq.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params.extend([pq, f"%{esc_pq}%"])
         if channel_or_zone:
             clauses.append("LOWER(channel_or_zone) = ?")
             params.append(channel_or_zone.strip().lower())
         if keyword:
-            clauses.append("(LOWER(summary) LIKE ? OR LOWER(payload_json) LIKE ?)")
-            kw = f"%{keyword.strip().lower()}%"
+            clauses.append("(LOWER(summary) LIKE ? ESCAPE '\\' OR LOWER(payload_json) LIKE ? ESCAPE '\\')")
+            kw_raw = keyword.strip().lower()
+            esc_kw = kw_raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            kw = f"%{esc_kw}%"
             params.extend([kw, kw])
         sql = f"SELECT * FROM game_events WHERE {' AND '.join(clauses)} ORDER BY ts_sec DESC, id DESC LIMIT ?"
         params.append(max(1, min(_safe_int(limit, 60), 200)))
@@ -381,9 +384,10 @@ class RuneStoneDatabase:
             clauses.append("LOWER(player_id) = ?")
             params.append(str(player_id).strip().lower())
         elif player_query:
-            clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ?)")
+            clauses.append("(LOWER(player_id) = ? OR player_name_low LIKE ? ESCAPE '\\')")
             pq = player_query.strip().lower()
-            params.extend([pq, f"%{pq}%"])
+            esc_pq = pq.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params.extend([pq, f"%{esc_pq}%"])
         sql = f"SELECT COUNT(*) AS cnt FROM game_events WHERE {' AND '.join(clauses)}"
         with self._lock:
             row = self.conn.execute(sql, params).fetchone()
@@ -431,11 +435,13 @@ class RuneStoneDatabase:
         clauses = ["ts_sec >= ?"]
         params = [cutoff]
         if item_query and item_query.lower() not in ("all", "*"):
-            clauses.append("item_name_low LIKE ?")
-            params.append(f"%{item_query.strip().lower()}%")
+            clauses.append("item_name_low LIKE ? ESCAPE '\\'")
+            esc_iq = item_query.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params.append(f"%{esc_iq}%")
         if player_query:
-            pq = f"%{player_query.strip().lower()}%"
-            clauses.append("(LOWER(seller_name) LIKE ? OR LOWER(buyer_name) LIKE ? OR LOWER(seller_id) LIKE ? OR LOWER(buyer_id) LIKE ?)")
+            esc_pq = player_query.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pq = f"%{esc_pq}%"
+            clauses.append("(LOWER(seller_name) LIKE ? ESCAPE '\\' OR LOWER(buyer_name) LIKE ? ESCAPE '\\' OR LOWER(seller_id) LIKE ? ESCAPE '\\' OR LOWER(buyer_id) LIKE ? ESCAPE '\\')")
             params.extend([pq, pq, pq, pq])
         where = " AND ".join(clauses)
         with self._lock:
@@ -479,11 +485,13 @@ class RuneStoneDatabase:
         if not include_private:
             clauses.append("is_private = 0")
         if channel_name:
-            clauses.append("LOWER(channel_name) LIKE ?")
-            params.append(f"%{channel_name.strip().lower().lstrip('#')}%")
+            clauses.append("LOWER(channel_name) LIKE ? ESCAPE '\\'")
+            esc_ch = channel_name.strip().lower().lstrip('#').replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params.append(f"%{esc_ch}%")
         if keyword:
-            clauses.append("(LOWER(content) LIKE ? OR LOWER(author_name) LIKE ?)")
-            kw = f"%{keyword.strip().lower()}%"
+            clauses.append("(LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(author_name) LIKE ? ESCAPE '\\')")
+            esc_kw = keyword.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            kw = f"%{esc_kw}%"
             params.extend([kw, kw])
         with self._lock:
             rows = self.conn.execute(
@@ -760,8 +768,9 @@ class RuneStoneDatabase:
             clauses.append("status = ?")
             params.append(status)
         if player_query:
-            pq = f"%{player_query.strip().lower()}%"
-            clauses.append("(LOWER(player_id) LIKE ? OR LOWER(player_name) LIKE ?)")
+            esc_pq = player_query.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pq = f"%{esc_pq}%"
+            clauses.append("(LOWER(player_id) LIKE ? ESCAPE '\\' OR LOWER(player_name) LIKE ? ESCAPE '\\')")
             params.extend([pq, pq])
         with self._lock:
             rows = self.conn.execute(

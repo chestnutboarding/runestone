@@ -11,7 +11,7 @@
     { "tag": "v1", "new_sqlite_classes": ["RoomSimulatorDO"] }
   ],
   "vars": {
-    "SUPABASE_URL": "https://YOUR_PROJECT_ID.supabase.co",
+    "SUPABASE_URL": "https://ragqhcvrlfyswfhfjwlr.supabase.co",
     "ALLOWED_ORIGIN": "*"
   }
 }

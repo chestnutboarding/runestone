@@ -377,39 +377,72 @@
     let state = { cat: 'hair', prompt: CATS[0].def, seedBase: Date.now() & 0xffff, items: [], sel: 0, ink: 3.4, scale: 1.0, bands: 3, manifest: { version: 1, layers: {}, paperDollEnabled: false } };
 
     host.innerHTML = [
-      '<div class="row" style="justify-content:space-between">',
-      '  <span style="color:#fde68a;font-weight:800;font-size:10px;">1. Select Target to Edit</span>',
-      '  <button id="fgPickGame" class="green" title="Click any element in the live RuneStone tab">🎯 Pick in Game</button>',
+      '<div class="row" style="gap:4px;margin-bottom:5px;">',
+      '  <button id="fgTabChar" type="button" class="green" style="flex:1;font-weight:800;">🧙 Character Creation</button>',
+      '  <button id="fgTabMap" type="button" style="flex:1;font-weight:800;">🗺️ Map Building</button>',
       '</div>',
-      '<div id="fgTargets" class="forge-targets"></div>',
-      '<textarea id="fgPrompt" placeholder="2. Tell Hans what you want for this target (style, shape, colors, details)...">' + state.prompt + '</textarea>',
-      '<div class="row">',
-      '  <button id="fgAiGen" style="flex:1;color:#e879f9;border-color:#c084fc;">✨ AI Generate</button>',
-      '  <button id="fgReroll" class="green" style="flex:1">🎲 Drafts</button>',
-      '  <button id="fgMutate" style="flex:1;color:#38bdf8;border-color:#38bdf8;">🧬 Mutate</button>',
-      '  <button id="fgAskHans" style="flex:1;color:#fde68a;border-color:#f59e0b;" title="Send this target + prompt to Hans Chat / Gemini">🤖 Ask Hans</button>',
+      '<div id="fgModeChar" style="display:flex;flex-direction:column;gap:4px;margin-bottom:5px;">',
+      '  <details open style="border:1px solid #3d352a;border-radius:4px;padding:3px 5px;background:#14110c;">',
+      '    <summary style="cursor:pointer;color:#fde68a;font-size:10px;font-weight:800;">💇 Hair (live on hero)</summary>',
+      '    <div id="fgCharHairBtns" class="forge-targets" style="margin-top:4px;"></div>',
+      '  </details>',
+      '  <details style="border:1px solid #3d352a;border-radius:4px;padding:3px 5px;background:#14110c;">',
+      '    <summary style="cursor:pointer;color:#fde68a;font-size:10px;font-weight:800;">🦌 Horns / Antlers / Crest</summary>',
+      '    <div id="fgCharHornBtns" class="forge-targets" style="margin-top:4px;"></div>',
+      '  </details>',
+      '  <details style="border:1px solid #3d352a;border-radius:4px;padding:3px 5px;background:#14110c;">',
+      '    <summary style="cursor:pointer;color:#fde68a;font-size:10px;font-weight:800;">👁️ Eyes & View</summary>',
+      '    <div id="fgCharEyeBtns" class="forge-targets" style="margin-top:4px;"></div>',
+      '  </details>',
+      '  <details style="border:1px solid #3d352a;border-radius:4px;padding:3px 5px;background:#14110c;">',
+      '    <summary style="cursor:pointer;color:#fde68a;font-size:10px;font-weight:800;">⚔️ Gear / Outfit / Tier Preview</summary>',
+      '    <div id="fgCharGearBtns" class="forge-targets" style="margin-top:4px;"></div>',
+      '  </details>',
       '</div>',
-      '<div class="forge-sliders">',
-      '  <label>Ink <input id="fgInk" type="range" min="1.5" max="6" step="0.3" value="3.4" /></label>',
-      '  <label>Size <input id="fgScale" type="range" min="0.7" max="1.3" step="0.05" value="1.0" /></label>',
-      '  <label>Bands <input id="fgBands" type="range" min="2" max="3" step="1" value="3" /></label>',
-      '</div>',
-      '<div id="fgGrid" class="forge-grid"></div>',
-      '<div class="forge-stage-row">',
-      '  <canvas id="fgStage" width="124" height="104"></canvas>',
-      '  <div class="forge-meta">',
-      '    <div class="row" style="justify-content:space-between">',
-      '      <span id="fgSelInfo" style="color:#fef08a;font-weight:800;">#1</span>',
-      '      <button id="fgTogglePd" title="Toggle 2.5D Paper-Doll mode on live hero">🎭 Paper-Doll</button>',
-      '    </div>',
-      '    <div class="row" style="margin-top:4px">',
-      '      <button id="fgBake" class="green" style="flex:1">✅ Apply to Game</button>',
-      '      <button id="fgLockStyle" style="color:#f0abfc;border-color:#c084fc;" title="Lock selected candidate as Master Style Reference (assets/forge/style_ref.png)">🎨 Lock Style</button>',
-      '      <button id="fgRevert" class="danger" title="Remove custom layer and restore default">↩ Revert</button>',
-      '    </div>',
-      '    <div id="fgStatus" style="color:#86efac;font-size:9.5px;margin-top:3px;">Pick a target, describe what you want, then Apply to Game or Ask Hans.</div>',
+      '<div id="fgModeMap" style="display:none;flex-direction:column;gap:4px;margin-bottom:5px;">',
+      '  <div class="row" style="gap:4px;">',
+      '    <select id="fgMapSel" style="flex:1;background:#0f0c09;color:#f7e7c4;border:1px solid #5b5040;border-radius:4px;padding:4px;font-size:10px;"></select>',
+      '    <button id="fgMapPopout" type="button" class="green" title="Open collapsible Map Builder overlay over the left side of the RuneStone tab without shrinking it">◀ Pop Out Map</button>',
       '  </div>',
-      '</div>'
+      '  <div class="row" style="justify-content:space-between;font-size:9.5px;color:#cbd5e1;">',
+      '    <span id="fgMapPickLabel">Selected: (click inside popped-out map)</span>',
+      '    <button id="fgPickGame" type="button" title="Click any element in the live RuneStone tab">🎯 Pick</button>',
+      '  </div>',
+      '</div>',
+      '<textarea id="fgPrompt" placeholder="Describe the edit you want for the selected character piece or map feature...">' + state.prompt + '</textarea>',
+      '<div class="row" style="margin-top:3px;">',
+      '  <button id="fgAskHans" style="flex:2;color:#fde68a;border-color:#f59e0b;font-weight:800;" title="Auto-collapse map pop-out and send this request to Gemini Ultra">🤖 Request Edit (Gemini)</button>',
+      '  <button id="fgAiGen" style="flex:1;color:#e879f9;border-color:#c084fc;" title="Generate 2.5D layer PNG via Gemini">✨ AI Art</button>',
+      '</div>',
+      '<div id="fgStatus" style="color:#86efac;font-size:9.5px;margin:3px 0;">Pick a piece in Character Creation (previews live on hero) or open Map Building pop-out.</div>',
+      '<details style="border:1px solid #2e281f;border-radius:4px;padding:3px 5px;background:#100d0a;margin-top:4px;">',
+      '  <summary style="cursor:pointer;color:#94a3b8;font-size:9.5px;font-weight:700;">🧰 Legacy / Layer Art Tools</summary>',
+      '  <div id="fgTargets" class="forge-targets" style="margin-top:4px;"></div>',
+      '  <div class="row" style="margin-top:3px;">',
+      '    <button id="fgReroll" class="green" style="flex:1">📐 2D Mockups</button>',
+      '    <button id="fgMutate" style="flex:1;color:#38bdf8;border-color:#38bdf8;">🧬 Mutate</button>',
+      '  </div>',
+      '  <div class="forge-sliders">',
+      '    <label>Ink <input id="fgInk" type="range" min="1.5" max="6" step="0.3" value="3.4" /></label>',
+      '    <label>Size <input id="fgScale" type="range" min="0.7" max="1.3" step="0.05" value="1.0" /></label>',
+      '    <label>Bands <input id="fgBands" type="range" min="2" max="3" step="1" value="3" /></label>',
+      '  </div>',
+      '  <div id="fgGrid" class="forge-grid"></div>',
+      '  <div class="forge-stage-row">',
+      '    <canvas id="fgStage" width="124" height="104"></canvas>',
+      '    <div class="forge-meta">',
+      '      <div class="row" style="justify-content:space-between">',
+      '        <span id="fgSelInfo" style="color:#fef08a;font-weight:800;">#1</span>',
+      '        <button id="fgTogglePd">🎭 2.5D Art</button>',
+      '      </div>',
+      '      <div class="row" style="margin-top:4px">',
+      '        <button id="fgBake" class="green" style="flex:1">✅ Apply</button>',
+      '        <button id="fgLockStyle" style="color:#f0abfc;border-color:#c084fc;">🎨 Lock</button>',
+      '        <button id="fgRevert" class="danger">↩ Revert</button>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '</details>'
     ].join('');
 
     const $f = (id) => document.getElementById(id);
@@ -437,7 +470,7 @@
         wrap.appendChild(b);
       });
       if ($f('fgTogglePd')) {
-        $f('fgTogglePd').textContent = state.manifest && state.manifest.paperDollEnabled ? '🎭 Paper-Doll: ON' : '🎭 Paper-Doll: OFF';
+        $f('fgTogglePd').textContent = state.manifest && state.manifest.paperDollEnabled ? '🎭 2.5D Art: ON' : '🎭 2.5D Art: OFF';
       }
       if ($f('fgLockStyle')) {
         $f('fgLockStyle').textContent = state.manifest && state.manifest.styleRefLocked ? '🎨 Style Locked' : '🎨 Lock Style';
@@ -467,7 +500,9 @@
         const cv = document.createElement('canvas'); cv.width = 96; cv.height = 96;
         if (g.aiCanvas) { cv.getContext('2d').drawImage(g.aiCanvas, 0, 0, 96, 96); }
         else renderCandidate(cv.getContext('2d'), 96, 96, g);
-        const tag = document.createElement('span'); tag.className = 'forge-idx'; tag.textContent = '#' + (idx + 1);
+        const tag = document.createElement('span'); tag.className = 'forge-idx';
+        tag.textContent = '#' + (idx + 1) + (g.aiCanvas ? ' AI' : ' 2D');
+        if (g.aiCanvas) tag.style.color = '#e879f9';
         card.appendChild(cv); card.appendChild(tag);
         card.onclick = () => { state.sel = idx; drawAll(); };
         grid.appendChild(card);
@@ -480,7 +515,7 @@
           sg.drawImage(selG.aiCanvas, 12, 2, 100, 100);
         } else renderStagePreview($f('fgStage'), selG);
         const cm = catMetaOf(selG.cat);
-        $f('fgSelInfo').textContent = '#' + (state.sel + 1) + ' • ' + cm.label;
+        $f('fgSelInfo').textContent = '#' + (state.sel + 1) + (selG.aiCanvas ? ' [AI 2.5D]' : ' [2D Mockup]') + ' • ' + cm.label;
         $f('fgMutate').textContent = '🧬 Mutate #' + (state.sel + 1);
       }
     };
@@ -512,6 +547,15 @@
         const guideBase64 = isFl ? '' : buildSlotGuideBase64(aiCat);
         const useStyleRef = !(state.manifest && state.manifest.styleRefLocked === false);
         const res = await dCall('/forge/generate', 'POST', { cat: aiCat, prompt: state.prompt, apiKey, count: 4, guideBase64, useStyleRef }, 60000);
+        if (res && (res.quotaExhausted || /\b429\b|quota|billing/i.test(String(res.error || '')))) {
+          $f('fgStatus').textContent = '✨ API key has no image quota — sending request to Gemini Ultra web chat instead...';
+          const askBtn = $f('fgAskHans');
+          if (askBtn && typeof askBtn.click === 'function') {
+            askBtn.click();
+            return { ok: true, routedToGeminiChat: true, cat: aiCat, prompt: state.prompt };
+          }
+          throw new Error('API key has no image quota (HTTP 429). Click 🤖 Ask Hans to generate via Gemini Ultra web chat.');
+        }
         if (!res || !res.ok || !Array.isArray(res.images) || !res.images.length) throw new Error((res && res.error) || 'No images returned');
         const loaded = await Promise.all(res.images.map((b64, idx) => new Promise((resolve) => {
           const im = new Image();
@@ -521,9 +565,9 @@
         })));
         const okItems = loaded.filter(Boolean);
         if (!okItems.length) throw new Error('Could not decode AI PNGs');
-        state.items = okItems.concat(state.items.slice(0, Math.max(0, 9 - okItems.length)));
+        state.items = okItems;
         state.sel = 0; drawAll();
-        $f('fgStatus').textContent = '✅ Generated ' + okItems.length + ' AI candidates (' + (res.model || 'ai') + (res.usedStyleRef ? ' • 🎨 Style-Locked' : '') + '). Click ✅ Apply to Game.';
+        $f('fgStatus').textContent = '✅ Generated ' + okItems.length + ' real AI 2.5D assets (' + (res.model || 'ai') + (res.usedStyleRef ? ' • 🎨 Style-Locked' : '') + '). Click ✅ Apply to Game to mount in 3D.';
         return { ok: true, count: okItems.length, model: res.model || 'ai' };
       } catch (err) {
         const em = err && err.message ? err.message : String(err);
@@ -636,17 +680,408 @@
     };
 
     $f('fgPrompt').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runAiGen(); } };
+    const MAP_LIST = [
+      ['calderon', 'Calderon (Capital)'],
+      ['whitecrag', 'Whitecrag'],
+      ['frosthold', 'Frosthold'],
+      ['seerwood', 'Seerwood'],
+      ['mariners_port', "Mariner's Port"],
+      ['riftway', 'Riftway'],
+      ['wilds', 'The Wilds'],
+      ['tpl_cabin', 'Personal Cabin'],
+      ['tpl_guild', 'Guild Hall'],
+      ['tpl_arena', 'Duel Arena'],
+      ['tpl_sewers', 'Under-Sewers'],
+      ['tpl_dungeon_crypt', 'Crypt Dungeon'],
+      ['tpl_dungeon_cavern', 'Cavern Dungeon'],
+      ['tpl_dungeon_frost', 'Frost Dungeon'],
+      ['tpl_dungeon_abyss', 'Abyss Dungeon']
+    ];
+    state.forgeMode = state.forgeMode || 'char';
+    state.selectedMap = state.selectedMap || 'calderon';
+    state.charPieceLabel = state.charPieceLabel || 'Hair';
+
+    const getGameTab = async () => {
+      if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return null;
+      const tabs = await chrome.tabs.query({}).catch(() => []);
+      return tabs.find(t => t && t.id && /runestone/i.test(String(t.url || '') + ' ' + String(t.title || '')) && !/gemini\.google\.com/i.test(t.url || '')) || null;
+    };
+
+    const setMapOverlayOnGameTab = async (open, mapId) => {
+      const tab = await getGameTab();
+      if (!tab || !chrome.scripting || !chrome.scripting.executeScript) return { ok: false, error: 'RuneStone tab not open' };
+      const res = await new Promise((resolve) => {
+        let done = false;
+        const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+        const t = setTimeout(() => finish([{ result: { ok: false, error: 'Map overlay timed out.' } }]), 3500);
+        chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'MAIN',
+          args: [Boolean(open), String(mapId || state.selectedMap || 'calderon')],
+          func: (shouldOpen, mId) => {
+            const OVID = 'hansForgeMapPopout';
+            const old = document.getElementById(OVID);
+            if (!shouldOpen) {
+              const body = document.getElementById(OVID + '_body');
+              if (body) body.style.display = 'none';
+              const tgl = document.getElementById(OVID + '_tgl');
+              if (tgl) tgl.textContent = '◀ Map';
+              return { ok: true, collapsed: true };
+            }
+            if (old) old.remove();
+            const wrap = document.createElement('div');
+            wrap.id = OVID;
+            wrap.style.cssText = 'position:fixed;top:8px;right:6px;bottom:8px;width:420px;max-width:62vw;z-index:2147483640;display:flex;flex-direction:row;align-items:stretch;pointer-events:none;font-family:monospace;';
+            const tgl = document.createElement('button');
+            tgl.id = OVID + '_tgl';
+            tgl.type = 'button';
+            tgl.textContent = '▶ Hide';
+            tgl.style.cssText = 'pointer-events:auto;align-self:flex-start;margin-top:44px;background:#17130e;color:#fde68a;border:2px solid #e5b94c;border-right:none;border-radius:6px 0 0 6px;padding:8px 5px;font-weight:800;font-size:10px;cursor:pointer;writing-mode:vertical-rl;text-orientation:mixed;';
+            const body = document.createElement('div');
+            body.id = OVID + '_body';
+            body.style.cssText = 'pointer-events:auto;flex:1;background:rgba(16,13,10,0.96);border:2px solid #e5b94c;border-radius:6px;display:flex;flex-direction:column;gap:6px;padding:8px;color:#f7e7c4;box-shadow:-6px 0 24px rgba(0,0,0,0.75);';
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3d352a;padding-bottom:4px;font-size:11px;font-weight:800;color:#fde68a;';
+            hdr.textContent = '🗺️ Map Builder: ' + mId;
+            const info = document.createElement('div');
+            info.id = OVID + '_info';
+            info.style.cssText = 'font-size:10px;color:#86efac;';
+            info.textContent = 'Click anywhere on the layout below to pick a tile/structure to edit.';
+            const bar = document.createElement('div');
+            bar.style.cssText = 'display:flex;gap:4px;align-items:center;font-size:10px;';
+            const xrayBtn = document.createElement('button');
+            xrayBtn.type = 'button';
+            xrayBtn.textContent = 'X-Ray: ON';
+            xrayBtn.style.cssText = 'background:#2b2010;color:#fde68a;border:1px solid #e5b94c;border-radius:3px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;';
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.textContent = 'Next Flag';
+            nextBtn.style.cssText = 'background:#23182a;color:#f9a8d4;border:1px solid #f472b6;border-radius:3px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;';
+            const diffBtn = document.createElement('button');
+            diffBtn.type = 'button';
+            diffBtn.textContent = 'Diff';
+            diffBtn.style.cssText = 'background:#142620;color:#86efac;border:1px solid #22c55e;border-radius:3px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;';
+            const auditBtn = document.createElement('button');
+            auditBtn.type = 'button';
+            auditBtn.textContent = 'Audit 7';
+            auditBtn.style.cssText = 'background:#172536;color:#93c5fd;border:1px solid #3b82f6;border-radius:3px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;';
+            const statsEl = document.createElement('span');
+            statsEl.style.cssText = 'color:#94a3b8;margin-left:auto;';
+            bar.appendChild(xrayBtn); bar.appendChild(nextBtn); bar.appendChild(diffBtn); bar.appendChild(auditBtn); bar.appendChild(statsEl);
+            const cv = document.createElement('canvas');
+            cv.width = 360; cv.height = 360;
+            cv.style.cssText = 'width:100%;flex:1;background:#0a080d;border:1px solid #3d352a;border-radius:4px;cursor:crosshair;';
+            const ctx = cv.getContext('2d');
+            const tm = window.RS_THREE_LAYER_MAP_ENGINE;
+            const liveMap = (tm && tm.maps && tm.maps[mId]) || null;
+            const cal = (mId === 'calderon' && window.CALDERON_CAPITAL_LAYOUT) || null;
+            const W = Math.max(16, Number((liveMap && liveMap.cols) || (cal && cal.cols) || 36));
+            const H = Math.max(14, Number((liveMap && liveMap.rows) || (cal && cal.rows) || 20));
+            let showXray = true;
+            const scanParts = () => {
+              const grp = window.RS25D_MAP && window.RS25D_MAP.setDressGroup;
+              const parts = (grp && grp.userData && Array.isArray(grp.userData._rsParts)) ? grp.userData._rsParts : [];
+              const hits = [];
+              const isEx = (r) => /floor|ground|path|rug|carpet|water|roof|trim|arch|lintel|beam|window|sky|glow|decal|portcullis|banner|parapet/i.test(r || '');
+              for (let i = 0; i < parts.length; i++) {
+                const p = parts[i];
+                if (!p || !Number.isFinite(p.minY) || !Number.isFinite(p.gx) || !Number.isFinite(p.gy)) continue;
+                const flat = p.sy < 0.08 && p.minY <= 0.15 && p.minY >= -0.25;
+                if (flat || isEx(p.role)) continue;
+                if (p.maxY < -0.05 || (p.minY < -0.85 && p.sy < 1.2)) {
+                  hits.push({ kind: 'SUNK', color: '#22d3ee', p, idx: i });
+                } else if (p.minY > 0.22) {
+                  hits.push({ kind: 'FLOAT', color: '#f472b6', p, idx: i });
+                }
+              }
+              return { partsCount: parts.length, hits: hits.slice(0, 200) };
+            };
+            let lastScan = scanParts();
+            const drawGrid = (selX, selY) => {
+              if (!ctx) return;
+              ctx.fillStyle = '#0c0a12'; ctx.fillRect(0, 0, cv.width, cv.height);
+              const cw = cv.width / W, ch = cv.height / H;
+              const zone = (window.state && window.state.map && window.state.map.zones && window.state.map.zones[mId]) || null;
+              const colMap = (liveMap && liveMap.collision) || null;
+              const step = (W > 64 || H > 64) ? 2 : 1;
+              for (let y = 0; y < H; y += step) {
+                for (let x = 0; x < W; x += step) {
+                  let col = '#1f1b26';
+                  if (colMap && colMap[x + ',' + y]) col = '#524961';
+                  else if (zone && Array.isArray(zone.grid) && zone.grid[y] && zone.grid[y][x]) {
+                    const t = String(zone.grid[y][x]);
+                    if (/wall|rock|cliff/i.test(t)) col = '#6b627a';
+                    else if (/water|sea|river/i.test(t)) col = '#1e4a73';
+                    else if (/road|path/i.test(t)) col = '#463f54';
+                    else if (/prop|shop|shrine|gate|house|lodge|arena/i.test(t)) col = '#9c7838';
+                  } else if (x === 0 || y === 0 || x >= W - step || y >= H - step) col = '#6b627a';
+                  ctx.fillStyle = col;
+                  ctx.fillRect(x * cw, y * ch, Math.max(1, cw * step - 0.5), Math.max(1, ch * step - 0.5));
+                }
+              }
+              if (cal && Array.isArray(cal.landmarks)) {
+                cal.landmarks.forEach((lm) => {
+                  if (!lm || !Number.isFinite(lm.gx) || !Number.isFinite(lm.gy)) return;
+                  ctx.fillStyle = lm.col || '#fde047';
+                  ctx.fillRect(lm.gx * cw - 2, lm.gy * ch - 2, 4, 4);
+                });
+              }
+              if (showXray && lastScan.hits.length > 0) {
+                lastScan.hits.forEach((h) => {
+                  ctx.fillStyle = h.color;
+                  ctx.beginPath();
+                  ctx.arc(h.p.gx * cw, h.p.gy * ch, 3, 0, Math.PI * 2);
+                  ctx.fill();
+                });
+              }
+              statsEl.textContent = W + 'x' + H + ' | parts:' + lastScan.partsCount + ' | flags:' + lastScan.hits.length;
+              if (selX >= 0 && selY >= 0) {
+                ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2;
+                ctx.strokeRect(selX * cw - 2, selY * ch - 2, Math.max(4, cw + 4), Math.max(4, ch + 4));
+              }
+            };
+            let flagIdx = -1;
+            drawGrid(-1, -1);
+            diffBtn.onclick = () => {
+              if (typeof window.getOrMutateStudioTownSnapshot !== 'function') {
+                info.textContent = 'Blueprint diff unavailable (engine snapshot helper missing).';
+                return;
+              }
+              const res = window.getOrMutateStudioTownSnapshot('DIFF', mId);
+              if (!res || !res.ok) {
+                info.textContent = 'Diff failed for ' + mId + '.';
+                return;
+              }
+              const dCount = Array.isArray(res.diffs) ? res.diffs.length : 0;
+              const sample = dCount
+                ? ' | e.g. ' + res.diffs.slice(0, 2).map((d) => d.key + (d.id ? '(' + d.id + ')' : '')).join(', ')
+                : '';
+              const staleTag = res.staleOverride
+                ? ' | STALE(v' + (res.savedSchemaVersion || 0) + '->v' + (res.schemaVersion || 2) + ')'
+                : '';
+              const kits = 'builders:' + (res.buildersReady ? 'OK' : 'NO') + ' prefabs:' + (res.prefabsReady ? 'OK' : 'NO');
+              info.textContent = 'Blueprint ' + mId + ' v' + (res.schemaVersion || 1) + ' | override:' + (res.hasSavedOverride ? 'YES' : 'NO') + staleTag + ' | diffs:' + dCount + sample + ' | ' + kits;
+            };
+            auditBtn.onclick = () => {
+              if (typeof window.getOrMutateStudioTownSnapshot !== 'function') {
+                info.textContent = '7-zone audit unavailable (engine snapshot helper missing).';
+                return;
+              }
+              const res = window.getOrMutateStudioTownSnapshot('AUDIT_ALL');
+              if (!res || !res.ok) {
+                info.textContent = 'Audit 7 failed: ' + String((res && res.error) || 'unknown');
+                return;
+              }
+              const rep = Array.isArray(res.report) ? res.report : [];
+              const zCount = Number.isFinite(res.totalZones) ? res.totalZones : rep.length;
+              const checkedTotal = rep.reduce((s, r) => s + (Number(r && r.checked) || 0), 0);
+              const blockedFlat = [];
+              rep.forEach((r) => {
+                if (!r || !Array.isArray(r.blocked)) return;
+                r.blocked.forEach((b) => blockedFlat.push({ zoneId: r.zoneId || '?', label: (b && (b.label || b.id)) || '?' }));
+              });
+              const bCount = Number.isFinite(res.totalBlocked) ? res.totalBlocked : blockedFlat.length;
+              const unv = Number.isFinite(res.unverifiedZones) ? res.unverifiedZones : rep.filter((r) => r && !r.hasCollision).length;
+              const unvTag = unv > 0 ? ' | unverified=' + unv : '';
+              const sample = blockedFlat.length
+                ? ' | e.g. ' + blockedFlat.slice(0, 2).map((b) => b.zoneId + ':' + b.label).join(', ')
+                : '';
+              info.textContent = 'Audit 7: zones=' + zCount + ' | checked=' + checkedTotal + ' | blocked=' + bCount + unvTag + sample;
+            };
+            xrayBtn.onclick = () => {
+              showXray = !showXray;
+              xrayBtn.textContent = showXray ? 'X-Ray: ON' : 'X-Ray: OFF';
+              lastScan = scanParts();
+              flagIdx = -1;
+              drawGrid(-1, -1);
+            };
+            nextBtn.onclick = () => {
+              const curGrp = window.RS25D_MAP && window.RS25D_MAP.setDressGroup;
+              const curLen = (curGrp && curGrp.userData && Array.isArray(curGrp.userData._rsParts)) ? curGrp.userData._rsParts.length : 0;
+              if (curLen !== lastScan.partsCount) { lastScan = scanParts(); flagIdx = -1; }
+              if (!lastScan.hits.length) {
+                info.textContent = '0 X-Ray flags in ' + mId + ' (' + lastScan.partsCount + ' parts scanned).';
+                drawGrid(-1, -1);
+                return;
+              }
+              showXray = true;
+              xrayBtn.textContent = 'X-Ray: ON';
+              flagIdx = (flagIdx + 1) % lastScan.hits.length;
+              const h = lastScan.hits[flagIdx];
+              const gx = Math.max(0, Math.min(W - 1, Math.round(h.p.gx)));
+              const gy = Math.max(0, Math.min(H - 1, Math.round(h.p.gy)));
+              drawGrid(gx, gy);
+              let fixHint = '';
+              if (h.kind === 'FLOATING' && Number(h.p.minY) > 0.05) {
+                fixHint = 'seatOnY(0) dy=-' + Number(h.p.minY).toFixed(2);
+              } else if (h.kind === 'Z_FIGHT') {
+                fixHint = 'offset Y>=0.02 or tag trim_* if intentional';
+              } else if (h.kind === 'CLIP_OVERLAP') {
+                fixHint = 'separate footprint or tag trim_* if intentional';
+              } else if (!h.p.role || h.p.role === 'solid' || h.kind === 'UNTAGGED') {
+                fixHint = 'add RS25D_BLUEPRINT_BUILDERS.tagRole';
+              } else {
+                fixHint = 'inspect bounds (' + h.p.sx + 'x' + h.p.sy + 'x' + h.p.sz + ')';
+              }
+              const label = mId + ' @ (' + gx + ',' + gy + ') [' + h.kind + ' ' + h.p.role + ' y=' + h.p.minY + '..' + h.p.maxY + ' | fix: ' + fixHint + ']';
+              window.__hansForgeMapSelection = { mapId: mId, x: gx, y: gy, label: label, defect: { kind: h.kind, role: h.p.role, minY: h.p.minY, maxY: h.p.maxY, sx: h.p.sx, sy: h.p.sy, sz: h.p.sz, fixHint: fixHint } };
+              info.textContent = 'Flag ' + (flagIdx + 1) + '/' + lastScan.hits.length + ': ' + label;
+            };
+            cv.onclick = (ev) => {
+              const r = cv.getBoundingClientRect();
+              const gx = Math.max(0, Math.min(W - 1, Math.floor(((ev.clientX - r.left) / r.width) * W)));
+              const gy = Math.max(0, Math.min(H - 1, Math.floor(((ev.clientY - r.top) / r.height) * H)));
+              drawGrid(gx, gy);
+              const near = showXray ? lastScan.hits.find((h) => Math.hypot(h.p.gx - gx, h.p.gy - gy) <= 2.5) : null;
+              const label = mId + ' @ (' + gx + ',' + gy + ')' + (near ? (' [' + near.kind + ' ' + near.p.role + ' y=' + near.p.minY + '..' + near.p.maxY + ']') : '');
+              window.__hansForgeMapSelection = { mapId: mId, x: gx, y: gy, label: label, defect: near ? { kind: near.kind, role: near.p.role, minY: near.p.minY, maxY: near.p.maxY, sx: near.p.sx, sy: near.p.sy, sz: near.p.sz } : null };
+              info.textContent = 'Picked: ' + label + ' — return to Forge and click Request Edit.';
+            };
+            tgl.onclick = () => {
+              const hidden = body.style.display === 'none';
+              body.style.display = hidden ? 'flex' : 'none';
+              tgl.textContent = hidden ? '▶ Hide' : '◀ Map';
+            };
+            body.appendChild(hdr); body.appendChild(bar); body.appendChild(cv); body.appendChild(info);
+            wrap.appendChild(tgl); wrap.appendChild(body);
+            document.body.appendChild(wrap);
+            return { ok: true, opened: true };
+          }
+        }).then(finish, (e) => finish([{ result: { ok: false, error: String((e && e.message) || e) } }]));
+      });
+      return (res && res[0] && res[0].result) || { ok: false };
+    };
+
+    const applyHeroPieceLive = async (field, val, label) => {
+      state.charPieceLabel = label || field;
+      const tab = await getGameTab();
+      if (!tab || !chrome.scripting || !chrome.scripting.executeScript) {
+        $f('fgStatus').textContent = 'Open RuneStone tab to preview ' + state.charPieceLabel + ' live on your hero.';
+        return;
+      }
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; clearTimeout(t); resolve(); } };
+        const t = setTimeout(finish, 2500);
+        chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'MAIN',
+          args: [String(field), val],
+          func: (f, v) => {
+            if (typeof window.setRs25dCreatorStyle === 'function') window.setRs25dCreatorStyle(f, v);
+            else if (window.state && window.state.identity) {
+              window.state.identity[f] = v;
+              if (window.RS25D_RIG) window.RS25D_RIG._lastSig = '';
+            }
+          }
+        }).then(finish, finish);
+      });
+      $f('fgStatus').textContent = 'Applied live on character: ' + state.charPieceLabel;
+    };
+
+    const fillChipGroup = (elId, items, field) => {
+      const hostEl = $f(elId);
+      if (!hostEl) return;
+      hostEl.innerHTML = '';
+      items.forEach((pair) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'forge-chip'; b.textContent = pair[1];
+        b.onclick = () => applyHeroPieceLive(field, pair[0], pair[1]);
+        hostEl.appendChild(b);
+      });
+    };
+    fillChipGroup('fgCharHairBtns', [[0,'Auto'],[1,'Hiro'],[2,'Ninja'],[3,'Pony'],[4,'Braid'],[5,'Twin'],[6,'Bun'],[7,'Bob'],[8,'None'],[9,'Mohawk'],[10,'Long'],[11,'Wolf'],[12,'Pomp'],[13,'Locs'],[14,'Afro'],[15,'Crown']], 'hairStyle');
+    fillChipGroup('fgCharHornBtns', [[-1,'Auto'],[1,'Curved'],[2,'Oni'],[5,'Swept'],[6,'Crown'],[3,'Stag'],[7,'Sprout'],[8,'Thorn'],[9,'Elder'],[4,'Fin'],[10,'Ridge']], 'hornStyle');
+    fillChipGroup('fgCharEyeBtns', [['B1','B1'],['B3','B3'],['B5','B5'],['B7','B7'],['W1','W1'],['W5','W5'],['C1','C1'],['C5','C5'],['C9','C9'],['C13','C13']], 'eyeStyle');
+    fillChipGroup('fgCharGearBtns', [['melee','⚔️ Melee'],['ranged','🏹 Bow'],['magic','🔮 Magic']], 'previewStyle');
+
+    const mapSel = $f('fgMapSel');
+    if (mapSel) {
+      mapSel.innerHTML = MAP_LIST.map((p) => '<option value="' + p[0] + '">' + p[1] + '</option>').join('');
+      mapSel.value = state.selectedMap;
+      mapSel.onchange = () => {
+        state.selectedMap = mapSel.value;
+        $f('fgMapPickLabel').textContent = 'Selected: ' + state.selectedMap;
+        setMapOverlayOnGameTab(true, state.selectedMap);
+      };
+    }
+    const setMode = (m) => {
+      state.forgeMode = m;
+      $f('fgModeChar').style.display = m === 'char' ? 'flex' : 'none';
+      $f('fgModeMap').style.display = m === 'map' ? 'flex' : 'none';
+      $f('fgTabChar').className = m === 'char' ? 'green' : '';
+      $f('fgTabMap').className = m === 'map' ? 'green' : '';
+    };
+    $f('fgTabChar').onclick = () => setMode('char');
+    $f('fgTabMap').onclick = () => setMode('map');
+    $f('fgMapPopout').onclick = async () => {
+      const r = await setMapOverlayOnGameTab(true, state.selectedMap);
+      $f('fgStatus').textContent = r && r.ok ? '🗺️ Map Builder popped out over RuneStone tab (no shrink).' : ('⚠️ ' + String((r && r.error) || 'Could not inject overlay'));
+    };
     $f('fgPickGame').onclick = () => {
       $f('fgStatus').textContent = '🎯 Click any element in the RuneStone game tab to target it...';
       if (ideCmd) ideCmd('toggle_game_pointer');
     };
     $f('fgAskHans').onclick = async () => {
-      const cm = catMetaOf(state.cat);
-      const req = ($f('fgPrompt').value || '').trim() || cm.def;
-      const msg = '[Forge Edit Request | Target: ' + cm.label + ' (' + cm.layer + ')] ' + req;
+      await setMapOverlayOnGameTab(false, state.selectedMap).catch(() => {});
+      let pickedText = '';
+      if (state.forgeMode === 'map') {
+        const gTabRead = await getGameTab();
+        if (gTabRead && chrome.scripting && chrome.scripting.executeScript) {
+          const pr = await new Promise((resolve) => {
+            let done = false;
+            const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+            const t = setTimeout(() => finish(null), 2500);
+            chrome.scripting.executeScript({
+              target: { tabId: gTabRead.id }, world: 'MAIN',
+              func: () => (window.__hansForgeMapSelection ? window.__hansForgeMapSelection.label : '')
+            }).then(finish, () => finish(null));
+          });
+          pickedText = (pr && pr[0] && pr[0].result) || '';
+        }
+      }
+      const req = ($f('fgPrompt').value || '').trim() || 'Improve visual quality and layout';
+      const targetDesc = state.forgeMode === 'map'
+        ? ('Map Building | Map: ' + state.selectedMap + (pickedText ? (' | Picked: ' + pickedText) : ''))
+        : ('Character Creation | Piece: ' + state.charPieceLabel);
+      const promptMsg = '[Forge Edit Request | ' + targetDesc + '] ' + req;
+      try {
+        const gTabs = (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query)
+          ? await chrome.tabs.query({ url: ['https://gemini.google.com/*'] }).catch(() => [])
+          : [];
+        const gTab = gTabs.find(t => t && t.id && /\/(?:u\/\d+\/)?agents?\b/i.test(t.url || ''))
+          || gTabs.find(t => t && t.id && t.active)
+          || gTabs[0];
+        if (gTab && gTab.id) {
+          $f('fgStatus').textContent = '✨ Collapsed map pop-out & sending edit to Gemini Ultra...';
+          await chrome.tabs.update(gTab.id, { active: true }).catch(() => {});
+          if (gTab.windowId && chrome.windows && chrome.windows.update) {
+            await chrome.windows.update(gTab.windowId, { focused: true }).catch(() => {});
+          }
+          const sendRes = await chrome.runtime.sendMessage({
+            type: 'HANS_CHAT_AUTOPILOT_CMD',
+            payload: {
+              action: 'resume_with_message',
+              allowActivate: true,
+              tab_id: gTab.id,
+              target: { tabId: gTab.id, url: gTab.url || 'https://gemini.google.com/agent', title: gTab.title || 'Google Gemini', containerSelector: 'main' },
+              message: promptMsg
+            }
+          }).catch(() => null);
+          if (sendRes && sendRes.ok) {
+            $f('fgStatus').textContent = '✅ Sent ' + targetDesc + ' to Gemini Ultra tab!';
+            return;
+          }
+          $f('fgStatus').textContent = '⚠️ Gemini tab send failed: ' + String((sendRes && sendRes.error) || 'no response');
+          return;
+        }
+      } catch (e) {
+        $f('fgStatus').textContent = '⚠️ Gemini dispatch error: ' + String((e && e.message) || e);
+        return;
+      }
       const tabChat = document.getElementById('tabChat');
       if (tabChat) tabChat.click();
-      if (ideCmd) await ideCmd('chat_send', { text: msg, autoSnap: true });
+      if (ideCmd) await ideCmd('chat_send', { text: promptMsg, autoSnap: true });
     };
     $f('fgTogglePd').onclick = () => togglePaperDoll();
     $f('fgReroll').onclick = () => generate(false);

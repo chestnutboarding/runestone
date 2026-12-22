@@ -2917,7 +2917,7 @@ function renderBagTab(tel) {
   const condenseTipDesc = 'Spend untradable Weapon Dust to condense a fresh Weapon Stone for your chosen Combat Style and unlocked Tier.';
 
   const bagSlotsHtml = state.bagSlots.map((slot, idx) => {
-    if (!slot) return `<div ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" class="osrs-slot w-full h-full min-h-[56px]"></div>`;
+    if (!slot) return `<div ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" class="osrs-slot w-full h-[50px]"></div>`;
     const isVoidCos = slot.kind === 'cosmetic_weapon' || slot.kind === 'cosmetic_armor', isPet = slot.kind === 'pet';
     const lvlSuffix = (slot.level || 1) > 1 ? `+${slot.level}` : '';
     const badgeText = isVoidCos ? `VOID${(slot.count || 1) > 1 ? ' x' + slot.count : ''}` : isPet ? `🐾+${slot.level || 1}${(slot.count || 1) > 1 ? ' x' + slot.count : ''}` : `T${slot.tier || 1}${lvlSuffix}${(slot.count || 1) > 1 ? ' x' + slot.count : ''}`;
@@ -2929,29 +2929,29 @@ function renderBagTab(tel) {
     const relImg = !isVoidCos && !isPet && typeof window.resolveBagSlotImageFile === 'function' ? window.resolveBagSlotImageFile(slot) : null;
     const tierBadgeCols = ['text-[#e6a96b]', 'text-[#cfd6df]', 'text-[#f1f5f9]', 'text-[#93b4ff]', 'text-[#7ee098]', 'text-[#5eead4]', 'text-[#fb7185]'];
     const tierColCls = tierBadgeCols[Math.max(0, Math.min(6, (Number(slot.tier) || 1) - 1))];
-    const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-9 h-9 object-contain mx-auto" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-9 h-9 object-contain mx-auto" style="image-rendering:pixelated" />` : (relImg && typeof window.getGameItemImgHtml === 'function') ? window.getGameItemImgHtml(relImg, slot.icon || '🪨', 'w-9 h-9') : `<div class="text-2xl leading-none">${slot.icon || '🪨'}</div>`;
+    const iconHtml = voidUrl ? `<img src="${voidUrl}" class="w-6 h-6 object-contain mx-auto" />` : isPet && slot.petId ? `<img src="assets/pets/pet_${slot.petId}.png" onerror="this.style.display='none'" class="w-6 h-6 object-contain mx-auto" style="image-rendering:pixelated" />` : (relImg && typeof window.getGameItemImgHtml === 'function') ? window.getGameItemImgHtml(relImg, slot.icon || '🪨', 'w-6 h-6') : `<div class="text-base leading-none">${slot.icon || '🪨'}</div>`;
     const safeTitle = String(slot.name || 'Item').split('"').join('&quot;');
     const actionHint = state.bagBankMode ? 'Click: Deposit directly to Unified Bank' : state.bagArtisanMode ? 'Click: Open Artisan Workbench (Infuse / Promote / Evolve / Salvage / Cook / Brew)' : slot.kind === 'cooked_food' ? 'Click: Eat immediately to restore HP' : slot.kind === 'potion' ? 'Click: Drink immediately or load into Druid Belt' : 'Click: Equip on active Style Loadout | Drag onto matching Stone to Combine (+1) or Fuse';
-    return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="handleBagSlotClick(${idx})" class="osrs-slot w-full h-full min-h-[64px] p-1.5 flex flex-col items-center justify-between cursor-pointer active:cursor-grabbing ${modeHighlight}" data-tip-title="${safeTitle}" data-tip-desc="Tier ${slot.tier || 1}${lvlSuffix ? ' (' + lvlSuffix + ')' : ''} • Qty: ${(slot.count || 1).toLocaleString()}${perkTip} | ${actionHint}">
-      <div class="w-full flex items-center justify-between text-[9.5px] mono"><span class="${isVoidCos ? 'text-purple-300' : isPet ? 'osrs-text-green' : tierColCls} font-extrabold">${badgeText}</span><span class="flex items-center gap-0.5">${perkCount > 0 ? `<span class="text-[8.5px] osrs-text-green font-extrabold">✦${perkCount}</span>` : ''}${slot.untradable ? `<span class="text-[8.5px] text-red-400">🔒</span>` : ''}</span></div>
+    return `<div data-bag-idx="${idx}" draggable="true" ondragstart="onBagDragStart(event, ${idx})" ondragover="onBagDragOver(event)" ondrop="onBagDropSlot(event, ${idx})" onclick="handleBagSlotClick(${idx})" class="osrs-slot w-full h-[50px] p-1 flex flex-col items-center justify-between cursor-pointer active:cursor-grabbing ${modeHighlight}" data-tip-title="${safeTitle}" data-tip-desc="Tier ${slot.tier || 1}${lvlSuffix ? ' (' + lvlSuffix + ')' : ''} • Qty: ${(slot.count || 1).toLocaleString()}${perkTip} | ${actionHint}">
+      <div class="w-full flex items-center justify-between text-[8px] leading-none mono"><span class="${isVoidCos ? 'text-purple-300' : isPet ? 'osrs-text-green' : tierColCls} font-extrabold">${badgeText}</span><span class="flex items-center gap-0.5">${perkCount > 0 ? `<span class="text-[7.5px] osrs-text-green font-extrabold">✦${perkCount}</span>` : ''}${slot.untradable ? `<span class="text-[7.5px] text-red-400">🔒</span>` : ''}</span></div>
       ${iconHtml}
-      <div class="text-[9.5px] leading-tight font-bold text-[#fff6e5] line-clamp-2 break-words w-full text-center">${slot.name}</div>
+      <div class="text-[8px] leading-none font-bold text-[#fff6e5] truncate w-full text-center">${slot.name}</div>
     </div>`;
   }).join('');
 
   return `<div class="w-full space-y-2.5 text-xs select-none">
     ${isEnc ? `<div class="ink-card border border-red-500/60 bg-red-950/40 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"><span class="font-extrabold text-red-200">⚠️ ENCUMBERED (Bag Overflowed at 28/28): -45% Max Hit &amp; Accuracy • -50% Evasion • +35% Damage Taken • 2x Slower Timers!</span><span class="mono text-amber-200 font-bold">Bank or Salvage 1+ slot (&lt;28/28) to clear immediately</span></div>` : ''}
-    ${state.classicUiMode ? `<div class="grid grid-cols-3 gap-1.5 lg:hidden">
-      <button onclick="setBagEquipSubView('bag')" class="ink-btn py-1.5 px-2 text-[11px] font-extrabold ${mobPane === 'bag' ? 'tab-active' : ''}">🎒 Bag (${usedSlots}/28)</button>
-      <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1.5 px-2 text-[11px] font-extrabold ${mobPane === 'gear' ? 'tab-active' : ''}">⚔️ Gear &amp; Belt</button>
-      <button onclick="setBagEquipSubView('prayers')" class="ink-btn py-1.5 px-2 text-[11px] font-extrabold ${mobPane === 'prayers' ? 'tab-active' : ''}">🙏 Prayers &amp; Stats</button>
+    ${state.classicUiMode ? `<div class="grid grid-cols-4 gap-1.5 lg:hidden">
+      <button onclick="setBagEquipSubView('bag')" class="ink-btn py-1.5 px-1.5 text-[10.5px] font-extrabold ${mobPane === 'bag' ? 'tab-active' : ''}">🎒 Inventory</button>
+      <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1.5 px-1.5 text-[10.5px] font-extrabold ${mobPane === 'gear' ? 'tab-active' : ''}">⚔️ Equipment</button>
+      <button onclick="setBagEquipSubView('prayers')" class="ink-btn py-1.5 px-1.5 text-[10.5px] font-extrabold ${mobPane === 'prayers' ? 'tab-active' : ''}">🙏 Prayers</button>
+      <button onclick="setBagEquipSubView('belt')" class="ink-btn py-1.5 px-1.5 text-[10.5px] font-extrabold ${mobPane === 'belt' ? 'tab-active' : ''}">🧪 Belt</button>
     </div>` : ''}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-      <div class="lg:col-span-6 space-y-2 ${(window.innerWidth < 1024 && mobPane !== 'bag') ? 'hidden' : ''}">
+      <div class="lg:col-span-6 space-y-2">
         <div class="ink-card px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="font-extrabold uppercase osrs-text-yellow">🎒 Inventory (${usedSlots} / 28) • Weapon Dust: <span class="osrs-text-orange">${(state.dust.weapon || 0).toLocaleString()}</span> • Salvage: <span class="osrs-text-green">+${tel.craftingDustBonusPct}%</span></h3>
-            <p class="text-[10px] text-amber-200/80">${state.bagArtisanMode ? '🛠️ <strong class="osrs-text-yellow">ARTISAN MODE ON:</strong> Click Stones to Infuse, Promote, Re-roll Perks, Combine, Fuse, or Salvage • Fish to Cook • Herbs to Brew!' : state.bagBankMode ? '🏦 <strong class="osrs-text-green">BANK MODE ON:</strong> Click any Bag item to deposit straight into your Unified Bank!' : 'Click Stones/Pets/Cosmetics to Equip (Style-Slot Locked) • Drag Stones together to Combine/Fuse • Click Food/Potions to Consume.'}</p>
+            <h3 id="rsBagSecTitle_bag" class="font-extrabold uppercase osrs-text-yellow transition-colors duration-700 rounded-sm px-1 -mx-1">🎒 Inventory (${usedSlots} / 28)</h3>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <button onclick="toggleBagArtisanMode()" data-tip-title="${artisanTipTitle}" data-tip-desc="${artisanTipDesc}" class="ink-btn px-2 py-1 text-[10px] font-extrabold ${state.bagArtisanMode ? 'tab-active' : ''}">🛠️ Artisan: ${state.bagArtisanMode ? 'ON' : 'OFF'}</button>
@@ -2962,17 +2962,10 @@ function renderBagTab(tel) {
         </div>
         ${pop ? renderArtisanPopupBox() : ''}
         ${task ? `<div class="ink-card bg-[#14110c] border border-amber-500/80 px-3 py-1.5 rounded-sm space-y-1"><div class="flex flex-wrap items-center justify-between gap-2 text-[10px] mono"><span class="osrs-text-yellow font-bold">🛠️ Active Artisan Task: ${task.itemName} (${task.remaining} / ${task.total} left)</span><span class="osrs-text-orange font-bold">📦 ${task.sourceLabel || '28-Slot Bag → Bag'}</span><div class="flex items-center gap-2"><span class="osrs-text-green">${task.progressSec.toFixed(1)}s / ${task.reqSec}s (${taskPct}%)</span><button onclick="stopActiveArtisanTask()" class="text-red-400 hover:text-red-300 font-bold">✕ Stop</button></div></div><div class="w-full h-1.5 bg-black border border-[#4a4336]"><div class="h-full bg-amber-500" style="width:${taskPct}%"></div></div></div>` : ''}
-        <div class="ink-card p-2.5 grid grid-cols-4 sm:grid-cols-7 auto-rows-fr gap-2 min-h-[280px]">${bagSlotsHtml}</div>
+        <div class="ink-card p-1.5 grid grid-cols-4 sm:grid-cols-7 gap-1">${bagSlotsHtml}</div>
       </div>
-      <div class="lg:col-span-6 space-y-2 ${(window.innerWidth < 1024 && mobPane === 'bag') ? 'hidden' : ''}">
-        <div class="ink-card px-3 py-2 flex items-center justify-between gap-2">
-          <div>
-            <h3 class="font-extrabold uppercase osrs-text-yellow">⚔️ Gear Tab (Independent Loadout View)</h3>
-            <p class="text-[10px] text-amber-200/80">Dedicated Gear view — switch to the Gear / Loadout tab for full 3-Style Loadouts, Relics &amp; Core Stats, or toggle Prayers here.</p>
-          </div>
-          ${state.classicUiMode ? `<button onclick="state.bagSidePane='${rightPane === 'prayers' ? 'gear' : 'prayers'}'; renderActiveTab();" class="ink-btn px-2 py-1 text-[10px] font-extrabold ${rightPane === 'prayers' ? 'tab-active' : ''}">${rightPane === 'prayers' ? '⚔️ Gear' : '🙏 Prayers'}</button>` : ''}
-        </div>
-        <div>${renderLoadoutTab(tel, rightPane)}</div>
+      <div class="lg:col-span-6 space-y-2">
+        <div>${renderLoadoutTab(tel, 'all')}</div>
       </div>
     </div>
   </div>`;
@@ -3373,11 +3366,88 @@ function setBeltSlotPotion(bIdx, val) {
   const idx = parseInt(bIdx, 10);
   if (!Number.isFinite(idx) || idx < 0 || idx >= 5) return;
   if (!Array.isArray(state.beltSlots) || state.beltSlots.length < 5) {
-    const prev = Array.isArray(state.beltSlots) ? state.beltSlots : ['overload', 'superPrayer', 'harvesterDraught', 'alchemicalFluxElixir', 'shadowStrideTonic'];
+    const prev = Array.isArray(state.beltSlots) ? state.beltSlots : [null, null, null, null, null];
     state.beltSlots = [prev[0] || null, prev[1] || null, prev[2] || null, prev[3] || null, prev[4] || null];
   }
-  state.beltSlots[idx] = (typeof val === 'string' && val.trim()) ? val.trim() : null;
+  if (!state.beltStock || typeof state.beltStock !== 'object') state.beltStock = {};
+  const nextKey = (typeof val === 'string' && val.trim()) ? val.trim() : null;
+  const prevKey = state.beltSlots[idx] || null;
+  const prevStillSlottedElsewhere = prevKey ? state.beltSlots.some((k, i) => i !== idx && k === prevKey) : false;
+  if (prevKey && prevKey !== nextKey && !prevStillSlottedElsewhere && (state.beltStock[prevKey] || 0) > 0 && Array.isArray(state.bagSlots)) {
+    const prevAmt = Math.max(0, Math.floor(Number(state.beltStock[prevKey]) || 0));
+    const rec = HERBLORE_RECIPES_CATALOG.find(r => r.id === prevKey);
+    const existingIdx = state.bagSlots.findIndex(s => s && s.kind === 'potion' && (s.potionId || s.id) === prevKey);
+    if (existingIdx !== -1) {
+      state.bagSlots[existingIdx].count = (Number(state.bagSlots[existingIdx].count) || 0) + prevAmt;
+      state.beltStock[prevKey] = 0;
+    } else {
+      const emptyIdx = state.bagSlots.findIndex(s => s === null);
+      if (emptyIdx !== -1) {
+        state.bagSlots[emptyIdx] = { id: prevKey, potionId: prevKey, name: rec ? rec.name : prevKey, icon: rec ? (rec.icon || '🧪') : '🧪', kind: 'potion', tier: rec ? (rec.tier || 1) : 1, level: 1, count: prevAmt };
+        state.beltStock[prevKey] = 0;
+      } else if (typeof showToast === 'function') {
+        showToast(`Bag full (28/28) — kept x${prevAmt} ${rec ? rec.name : prevKey} in Belt reserve.`, 'border-amber-400');
+      }
+    }
+  }
+  state.beltSlots[idx] = nextKey;
+  if (nextKey && Array.isArray(state.bagSlots)) {
+    let moved = 0;
+    for (let i = 0; i < state.bagSlots.length; i++) {
+      const s = state.bagSlots[i];
+      if (s && s.kind === 'potion' && (s.potionId || s.id) === nextKey) {
+        moved += Math.max(1, Math.floor(Number(s.count) || 1));
+        state.bagSlots[i] = null;
+      }
+    }
+    if (moved > 0) {
+      state.beltStock[nextKey] = (Math.max(0, Math.floor(Number(state.beltStock[nextKey]) || 0))) + moved;
+      if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState();
+    }
+  }
   if (typeof window.syncActiveStyleLoadoutSnapshot === 'function') window.syncActiveStyleLoadoutSnapshot();
+  if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
+  updateHud();
+  renderActiveTab();
+}
+
+function selectBeltFoodFromBag(tierVal) {
+  const rawT = parseInt(tierVal, 10);
+  const nextT = (Number.isFinite(rawT) && rawT >= 1 && rawT <= FISH_CATALOG.length) ? rawT : 0;
+  if (!state.beltFoodStock || typeof state.beltFoodStock !== 'object') state.beltFoodStock = {};
+  const prevT = Math.max(0, Math.floor(Number(state.bank.equippedFoodTier) || 0));
+  if (prevT > 0 && prevT !== nextT && (Number(state.beltFoodStock[prevT]) || 0) > 0 && Array.isArray(state.bagSlots)) {
+    const prevAmt = Math.max(0, Math.floor(Number(state.beltFoodStock[prevT]) || 0));
+    const prevFish = FISH_CATALOG[prevT - 1];
+    const existingIdx = state.bagSlots.findIndex(s => s && s.kind === 'cooked_food' && Number(s.tier) === prevT && !s.spiced);
+    if (existingIdx !== -1) {
+      state.bagSlots[existingIdx].count = (Number(state.bagSlots[existingIdx].count) || 0) + prevAmt;
+      state.beltFoodStock[prevT] = 0;
+    } else {
+      const emptyIdx = state.bagSlots.findIndex(s => s === null);
+      if (emptyIdx !== -1) {
+        state.bagSlots[emptyIdx] = { id: `cooked_fish_${prevT}`, name: prevFish ? prevFish.cookedName : `T${prevT} Fish`, icon: '🍖', kind: 'cooked_food', tier: prevT, level: 1, count: prevAmt };
+        state.beltFoodStock[prevT] = 0;
+      } else if (typeof showToast === 'function') {
+        showToast(`Bag full (28/28) — kept x${prevAmt} ${prevFish ? prevFish.cookedName : 'T' + prevT + ' Fish'} in Belt reserve.`, 'border-amber-400');
+      }
+    }
+  }
+  if (nextT > 0 && Array.isArray(state.bagSlots)) {
+    let moved = 0;
+    for (let i = 0; i < state.bagSlots.length; i++) {
+      const s = state.bagSlots[i];
+      if (s && s.kind === 'cooked_food' && Number(s.tier) === nextT) {
+        moved += Math.max(1, Math.floor(Number(s.count) || 1));
+        state.bagSlots[i] = null;
+      }
+    }
+    if (moved > 0) {
+      state.beltFoodStock[nextT] = (Math.max(0, Math.floor(Number(state.beltFoodStock[nextT]) || 0))) + moved;
+      if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState();
+    }
+  }
+  state.bank.equippedFoodTier = nextT;
   if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
   updateHud();
   renderActiveTab();
@@ -3415,7 +3485,7 @@ function buildFullPresetSnapshot(name) {
     },
     includeBelt: d.includeBelt !== false,
     beltSlots: [...(state.beltSlots || ['overload', 'superPrayer', 'harvesterDraught', 'alchemicalFluxElixir', 'shadowStrideTonic'])],
-    equippedFoodTier: state.bank.equippedFoodTier || 5,
+    equippedFoodTier: typeof state.bank?.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 5,
     beltSettings: { ...(state.beltSettings || { autoEatHpPct: 65, autoDrinkPrayerPct: 40, autoDrinkTimerPct: 20 }) },
     includeCovenant: d.includeCovenant !== false,
     abyssalCovenantId: state.abyssalState?.boundId || null
@@ -3479,26 +3549,25 @@ function renderLoadoutBeltAndRelicVault(tel, allActiveBuffs) {
             <div class="flex gap-1">${ALL_PRAYERS_CATALOG.filter(p => p.family === 'mastery').map(pr => `<button type="button" onclick="toggleLoadoutDraftPrayer('mastery', '${pr.id}')" class="prayer-emblem-btn ${state.presetDraft.mastery === pr.id ? 'prayer-emblem-active' : ''}" data-tip-title="${String(pr.name).replace(/"/g, '&quot;')}" data-tip-desc="${String(pr.desc).replace(/"/g, '&quot;')}">${pr.icon}</button>`).join('')}</div>
             <span class="text-zinc-600 font-bold">|</span>
             <div class="flex gap-1">${ALL_PRAYERS_CATALOG.filter(p => p.family === 'godPrayer').map(pr => `<button type="button" onclick="toggleLoadoutDraftPrayer('godPrayer', '${pr.id}')" class="prayer-emblem-btn ${state.presetDraft.godPrayer === pr.id ? 'prayer-emblem-active' : ''}" data-tip-title="${String(pr.name).replace(/"/g, '&quot;')}" data-tip-desc="${String(pr.desc).replace(/"/g, '&quot;')}">${pr.icon}</button>`).join('')}</div>
-          </div> ` : ''} </div> ` : '', beltHtml: ` <div class="pt-2.5 border-t border-[#4a4336] space-y-2"> <div class="flex flex-wrap items-center justify-between gap-1.5"> <div>
-            <span class="font-extrabold uppercase text-[11px] osrs-text-green">🧪 Worn Druid Belt (5 Slots • 12 Potions • Bag-Only Consumption)</span>
-            <p class="text-[9.5px] text-amber-200/80">Auto-Eat &amp; Auto-Belt strictly consume Cooked Food and Potions held inside your 28-Slot Bag.</p> </div>
-          <button onclick="toggleHudAutoBelt(); renderActiveTab();" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${state.autoBelt ? 'tab-active' : ''}">Auto-Belt: ${state.autoBelt ? 'ON' : 'OFF'}</button>
-        </div> <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-[#14110c] border border-[#4a4336] p-2 rounded-sm text-[10px]">
-          <div><label class="block text-amber-200/80 font-bold mb-0.5">🍖 Auto-Eat HP %:</label><input type="number" min="5" max="95" value="${state.beltSettings?.autoEatHpPct ?? 65}" onchange="setBeltThreshold('autoEatHpPct', 5, 95, this.value)" class="w-16 bg-[#18140e] border border-[#5b5243] px-1.5 py-0.5 text-right osrs-text-yellow mono font-bold" /></div>
-          <div><label class="block text-amber-200/80 font-bold mb-0.5">✨ Prayer Drink %:</label><input type="number" min="5" max="95" value="${state.beltSettings?.autoDrinkPrayerPct ?? 40}" onchange="setBeltThreshold('autoDrinkPrayerPct', 5, 95, this.value)" class="w-16 bg-[#18140e] border border-[#5b5243] px-1.5 py-0.5 text-right osrs-text-yellow mono font-bold" /></div>
-          <div><label class="block text-amber-200/80 font-bold mb-0.5">⏱️ Timed Pot %:</label><input type="number" min="0" max="95" value="${state.beltSettings?.autoDrinkTimerPct ?? 20}" onchange="setBeltThreshold('autoDrinkTimerPct', 0, 95, this.value)" class="w-16 bg-[#18140e] border border-[#5b5243] px-1.5 py-0.5 text-right osrs-text-yellow mono font-bold" /></div>
-          <div><label class="block text-amber-200/80 font-bold mb-0.5">🍖 Bag Auto-Eat Food:</label><select onchange="state.bank.equippedFoodTier=parseInt(this.value,10); updateHud(); renderActiveTab();" class="w-full bg-[#18140e] border border-[#5b5243] px-1 py-0.5 osrs-text-yellow font-bold">${FISH_CATALOG.map((f, i) => `<option value="${i + 1}" ${state.bank.equippedFoodTier === i + 1 ? 'selected' : ''}>T${i + 1} ${f.cookedName} (Bag: x${countBagFoodTier(i + 1)})</option>`).join('')}</select></div>
+          </div> ` : ''} </div> ` : '', beltHtml: ` <div class="pt-2.5 border-t border-[#4a4336] space-y-2"> <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span id="rsBagSecTitle_belt" class="font-extrabold uppercase text-[11px] osrs-text-green transition-colors duration-700 rounded-sm px-1 -mx-1">Druid Belt</span>
+            <button onclick="state.autoDrink = state.autoDrink === false; if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true); updateHud(); renderActiveTab();" class="ink-btn px-2 py-0.5 text-[10px] font-bold ${state.autoDrink !== false ? 'tab-active' : ''}">Auto-Drink: ${state.autoDrink !== false ? 'ON' : 'OFF'}</button>
+        </div> <div class="grid grid-cols-2 gap-1.5 bg-[#14110c] border border-[#4a4336] p-2 rounded-sm text-[10px]">
+          <div><label class="block text-amber-200/80 font-bold mb-0.5">Auto-Eat</label><div class="flex items-center gap-1"><input type="number" min="5" max="95" value="${state.beltSettings?.autoEatHpPct ?? 65}" onchange="setBeltThreshold('autoEatHpPct', 5, 95, this.value)" class="w-12 bg-[#18140e] border border-[#5b5243] px-1.5 py-0.5 text-right osrs-text-yellow mono font-bold" /><span class="osrs-text-yellow font-bold">%</span></div></div>
+          <div><label class="flex items-center justify-between text-amber-200/80 font-bold mb-0.5"><span>Select Food</span>${state.bank.equippedFoodTier > 0 && countBagFoodTier(state.bank.equippedFoodTier) > 0 ? `<button type="button" onclick="selectBeltFoodFromBag(${state.bank.equippedFoodTier})" class="ink-btn px-1 text-[8px] osrs-text-green">+${countBagFoodTier(state.bank.equippedFoodTier)}</button>` : ''}</label><select onchange="selectBeltFoodFromBag(this.value)" class="w-full bg-[#18140e] border border-[#5b5243] px-1 py-0.5 osrs-text-yellow font-bold"><option value="0" ${!state.bank.equippedFoodTier ? 'selected' : ''}>None</option>${FISH_CATALOG.map((f, i) => ({ f, t: i + 1, bagQty: countBagFoodTier(i + 1), beltQty: Number(state.beltFoodStock?.[i + 1]) || 0 })).filter(x => x.bagQty > 0 || x.beltQty > 0 || state.bank.equippedFoodTier === x.t).map(x => `<option value="${x.t}" ${state.bank.equippedFoodTier === x.t ? 'selected' : ''}>T${x.t} ${x.f.cookedName} (${x.beltQty > 0 ? `Belt: x${x.beltQty}${x.bagQty > 0 ? `, +${x.bagQty} bag` : ''}` : `Bag: x${x.bagQty}`})</option>`).join('')}</select></div>
         </div> <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-          ${(state.beltSlots || ['overload', 'superPrayer', 'harvesterDraught', 'alchemicalFluxElixir', 'shadowStrideTonic']).map((potKey, bIdx) => {
-            const rec = HERBLORE_RECIPES_CATALOG.find(r => r.id === potKey); const stock = potKey ? countBagPotion(potKey) : 0; const pTimer = potKey && state.potionTimers?.[potKey];
+          ${(state.beltSlots || [null, null, null, null, null]).map((potKey, bIdx) => {
+            const rec = HERBLORE_RECIPES_CATALOG.find(r => r.id === potKey); const stock = potKey ? (Number(state.beltStock?.[potKey]) || 0) : 0; const pTimer = potKey && state.potionTimers?.[potKey];
             const remPct = pTimer && pTimer.maxSec > 0 ? Math.round((pTimer.activeSec / pTimer.maxSec) * 100) : 0;
-            const safeDesc = String(rec ? rec.desc : 'Assign any of the 12 Herblore potions (must be in your 28-Slot Bag to sip).').replace(/"/g, '&quot;'); return `
+            const availPots = HERBLORE_RECIPES_CATALOG.filter(r => countBagPotion(r.id) > 0 || r.id === potKey);
+            const safeDesc = String(rec ? rec.desc : 'Move a potion from your bag onto this belt slot.').replace(/"/g, '&quot;'); return `
               <div class="osrs-slot p-1.5 flex flex-col items-center justify-between text-center" data-tip-title="Belt #${bIdx + 1}: ${String(rec ? rec.name : 'Empty').replace(/"/g, '&quot;')}" data-tip-desc="${safeDesc}">
                 <span class="text-[8px] mono text-amber-200/70">Belt #${bIdx + 1}</span> <span class="text-sm my-0.5">${rec ? rec.icon : '➕'}</span>
                 <select onchange="setBeltSlotPotion(${bIdx}, this.value)" class="w-full bg-[#120f0a] border border-[#4a4336] text-[8px] osrs-text-yellow font-bold px-0.5 py-0.2 truncate">
                   <option value="" ${!potKey ? 'selected' : ''}>Empty</option>
-                  ${HERBLORE_RECIPES_CATALOG.map(r => `<option value="${r.id}" ${potKey === r.id ? 'selected' : ''}>${r.name}</option>`).join('')} </select>
-                <span class="mono text-[8px] ${stock > 0 ? 'osrs-text-green' : 'text-zinc-400'} mt-0.5">Bag: x${stock} ${pTimer && pTimer.activeSec > 0 ? `(${Math.ceil(pTimer.activeSec)}s)` : ''}</span>
+                  ${availPots.map(r => `<option value="${r.id}" ${potKey === r.id ? 'selected' : ''}>${r.name}</option>`).join('')} </select>
+                <span class="mono text-[8px] ${stock > 0 ? 'osrs-text-green' : 'text-zinc-400'} mt-0.5">Belt: x${stock} ${pTimer && pTimer.activeSec > 0 ? `(${Math.ceil(pTimer.activeSec)}s)` : ''}</span>
+                ${potKey && countBagPotion(potKey) > 0 ? `<button type="button" onclick="setBeltSlotPotion(${bIdx}, '${String(potKey).replace(/[^a-zA-Z0-9_-]/g, '')}')" class="ink-btn px-1 text-[8px] osrs-text-green mt-0.5">+${countBagPotion(potKey)} bag</button>` : ''}
                 ${pTimer ? `<div class="w-full h-1 bg-black border border-[#383023] mt-0.5"><div class="h-full bg-emerald-500" style="width:${remPct}%"></div></div>` : ''} </div> `;
           }).join('')} </div> </div> `, relicVaultHtml: '' };
 }
@@ -3573,12 +3642,12 @@ function renderLoadoutTab(tel, paneMode) {
   const gearColHtml = `<div class="space-y-3">
     <div class="ink-card p-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-1.5">
-        <span class="font-extrabold uppercase osrs-text-yellow">⚔️ Equipment (${styleTitle})</span>
+        <span id="rsBagSecTitle_gear" class="font-extrabold uppercase osrs-text-yellow transition-colors duration-700 rounded-sm px-1 -mx-1">⚔️ Equipment (${styleTitle})</span>
         <div class="flex gap-1">${['melee', 'ranged', 'magic'].map(st => `<button onclick="switchBaseWeaponStyle('${st}')" data-tip-title="${st === 'melee' ? '⚔️ Melee Style Slot' : st === 'ranged' ? '🏹 Archery Style Slot' : '🔮 Magic Style Slot'}" data-tip-desc="Style-Locked Preset: stores independent Gear, Pet Stone, 8 Relics, Void Skins, Prayers &amp; Druid Belt." class="ink-btn px-2 py-0.5 text-[10px] font-extrabold ${activeSlotStyle === st ? 'tab-active' : ''}">${st === 'melee' ? '⚔️ Melee' : st === 'ranged' ? '🏹 Arch' : '🔮 Magic'}</button>`).join('')}</div>
       </div>
       <div class="space-y-1.5">
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special Attack (${cleanTip(activeSpec ? activeSpec.name : 'None Equipped')})" data-tip-desc="${activeSpec ? 'Click to unleash ' + cleanTip(activeSpec.name) + ' (' + specEffCost + '% energy). Current: ' + specEnergyNow + '%.' : 'Equip a Special Stone from your Bag to unlock Special Attacks.'}" class="flex-1 bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipSpecBarFill" class="h-full bg-[#0891b2] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (Equip Special Stone)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '% / ' + specEffCost + '%'}</span></button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special Attack (${cleanTip(activeSpec ? activeSpec.name : 'None Equipped')})" data-tip-desc="${activeSpec ? 'Click to unleash ' + cleanTip(activeSpec.name) + ' (' + specEffCost + '% energy). Current: ' + specEnergyNow + '%.' : 'Equip a Special Stone from your Bag to unlock Special Attacks.'}" class="flex-1 min-w-[140px] bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipSpecBarFill" class="h-full ${!activeSpec ? 'bg-[#2b303a]/55' : specStyleMismatch ? 'bg-red-500/70' : 'bg-[#0891b2]'} transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold mono ${!activeSpec ? 'text-amber-100/80' : 'text-white'} px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (No Special Stone)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '% / ' + specEffCost + '%'}</span></button>
           <div class="flex gap-0.5 shrink-0"><button onclick="setSpecBarAutoMode('main', 'OFF')" data-tip-title="⚡ Auto-Spec: OFF (Manual Only)" data-tip-desc="Special Attack energy builds passively and only fires when you click the Spec bar." class="ink-btn px-1.5 py-0.5 text-[9px] font-bold ${!state.combat.autoSpec ? 'tab-active' : ''}">OFF</button>${autoModes.map(m => `<button onclick="setSpecBarAutoMode('main', '${m.id}')" data-tip-title="${cleanTip('⚡ Auto-Spec: ' + (m.label || m.shortLbl))}" data-tip-desc="${cleanTip(m.desc || 'Automatically fires your Special Attack when this condition is met.')}" class="ink-btn px-1.5 py-0.5 text-[9px] font-extrabold ${state.combat.autoSpec && (state.combat.autoSpecMode || 'ready') === m.id ? 'tab-active' : ''}">${m.shortLbl}</button>`).join('')}</div>
         </div>
         ${activeOffSpec ? `<div class="flex items-center gap-1.5"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Hand Special (${cleanTip(activeOffSpec.name)})" data-tip-desc="Click to unleash Dual-Spec Off-Hand Special (${offSpecCost}% energy). Current: ${offSpecEnergyNow}%." class="flex-1 bg-[#100d09] border border-[#3d352a] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110 transition"><div id="equipOffSpecBarFill" class="h-full bg-sky-500 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold mono text-white px-2 truncate" style="text-shadow:1px 1px 0 #060408,-1px -1px 0 #060408,1px -1px 0 #060408,-1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}% / ${offSpecCost}%</span></button><button type="button" onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 py-0.5 h-5 text-[9px] font-extrabold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️ Auto: ${state.combat.offAutoSpec ? 'ON' : 'OFF'}</button></div>` : ''}
@@ -3599,23 +3668,16 @@ function renderLoadoutTab(tel, paneMode) {
         </div>
       </div>
       ${wProf.isVocation && wProf.vocObj.stances.length > 0 ? `<div class="flex gap-1.5">${wProf.vocObj.stances.map(stObj => `<button onclick="forgeSovereignVocationWeapon('SET_STANCE', '${stObj.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-extrabold flex-1 ${wProf.stanceId === stObj.id ? 'tab-active' : ''}">${stObj.label}</button>`).join('')}</div>` : ''}
-      <div class="pt-2 border-t border-[#4a4336] space-y-1.5">
-        <div class="flex items-center justify-between"><span class="font-bold uppercase text-[11px] osrs-text-orange">💎 8 Relic Sockets</span><span class="text-[10px] font-extrabold mono osrs-text-yellow">${tel.doctrineEval?.title || 'PURE SPECIALIST'}</span></div>
+      <div class="pt-2">
         <div class="grid grid-cols-4 gap-1.5">${state.loadout.relics.map((rel, rIdx) => `<div onclick="unequipEquippedSlotToBag('relic', ${rIdx})" data-tip-title="${cleanTip((rel.icon || '💎') + ' ' + rel.name + (rel.id ? ' (+' + (rel.level || 1) + ')' : ''))}" data-tip-desc="${cleanTip((rel.desc || rel.bonusDesc || (rel.id ? 'Equipped Relic Stone.' : 'Empty Relic Socket — equip from your 28-Slot Bag.')) + (rel.id ? ' • Click to unequip to Bag.' : ''))}" class="osrs-slot ${selSock === rIdx ? 'border-[#ffff00]' : ''} h-16 p-1 flex flex-col items-center justify-between text-center cursor-pointer"><div class="w-full flex items-center justify-between text-[8.5px] mono px-0.5"><span class="text-amber-200/75">${rIdx === 4 ? '🐾Pet' : rIdx === 7 ? '👑Apex' : rIdx >= 5 ? '💀Boss' : 'S' + (rIdx + 1)}</span>${rel.id ? `<span class="osrs-text-yellow font-bold">+${rel.level || 1}</span>` : ''}</div><span class="text-base leading-none">${rel.icon || '💎'}</span><span class="text-[8.5px] text-amber-100 truncate w-full">${rel.name}</span></div>`).join('')}</div>
       </div>
+      <div class="mt-2">${renderPrayerTab(tel)}</div>
       <div class="mt-2">${subSections.beltHtml}</div>
+      <div class="mt-2 pt-2 border-t border-[#4a4336]"><button onclick="openPlayerCardModal('overview')" class="ink-btn w-full py-2 font-extrabold uppercase osrs-text-yellow">👑 Open Player Card &amp; Telemetry</button></div>
     </div>
   </div>`;
 
-  const prayersColHtml = `<div class="space-y-3">
-    ${renderPrayerTab(tel)}
-    ${statsAndStatusesHtml}
-    <div class="ink-card px-3 py-2"><button onclick="openPlayerCardModal('overview')" class="ink-btn w-full py-2 font-extrabold uppercase osrs-text-yellow">👑 Open Player Card &amp; Rebirth</button></div>
-  </div>`;
-
-  if (paneMode === 'gear') return gearColHtml;
-  if (paneMode === 'prayers') return prayersColHtml;
-  return `<div class="space-y-3 text-xs"><div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start"><div class="lg:col-span-6">${gearColHtml}</div><div class="lg:col-span-6">${prayersColHtml}</div></div></div>`;
+  return gearColHtml;
 }
 
 // ============================================================================
@@ -3676,7 +3738,7 @@ function renderPrayerTab() {
   return `
     <div class="w-full min-w-0 space-y-2 ${isCls ? 'text-[10.5px]' : 'text-xs'}">
       <div class="ink-card ${isCls ? 'p-1.5' : 'p-2.5'} flex flex-wrap items-center justify-between gap-1.5">
-        <h3 class="font-extrabold uppercase osrs-text-yellow truncate">🙏 Prayer Book (${typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(godObj, state.identity.race) : godObj.name})</h3>
+        <h3 id="rsBagSecTitle_prayers" class="font-extrabold uppercase osrs-text-yellow truncate transition-colors duration-700 rounded-sm px-1 -mx-1">🙏 Prayer Book (${typeof getLocalizedDeityName === 'function' ? getLocalizedDeityName(godObj, state.identity.race) : godObj.name})</h3>
         <div data-tip-title="🙏 Harmonic Prayer Drain" data-tip-desc="Stacking Prayers uses harmonic drain scaling (1st: 1.0x • 2nd: +0.60x • 3rd: +0.40x) | Drain pauses inside Safe Zones." class="bg-[#14110c] border border-[#5b5243] px-2 py-0.5 rounded-sm mono text-[10px] cursor-help">
           Active: <strong class="osrs-text-yellow">${activeCount}</strong> | Drain: <strong class="osrs-text-green">${effDrain}/t</strong>
         </div>
@@ -4312,7 +4374,8 @@ function sellGeItem(idx) {
   const deductVaultOrLegacySec = (secKeys, legacyKey, reqQty) => {
     const vaultSlots = state.bank.vaultItems.filter(v => v && v.kind === 'secondary' && secKeys.includes(v.secKey));
     const vaultTotal = vaultSlots.reduce((sum, v) => sum + Math.max(1, Math.floor(Number(v.count) || 1)), 0);
-    const legacyTotal = legacyKey ? Math.max(0, Math.floor(Number(state.bank.secondaries?.[legacyKey]) || 0)) : 0;
+    const legacyKeys = [...new Set([...secKeys, ...(legacyKey ? [legacyKey] : [])])];
+    const legacyTotal = state.bank.secondaries ? legacyKeys.reduce((sum, k) => sum + Math.max(0, Math.floor(Number(state.bank.secondaries[k]) || 0)), 0) : 0;
     if (vaultTotal + legacyTotal < reqQty) return false;
     let rem = reqQty;
     for (let i = state.bank.vaultItems.length - 1; i >= 0 && rem > 0; i--) {
@@ -4324,8 +4387,15 @@ function sellGeItem(idx) {
       if (curCnt > take) v.count = curCnt - take;
       else state.bank.vaultItems.splice(i, 1);
     }
-    if (rem > 0 && legacyKey && state.bank.secondaries) {
-      state.bank.secondaries[legacyKey] = Math.max(0, Math.floor(Number(state.bank.secondaries[legacyKey]) || 0) - rem);
+    if (rem > 0 && state.bank.secondaries) {
+      for (const k of legacyKeys) {
+        if (rem <= 0) break;
+        const have = Math.max(0, Math.floor(Number(state.bank.secondaries[k]) || 0));
+        if (have <= 0) continue;
+        const take = Math.min(rem, have);
+        state.bank.secondaries[k] = have - take;
+        rem -= take;
+      }
     }
     return true;
   };
@@ -4640,19 +4710,21 @@ function buyRiftwayFenceBundle(bKey) {
   }
   const secs = window.SECONDARY_INGREDIENTS_CATALOG || [];
   const curMarks = Number.isFinite(Number(state.fenceMarks)) ? Math.max(0, Math.floor(Number(state.fenceMarks))) : 0;
-  if (bKey === 'herb_sec' && curMarks >= 10) {
-    state.fenceMarks = curMarks - 10;
+  const hasMasterFence = Boolean(state.guildJoined?.thieves && (state.guildQuestProgress?.thieves || 0) >= 5);
+  const fCost = (base) => Math.max(1, Math.round(base * (hasMasterFence ? 0.8 : 1)));
+  if (bKey === 'herb_sec' && curMarks >= fCost(10)) {
+    state.fenceMarks = curMarks - fCost(10);
     secs.forEach(s => depositItemToUnifiedBank({ id: s.id, name: s.name, icon: s.icon || '🧪', kind: 'secondary', secKey: s.key, tier: s.tier || 1, level: 1, count: 2 }));
     if (typeof sortUnifiedBankVaultItems === 'function') sortUnifiedBankVaultItems();
-    showToast('🗝️ Purchased Rare Herblore Secondary Bundle -> Deposited to Unified Bank!', 'border-purple-500');
-  } else if (bKey === 'solvent' && curMarks >= 8) {
-    state.fenceMarks = curMarks - 8;
+    showToast(`🗝️ Purchased Rare Herblore Secondary Bundle (${fCost(10)} Marks${hasMasterFence ? ' • Master Fence -20%' : ''}) -> Deposited to Unified Bank!`, 'border-purple-500');
+  } else if (bKey === 'solvent' && curMarks >= fCost(8)) {
+    state.fenceMarks = curMarks - fCost(8);
     const sRef = secs[0] || { id: 'sec_wyrmScaleDust', name: 'Wyrm Scale Dust', icon: '🐉', key: 'wyrmScaleDust', tier: 1 };
     depositItemToUnifiedBank({ id: sRef.id, name: sRef.name, icon: sRef.icon || '🐉', kind: 'secondary', secKey: sRef.key, tier: sRef.tier || 1, level: 1, count: 4 });
     if (typeof sortUnifiedBankVaultItems === 'function') sortUnifiedBankVaultItems();
-    showToast(`🗝️ Purchased 4x ${sRef.name} -> Deposited to Unified Bank!`, 'border-purple-500');
-  } else if (bKey === 'flux' && curMarks >= 6) {
-    state.fenceMarks = curMarks - 6;
+    showToast(`🗝️ Purchased 4x ${sRef.name} (${fCost(8)} Marks${hasMasterFence ? ' • Master Fence -20%' : ''}) -> Deposited to Unified Bank!`, 'border-purple-500');
+  } else if (bKey === 'flux' && curMarks >= fCost(6)) {
+    state.fenceMarks = curMarks - fCost(6);
     const spItem = { id: 'fish_spice', name: 'Fish Spice', icon: '🧂', kind: 'fish_spice', tier: 1, level: 1, count: 12, unitPrice: 95 };
     if (!addBagItem(spItem, { noEncumber: true })) {
       depositItemToUnifiedBank(spItem);
@@ -5387,7 +5459,16 @@ function renderPlayerCardModal() {
     document.body.appendChild(modal);
   }
 
-  const pTab = state.playerCardTab === 'cosmetics' ? 'cosmetics' : 'overview';
+  const pTab = 'overview';
+  setTimeout(() => { if (typeof mountPlayerCardHeroPreview === 'function') mountPlayerCardHeroPreview(); }, 20);
+  const pcActiveVocObj = (window.VOCATIONS_CATALOG || []).find(v => v.id === state.identity?.vocation) || (window.VOCATIONS_CATALOG || [])[0] || { icon: '⚔️', name: 'Adventurer', desc: '' };
+  const pcStatsAndStatusesHtml = typeof renderLoadoutStatsAndStatusesBox === 'function'
+    ? renderLoadoutStatsAndStatusesBox(tel, [
+        { src: `${pcActiveVocObj.icon} Active Vocation: ${pcActiveVocObj.name}`, val: pcActiveVocObj.desc || '' },
+        ...(state.elderBladeClaimed ? [{ src: "🗡️ Guthrik's Elder Blade", val: '+25% Max Hit/Cond/Dust & +15% Haste' }] : []),
+        ...((state.rebirthBonusPct || 0) > 0 ? [{ src: `🔥 Rebirth Stone Bonus (#${state.rebirthCount})`, val: `+${state.rebirthBonusPct}% All-Style Damage & Salvage` }] : [])
+      ])
+    : '';
   const playerName = state.identity.name || state.activeAccountUser || 'Adventurer';
   const cmbInfo = typeof computePlayerCombatLevel === 'function' ? computePlayerCombatLevel() : { combatLevel: 3, exactCombatLevel: 3.4 };
   const pr = typeof computePlayerPowerRating === 'function'
@@ -5451,12 +5532,6 @@ function renderPlayerCardModal() {
         </div>
         <button onclick="openPlayerCardModal('CLOSE')" class="ink-btn px-2.5 py-1 text-[11px] font-bold">✕ Close</button>
       </div>
-      <div class="flex flex-wrap gap-1 border-b border-[#4a4336] pb-2">
-        ${[
-          { id: 'overview', lbl: '👤 1. Overview' },
-          { id: 'cosmetics', lbl: '🎨 2. Outfit & Weapon Studio' }
-        ].map(t => `<button onclick="openPlayerCardModal('${t.id}')" class="ink-btn px-2.5 py-1 text-[11px] font-extrabold ${pTab === t.id ? 'tab-active' : ''}">${t.lbl}</button>`).join('')}
-      </div>
       <div class="overflow-y-auto pr-1 space-y-3 flex-1">
         ${pTab === 'overview' ? `
           <div class="bg-[#18140e] border border-[#4a4336] p-2.5 rounded-sm flex flex-wrap items-center justify-between gap-2">
@@ -5468,10 +5543,11 @@ function renderPlayerCardModal() {
             <span class="mono text-[10px] osrs-text-yellow">Rebirths: ${state.rebirthCount || 0} (${state.sovereignRebirths || 0} Sov • +${state.rebirthBonusPct || 0}%)</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-            <div class="md:col-span-4 bg-[#14110c] border border-[#4a4336] rounded-sm p-2 flex flex-col items-center justify-center min-h-[175px]">
-              <img src="${heroPortraitPath}" onerror="this.style.display='none'" alt="${raceObj.name}" class="max-h-40 object-contain" />
+            <div id="playerCardHeroBox" class="md:col-span-4 bg-[#14110c] border border-[#4a4336] rounded-sm p-2 flex flex-col items-center justify-center min-h-[195px] select-none touch-none cursor-grab active:cursor-grabbing">
+              <canvas id="playerCardHeroCanvas" width="192" height="192" class="w-40 h-40 rounded-sm bg-[#110e09] border border-[#322b22]"></canvas>
               <div class="text-[10px] font-extrabold uppercase osrs-text-yellow mt-1">${raceObj.name} (${gen.toUpperCase()})</div>
               <div class="text-[9.5px] mono osrs-text-green mt-0.5">${mutEv.chimeraName}</div>
+              <div class="text-[8.5px] text-amber-200/60 mt-0.5">Drag or ← / → to spin</div>
             </div>
             <div class="md:col-span-8 space-y-2">
               <div class="bg-[#18140e] border border-[#4a4336] p-2.5 rounded-sm space-y-1">
@@ -5495,9 +5571,10 @@ function renderPlayerCardModal() {
                 <div class="flex justify-between"><span>Kingdom &amp; Pet Stone:</span><strong class="osrs-text-orange">${biomeObj.name} • ${petName}</strong></div>
               </div>
               <div class="bg-[#18140e] border border-[#4a4336] p-2 rounded-sm text-[11px] text-amber-100">${attune.desc}</div>
-              <div class="text-[10px] text-amber-200/75 px-1">Manage Rites in the <strong>Slayer's Guild (SW Calderon / Map &rarr; Guilds)</strong>, view full stats under <strong>Equipment</strong>, and unlock Guthrik's Elder Blade &amp; Akaros inside <strong>Quests &rarr; Collections</strong>.</div>
+              <div class="text-[10px] text-amber-200/75 px-1">Manage Rites in the <strong>Slayer's Guild (SW Calderon / Map &rarr; Guilds)</strong>, and unlock Guthrik's Elder Blade &amp; Akaros inside <strong>Quests &rarr; Collections</strong>.</div>
             </div>
           </div>
+          ${pcStatsAndStatusesHtml}
         ` : `
           <div class="space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-[#18140e] border border-[#4a4336] p-3 rounded-sm">
@@ -6103,9 +6180,10 @@ function ensureInGameHansBridge() {
   if (!window._rsDiscordSyncInterval) {
     setTimeout(() => { syncRuneStoneDiscordTelemetry(true); }, 3200);
     window._rsDiscordSyncInterval = setInterval(() => { syncRuneStoneDiscordTelemetry(!window._rsDiscordWikiSynced); }, 25000);
-    if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin()) {
-      window.addEventListener('error', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game', error: String(ev.message || 'Window error') + (ev.filename ? (' @ ' + ev.filename + ':' + ev.lineno) : '') }) }).catch(() => {}); } catch (e) {} });
-      window.addEventListener('unhandledrejection', (ev) => { try { fetch('http://127.0.0.1:18991/ide_error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game_promise', error: String((ev.reason && ev.reason.message) || ev.reason || 'Unhandled promise rejection') }) }).catch(() => {}); } catch (e) {} });
+    if (typeof window.isRuneStoneLocalDevOrigin === 'function' && window.isRuneStoneLocalDevOrigin() && window.RS_LOCAL_DAEMON_BASE) {
+      const ideErrUrl = String(window.RS_LOCAL_DAEMON_BASE).replace(/\/+$/, '') + '/ide_error';
+      window.addEventListener('error', (ev) => { try { fetch(ideErrUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game', error: String(ev.message || 'Window error') + (ev.filename ? (' @ ' + ev.filename + ':' + ev.lineno) : '') }) }).catch(() => {}); } catch (e) {} });
+      window.addEventListener('unhandledrejection', (ev) => { try { fetch(ideErrUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'game_promise', error: String((ev.reason && ev.reason.message) || ev.reason || 'Unhandled promise rejection') }) }).catch(() => {}); } catch (e) {} });
     }
   }
 
@@ -6727,7 +6805,7 @@ function renderClassicalRightStoneBox(rTab, tel) {
       </div>
       <div class="space-y-1">
         <div class="flex items-center gap-1">
-          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special (${cleanTip(activeSpec ? activeSpec.name : 'None')})" data-tip-desc="${activeSpec ? cleanTip(activeSpec.desc || '') + ' • Cost: ' + specEffCost + '% Spec Energy. Click to fire manually.' : 'Equip a Special Attack Stone from your 28-Slot Bag.'}" class="flex-1 bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipSpecBarFill" class="h-full bg-[#0e7490] transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10.5px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (No Spec)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '%/' + specEffCost + '%'}</span></button>
+          <button type="button" onclick="triggerManualSpec('main')" data-tip-title="⚡ Special (${cleanTip(activeSpec ? activeSpec.name : 'None')})" data-tip-desc="${activeSpec ? cleanTip(activeSpec.desc || '') + ' • Cost: ' + specEffCost + '% Spec Energy. Click to fire manually.' : 'Equip a Special Attack Stone from your 28-Slot Bag.'}" class="flex-1 min-w-0 bg-[#100d09] border ${specStyleMismatch ? 'border-red-500' : 'border-[#3d352a]'} h-6 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipSpecBarFill" class="h-full ${!activeSpec ? 'bg-[#2b303a]/55' : specStyleMismatch ? 'bg-red-500/70' : 'bg-[#0e7490]'} transition-all" style="width:${Math.min(100, specEnergyNow)}%"></div><span id="equipSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10.5px] font-bold ${!activeSpec ? 'text-amber-100/80' : 'text-white'} px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">${!activeSpec ? '⚡ ' + specEnergyNow + '% (No Spec)' : specStyleMismatch ? '⚠️ NEED ' + (activeSpec.style === 'ranged' ? 'ARCHERY' : activeSpec.style.toUpperCase()) : '⚡ ' + cleanTip(activeSpec.name) + ' • ' + specEnergyNow + '%/' + specEffCost + '%'}</span></button>
           <button onclick="toggleHudAutoSpec('main')" class="ink-btn px-2 h-6 text-[10px] font-bold shrink-0 ${state.combat.autoSpec ? 'tab-active' : ''}">⚡${state.combat.autoSpec ? curModeShort : 'OFF'}</button>
         </div>
         ${activeOffSpec ? `<div class="flex items-center gap-1"><button type="button" onclick="triggerManualSpec('offhand')" data-tip-title="🛡️ Off-Spec (${cleanTip(activeOffSpec.name)})" data-tip-desc="${cleanTip(activeOffSpec.desc || '') + ' • Cost: ' + offSpecCost + '% Off-Spec Energy. Click to fire manually.'}" class="flex-1 bg-[#100d09] border border-[#3d352a] h-5 relative overflow-hidden rounded-sm cursor-pointer hover:brightness-110"><div id="equipOffSpecBarFill" class="h-full bg-sky-600 transition-all" style="width:${Math.min(100, offSpecEnergyNow)}%"></div><span id="equipOffSpecBarText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white px-1.5 truncate" style="text-shadow:0 1px 2px #060408,1px 1px 0 #060408;">🛡️ ${cleanTip(activeOffSpec.name)} • ${offSpecEnergyNow}%/${offSpecCost}%</span></button><button onclick="toggleHudAutoSpec('offhand')" class="ink-btn px-2 h-5 text-[10px] font-bold shrink-0 ${state.combat.offAutoSpec ? 'tab-active' : ''}">🛡️${state.combat.offAutoSpec ? curOffModeShort : 'OFF'}</button></div>` : ''}
@@ -6751,16 +6829,16 @@ function renderClassicalRightStoneBox(rTab, tel) {
     const atBankZone = typeof window.isPlayerAtBankZone === 'function' ? window.isPlayerAtBankZone() : false;
     if (state.bagBankMode && !atBankZone) state.bagBankMode = false;
     const usedSlots = state.bagSlots.filter(x => x !== null).length;
-    const cSub = ['bag', 'gear', 'prayers'].includes(state.classicBagSubView) ? state.classicBagSubView : 'bag';
-    const subNavHtml = `<div class="grid grid-cols-3 gap-1 pb-1.5 border-b border-[#3a3124] flex-shrink-0">
-      <button onclick="setBagEquipSubView('bag')" class="ink-btn py-1 px-1 text-[10.5px] font-bold ${cSub === 'bag' ? 'tab-active' : ''}">🎒 Bag (${usedSlots})</button>
-      <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1 px-1 text-[10.5px] font-bold ${cSub === 'gear' ? 'tab-active' : ''}">⚔️ Gear</button>
-      <button onclick="setBagEquipSubView('prayers')" class="ink-btn py-1 px-1 text-[10.5px] font-bold ${cSub === 'prayers' ? 'tab-active' : ''}">🙏 Pray</button>
+    const cSub = ['bag', 'gear', 'prayers', 'belt'].includes(state.classicBagSubView) ? state.classicBagSubView : 'bag';
+    const subNavHtml = `<div class="grid grid-cols-4 gap-1 pb-1.5 border-b border-[#3a3124] flex-shrink-0">
+      <button onclick="setBagEquipSubView('bag')" class="ink-btn py-1 px-0.5 text-[9.5px] font-bold ${cSub === 'bag' ? 'tab-active' : ''}">🎒 Inv</button>
+      <button onclick="setBagEquipSubView('gear')" class="ink-btn py-1 px-0.5 text-[9.5px] font-bold ${cSub === 'gear' ? 'tab-active' : ''}">⚔️ Equip</button>
+      <button onclick="setBagEquipSubView('prayers')" class="ink-btn py-1 px-0.5 text-[9.5px] font-bold ${cSub === 'prayers' ? 'tab-active' : ''}">🙏 Pray</button>
+      <button onclick="setBagEquipSubView('belt')" class="ink-btn py-1 px-0.5 text-[9.5px] font-bold ${cSub === 'belt' ? 'tab-active' : ''}">🧪 Belt</button>
     </div>`;
-    if (cSub === 'gear') return `<div class="h-full flex flex-col gap-1 text-xs select-none">${subNavHtml}<div class="flex-1 min-h-0 overflow-y-auto pr-0.5">${buildClsGearPaneHtml()}</div></div>`;
-    if (cSub === 'prayers') {
+    if (cSub === 'gear' || cSub === 'prayers' || cSub === 'belt') {
       const beltSec = renderLoadoutBeltAndRelicVault(tel, []);
-      return `<div class="h-full flex flex-col gap-1 text-xs select-none">${subNavHtml}<div class="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">${beltSec.beltHtml}${renderPrayerTab(tel)}</div></div>`;
+      return `<div class="h-full flex flex-col gap-1 text-xs select-none">${subNavHtml}<div class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">${buildClsGearPaneHtml()}${renderPrayerTab(tel)}${beltSec.beltHtml}</div></div>`;
     }
     const task = state.activeArtisanTask, taskPct = task ? Math.min(100, Math.max(0, Math.round(((Number(task.progressSec) || 0) / Math.max(0.1, Number(task.reqSec) || 1)) * 100))) : 0, dObj = state.dust || {};
     return `<div class="h-full flex flex-col justify-between text-xs select-none">
@@ -7134,14 +7212,14 @@ function askHansWikiBrain(rawQuery, ideMeta) {
   if (/\b(antigravity|agy|synced|sync status|mounted|mount status|disk watcher|patcher)\b/i.test(low)) {
     if (meta.standalone) {
       return {
-        text: 'You have index.html open standalone right now. Open runestone_ide.html and click 📂 Mount on your RuneStone folder so my 1.5s Antigravity disk watcher and 127.0.0.1:18991 bridge go live.',
+        text: 'You have index.html open standalone right now. Open the local IDE workbench and mount your RuneStone folder so the local disk watcher and bridge go live.',
         wikiId: null, wikiTitle: null
       };
     }
     if (meta.mounted) {
       const daemonNote = meta.agyDaemonOnline
-        ? 'Local daemon on 127.0.0.1:18991 is online (/ping, /files, /write, /hans).'
-        : 'Local daemon on 127.0.0.1:18991 is offline — prefix heavy tasks with "agy: <instruction>" to stage HANS_ANTIGRAVITY_TASK.md.';
+        ? 'Local IDE daemon bridge is online.'
+        : 'Local IDE daemon bridge is offline.';
       return {
         text: 'Synced to "' + (meta.folderName || 'RuneStone') + '" — watching ' + (meta.fileCount || 12) + ' project files every 1.5s (' + (meta.undoSteps || 0) + ' Undo snapshots). ' + daemonNote,
         wikiId: null, wikiTitle: null
@@ -7409,9 +7487,11 @@ function buildHansLiveEngineContext(rawQuery) {
     const relLine = (state.loadout?.relics || []).map((r, i) => 'S' + (i + 1) + ':' + (r?.id ? r.name + '(T' + (r.tier || 1) + ' +' + (r.level || 1) + ')' : 'Empty')).join(' | ');
     const bagLine = (state.bagSlots || []).filter(Boolean).map(b => b.name + '(T' + (b.tier || 1) + ' x' + (b.count || 1) + ')').slice(0, 18).join(', ');
 
-    const ft = Math.max(1, Math.min(7, state.bank?.equippedFoodTier || 5));
-    const bagFood = (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0);
-    const bankFood = (state.bank?.vaultItems || []).filter(v => v && v.kind === 'cooked_food' && (v.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0);
+    const rawFt = Number(state.bank?.equippedFoodTier);
+    const ft = Number.isFinite(rawFt) ? Math.max(0, Math.min(7, Math.floor(rawFt))) : 0;
+    const beltFood = ft > 0 ? Math.max(0, Number(state.beltFoodStock?.[ft] || 0)) : 0;
+    const bagFood = ft > 0 ? (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0) : 0;
+    const bankFood = ft > 0 ? (state.bank?.vaultItems || []).filter(v => v && v.kind === 'cooked_food' && (v.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0) : 0;
     const bagSpice = (state.bagSlots || []).filter(s => s && s.kind === 'fish_spice').reduce((a, b) => a + (b.count || 1), 0);
     const bankSpice = (state.bank?.vaultItems || []).filter(v => v && v.kind === 'fish_spice').reduce((a, b) => a + (b.count || 1), 0);
 
@@ -7427,7 +7507,7 @@ function buildHansLiveEngineContext(rawQuery) {
 
     vesselBlock = [
       'Player: ' + (state.identity?.name || 'Unknown') + ' | Race: ' + (state.identity?.race || 'unselected') + ' (' + (state.identity?.gender || 'male') + ') | God: ' + (state.identity?.god || 'none') + ' | HomeReach: ' + (state.identity?.biome || 'none') + ' | Vessel: ' + mutEv.chimeraName,
-      'Combat Lvl: ' + cmb.combatLevel + ' | HP: ' + (state.combat?.hp || 0) + '/' + (state.combat?.maxHp || 100) + ' (+Ward ' + (state.combat?.bloodWard || 0) + ') | AutoMode: ' + (state.autoActionMode || 0) + ' | EquippedFood(T' + ft + '): ' + (bagFood + bankFood) + ' (Bag:' + bagFood + ', Bank:' + bankFood + ') | FishSpice: ' + (bagSpice + bankSpice) + ' (Bag:' + bagSpice + ', Bank:' + bankSpice + ', AutoCookSpice:' + (state.useFishSpiceWhenCooking !== false ? 'ON' : 'OFF') + ') | Active Vocation: ' + (vs.activeVocation || 'fighter') + ' (Pts: ' + (vs.vocationPoints || 0) + ' | Unlocked: ' + Object.keys(vs.unlocked || {}).filter(k => vs.unlocked[k]).join(',') + ')',
+      'Combat Lvl: ' + cmb.combatLevel + ' | HP: ' + (state.combat?.hp || 0) + '/' + (state.combat?.maxHp || 100) + ' (+Ward ' + (state.combat?.bloodWard || 0) + ') | AutoMode: ' + (state.autoActionMode || 0) + ' | EquippedFood: ' + (ft > 0 ? ('T' + ft + ' Belt:' + beltFood + ' (Bag:' + bagFood + ', Bank:' + bankFood + ')') : 'None') + ' | FishSpice: ' + (bagSpice + bankSpice) + ' (Bag:' + bagSpice + ', Bank:' + bankSpice + ', AutoCookSpice:' + (state.useFishSpiceWhenCooking !== false ? 'ON' : 'OFF') + ') | Active Vocation: ' + (vs.activeVocation || 'fighter') + ' (Pts: ' + (vs.vocationPoints || 0) + ' | Unlocked: ' + Object.keys(vs.unlocked || {}).filter(k => vs.unlocked[k]).join(',') + ')',
       'Stage: mode=' + (state.stage?.mode || 'home') + ' (' + curReachOrHub + '), tile=(' + Math.round(state.stage?.playerTile?.x || 0) + ',' + Math.round(state.stage?.playerTile?.y || 0) + '), floor=' + (state.stage?.tier ?? 0) + ', UnsealedFloors=' + ((state.unlockedBossFloors || []).length) + '/99, Rebirths=' + (state.rebirthCount || 0) + ' (+' + (state.rebirthBonusPct || 0) + '%) | ArtisanTask=' + (state.activeArtisanTask ? (state.activeArtisanTask.itemName + ' ' + state.activeArtisanTask.remaining + '/' + state.activeArtisanTask.total) : 'Idle'),
       'World & Estates: OwnedEstates=' + ownedEstIds.length + '/5 [' + ownedEstIds.join(',') + '] | WaitingCrateItems=' + pendingCrateItems + (ownedEstIds.length < 5 && nextDeed ? (' | NextEstateDeed=#' + nextDeed.estateNum + ' (' + nextDeed.goldCost.toLocaleString() + ' GP, Hst Lvl ' + nextDeed.hstLvl + ')') : ' | All5EstatesOwned') + ' | ChartedWalkOnlyWayshrines=' + chartedShrines.length + '/9 [' + (chartedShrines.join(',') || 'None') + ']',
       (() => { const ag = typeof window.ensureAbyssalGateWorldState === 'function' ? window.ensureAbyssalGateWorldState() : (state.abyssalGates || { active: [], nextSpawnSec: 1800, gatesClosed: 0 }); const actList = (ag.active || []).map(g => g.princeName + '@' + g.sectorName + '(W' + g.wave + '/' + g.totalWaves + ',' + Math.floor((g.remainingSec || 0) / 60) + 'm' + Math.floor((g.remainingSec || 0) % 60) + 's)').join(', '); return 'AbyssalGates (50% every 30m/1800s, 30m duration, max 2): Active=' + (ag.active || []).length + '/2 [' + (actList || 'None') + '] | NextRollIn=' + Math.floor((ag.nextSpawnSec || 0) / 60) + 'm' + Math.floor((ag.nextSpawnSec || 0) % 60) + 's | Closed=' + (ag.gatesClosed || 0); })(),
@@ -7682,10 +7762,13 @@ function evaluateHansDungeonOptimizer(styleOverride) {
   const wepStonesHr = Math.round(wepCyclesHr * (1 + 0.06 + (wepEst.doubleChance || 0)));
   const fTier = Math.max(1, Math.min(7, state.fishingTierSelect || 1));
   const portEst = typeof getOwnedEstateSkillBuff === 'function' ? getOwnedEstateSkillBuff('mariners_port', 'fishing') : { owned: false, doubleChance: 0 };
-  const catchPct = typeof getFishingCatchChancePct === 'function' ? getFishingCatchChancePct(fTier, state.skills?.fishing?.level || 1, 0) : 50;
+  const optRaceFishCook = Number(tel.raceMutTel?.fishCookBonusPct) || 0;
+  const optRelicCook = typeof getEquippedRelicPotencyMult === 'function' ? getEquippedRelicPotencyMult('rel_skl_super_merge') * 6 : 0;
+  const optAnglersT4Cook = (state.guildJoined?.anglers && (state.guildQuestProgress?.anglers || 0) >= 4) ? 6 : 0;
+  const catchPct = typeof getFishingCatchChancePct === 'function' ? getFishingCatchChancePct(fTier, state.skills?.fishing?.level || 1, optRaceFishCook) : 50;
   const fishCyclesHr = Math.round(3600 / ((1.75 + fTier * 0.32) / speedMult));
   const rawFishHr = Math.round(fishCyclesHr * (catchPct / 100) * (1.06 + (portEst.doubleChance || 0)));
-  const cookPctWithSpice = typeof getCookingSuccessChancePct === 'function' ? getCookingSuccessChancePct(fTier, state.skills?.cooking?.level || 1, (portEst.owned ? 8 : 0) + (fTier >= 2 ? 12 : 0)) : 80;
+  const cookPctWithSpice = typeof getCookingSuccessChancePct === 'function' ? getCookingSuccessChancePct(fTier, state.skills?.cooking?.level || 1, (portEst.owned ? 8 : 0) + (fTier >= 2 ? 12 : 0) + optRelicCook + optRaceFishCook + optAnglersT4Cook) : 80;
   const regionalBenchmarks = {
     riftwayStalls: { reach: 'riftway', stallTier, estateOwned: riftBuff.owned, goldPerHr: riftGoldHr, secondariesPerHr: riftSecHr, nicheCatalystsPerHr: nicheCatalystsHr, fenceMarksPerHr: Math.round(stealsHr * Math.min(0.92, 0.45 + (shipBon.xpAndDustMult || 1.0) * 0.10) * (1 + stallDbl)) },
     weaponStoneNode: { reach: wepReach, skill: wepSkill, tier: maxWepT, estateOwned: wepEst.owned, weaponStonesPerHr: wepStonesHr },
@@ -7754,11 +7837,11 @@ function manageHansEventAlerts(action, rawInput) {
   };
 
   const getEquippedFoodStock = () => {
-    const ft = Math.max(1, Math.min(7, state.bank?.equippedFoodTier || 5));
-    const vaultCnt = (state.bank?.vaultItems || []).filter(v => v && v.kind === 'cooked_food' && (v.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0);
-    const bankCnt = Math.max(vaultCnt, state.bank?.cookedFood?.[ft - 1] || 0);
-    const bagCnt = (state.bagSlots || []).filter(s => s && s.kind === 'cooked_food' && (s.tier || 1) === ft).reduce((a, b) => a + (b.count || 1), 0);
-    return { tier: ft, stock: bankCnt + bagCnt };
+    const rawFt = typeof state.bank?.equippedFoodTier === 'number' ? state.bank.equippedFoodTier : 5;
+    if (rawFt <= 0) return { tier: 0, stock: 0 };
+    const ft = Math.max(1, Math.min(7, rawFt));
+    const beltCnt = Math.max(0, Number(state.beltFoodStock?.[ft] || 0));
+    return { tier: ft, stock: beltCnt };
   };
 
   const fireAlertNotification = (title, messageText) => {
@@ -8984,7 +9067,6 @@ function consumeBagFoodOrPotion(idx) {
     const perkFoodMult = Number.isFinite(tel.stonePerksTel?.foodHealMult) ? tel.stonePerksTel.foodHealMult : 1.0;
     const isSpiced = Boolean(item.spiced);
     const healAmt = Math.round((fObj.heal || 120) * (isSpiced ? 1.25 : 1.0) * (isFallowGod ? 1.08 : 1.0) * (tel.wsActiveId === 'mara' ? 1.12 : 1.0) * perkFoodMult);
-    if (state.bank) state.bank.equippedFoodTier = ft;
 
     const savedFood = Math.random() < freeSipChance;
     if (!savedFood) {
@@ -9009,7 +9091,7 @@ function consumeBagFoodOrPotion(idx) {
     if (typeof window.syncActiveStyleLoadoutSnapshot === 'function') window.syncActiveStyleLoadoutSnapshot();
     if (typeof refreshBagEncumbranceState === 'function') refreshBagEncumbranceState();
     if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
-    showToast(`🍖 Ate ${isSpiced ? 'Spiced ' : ''}${fObj.cookedName} from Bag (+${healAmt} HP • Auto-Eat: T${ft}${savedFood ? ' • ✨ Free Sip' : ''})!`, 'border-emerald-500');
+    showToast(`🍖 Ate ${isSpiced ? 'Spiced ' : ''}${fObj.cookedName} from Bag (+${healAmt} HP${savedFood ? ' • ✨ Free Sip' : ''})!`, 'border-emerald-500');
     updateHud();
     renderActiveTab();
     return true;
@@ -9031,11 +9113,6 @@ function consumeBagFoodOrPotion(idx) {
       if (curCnt > 1) item.count = curCnt - 1;
       else state.bagSlots[idx] = null;
     }
-    if (Array.isArray(state.beltSlots) && !state.beltSlots.includes(rec.id)) {
-      const emptyBeltIdx = state.beltSlots.findIndex(b => !b);
-      if (emptyBeltIdx !== -1) state.beltSlots[emptyBeltIdx] = rec.id;
-    }
-
     if (rec.id === 'superPrayer' || rec.instantEffect) {
       if (!state.combat) state.combat = { hp: 100, maxHp: 100, prayer: 0, maxPrayer: 99 };
       const rawMaxPry = Number(state.combat.maxPrayer);
@@ -9598,12 +9675,6 @@ function drawCircularMinimapCanvas(mmCanvas) {
     mctx.beginPath(); mctx.arc(cPos.x, cPos.y, (lay.marketRingR || 18.5) * scaleX, 0, Math.PI * 2); mctx.fillStyle = '#4f473b'; mctx.fill();
     mctx.lineWidth = 2.2; mctx.strokeStyle = '#090806'; mctx.stroke(); mctx.lineWidth = 1.3; mctx.strokeStyle = '#facc15'; mctx.stroke();
 
-    const agiObs = lay.agilityCourse?.obstacles;
-    if (Array.isArray(agiObs) && agiObs.length > 0) {
-      mctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; mctx.lineWidth = 1.15; mctx.beginPath();
-      agiObs.forEach((ob, i) => { const op = toMm(ob.gx, ob.gy); if (i === 0) mctx.moveTo(op.x, op.y); else mctx.lineTo(op.x, op.y); });
-      mctx.closePath(); mctx.stroke();
-    }
     (lay.landmarks || []).forEach(lm => {
       if (lm.kind === 'arena_gate' || lm.sectorHall || (lm.wTiles && lm.dTiles)) return;
       const p = toMm(lm.gx, lm.gy); mctx.fillStyle = '#090806'; mctx.fillRect(p.x - 3.1, p.y - 3.1, 6.2, 6.2);
@@ -9639,7 +9710,7 @@ function drawCircularMinimapCanvas(mmCanvas) {
       const wp = toMm(ws.gx, ws.gy); if (wp.x >= -6 && wp.x <= 146 && wp.y >= -6 && wp.y <= 146) { mctx.fillStyle = '#38bdf8'; mctx.fillRect(wp.x - 2.2, wp.y - 2.2, 4.4, 4.4); }
     });
     (state.abyssalGates?.active || []).forEach(gt => { const gp = toMm(gt.gx, gt.gy); if (gp.x >= -6 && gp.x <= 146 && gp.y >= -6 && gp.y <= 146) { mctx.fillStyle = '#e879f9'; mctx.beginPath(); mctx.arc(gp.x, gp.y, 4.2, 0, Math.PI * 2); mctx.fill(); } });
-  } else if (sMode === 'guild' && state.stage.guildId === 'dark_brethren') {
+  } else if (sMode === 'crypt' || (sMode === 'guild' && state.stage.guildId === 'dark_brethren')) {
     const tl = toMm(2.5, 2.5), br = toMm(33.5, 17.5), alt = toMm(18.0, 5.8), st = toMm(10.5, 14.5);
     mctx.fillStyle = '#1c0f13'; mctx.strokeStyle = '#ef4444'; mctx.lineWidth = 2.0; mctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y); mctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
     const pShrines = typeof window.getDarkBrethrenPrinceShrines === 'function' ? window.getDarkBrethrenPrinceShrines() : [];
@@ -9679,12 +9750,6 @@ function drawCircularMinimapCanvas(mmCanvas) {
         mctx.fillStyle = b.col || '#38bdf8'; mctx.fillRect(p.x - 2.2, p.y - 2.2, 4.4, 4.4);
       }
     });
-    const reachObs = rLayout?.rooftops?.obstacles;
-    if (Array.isArray(reachObs) && reachObs.length > 0) {
-      mctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; mctx.lineWidth = 1.1; mctx.beginPath();
-      reachObs.forEach((ob, i) => { const op = toMm(ob.gx, ob.gy); if (i === 0) mctx.moveTo(op.x, op.y); else mctx.lineTo(op.x, op.y); });
-      mctx.closePath(); mctx.stroke();
-    }
     HOME_NODES.forEach(n => { const p = toMm(n.gx, n.gy), isSel = state.stage.focusedNodeId && n.id === state.stage.focusedNodeId; mctx.fillStyle = '#090806'; mctx.fillRect(p.x - 3.0, p.y - 3.0, 6.0, 6.0); mctx.fillStyle = n.id === 'house' ? '#00ff80' : (isSel ? '#38bdf8' : '#ffff00'); mctx.fillRect(p.x - 2.2, p.y - 2.2, 4.4, 4.4); });
   } else if (sMode === 'monster') {
     if ((state.stage.tier ?? 0) === 0) {
@@ -9777,9 +9842,9 @@ function scoreWikiArticlesForSearch(rawQuery) {
     pet: 'pet_menagerie_codex',
     pets: 'pet_menagerie_codex',
     imp: 'pet_menagerie_codex',
-    shrine: 'wayshrines_and_covenants_codex',
-    wayshrine: 'wayshrines_and_covenants_codex',
-    wayshrines: 'wayshrines_and_covenants_codex',
+    shrine: 'wayshrines_codex',
+    wayshrine: 'wayshrines_codex',
+    wayshrines: 'wayshrines_codex',
     covenant: 'wayshrines_and_covenants_codex',
     covenants: 'wayshrines_and_covenants_codex',
     map: 'crucible_world_atlas',
@@ -10082,8 +10147,8 @@ async function syncRuneStoneDiscordTelemetry(includeWiki = false) {
           }
         }
       }
-      if (!delivered && isLocalDev) {
-        const lResp = await fetch('http://127.0.0.1:18991/discord/ingest', {
+      if (!delivered && isLocalDev && window.RS_LOCAL_DAEMON_BASE) {
+        const lResp = await fetch(String(window.RS_LOCAL_DAEMON_BASE).replace(/\/+$/, '') + '/discord/ingest', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         }).catch(() => null);
         if (lResp && lResp.ok) delivered = true;
@@ -10764,15 +10829,29 @@ function bindUniversalItemContextMenuListeners() {
   document.addEventListener('pointermove', (e) => {
     ptrX = e.clientX; ptrY = e.clientY;
     const tooltip = document.getElementById('osrsHoverTooltip');
+    const osrsReadout = document.getElementById('osrsStageHoverReadout');
     const inStage = e.target?.closest?.('#stageCanvasWrap');
     if (inStage && !e.target?.closest?.('button, #osrsContextMenu')) {
       const stHit = resolveStageInteractiveEntity(e.clientX, e.clientY);
       window._rsHoveredNpcId = stHit?.npcId || '';
       inStage.style.cursor = stHit ? 'pointer' : 'crosshair';
-      if (stHit) { placeAndShowTip(stHit.title, stHit.desc, null, true); return; }
-      if (tooltip && tooltip._isStageTip) { tooltip._isStageTip = false; tooltip.classList.add('hidden'); return; }
+      if (tooltip && tooltip._isStageTip) { tooltip._isStageTip = false; tooltip.classList.add('hidden'); }
+      if (osrsReadout) {
+        if (stHit && stHit.title) {
+          osrsReadout.textContent = String(stHit.title);
+          osrsReadout.classList.remove('hidden');
+        } else {
+          osrsReadout.textContent = '';
+          osrsReadout.classList.add('hidden');
+        }
+      }
+      return;
     } else {
       window._rsHoveredNpcId = '';
+      if (osrsReadout && !osrsReadout.classList.contains('hidden')) {
+        osrsReadout.textContent = '';
+        osrsReadout.classList.add('hidden');
+      }
     }
     if (tooltip && !tooltip.classList.contains('hidden')) {
       const vw = window.innerWidth || 800, vh = window.innerHeight || 600, w = tooltip.offsetWidth || 220, h = tooltip.offsetHeight || 64;
@@ -11257,7 +11336,15 @@ function renderMapEstatesSubTab() {
           <button onclick="travelMapQuickTarget('reach', '${est.id}')" class="ink-btn px-3 py-1.5 text-[10.5px] font-bold">🏘️ Travel to ${est.reachName}</button>
         </div>
       </div>
-      ${isOwned ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      ${isOwned ? `<div class="flex flex-wrap items-center gap-2 text-[10px] mono text-[#c9bfa9] bg-[#18140f] border border-[#2d261c] px-2.5 py-1.5 rounded-sm">
+        <span class="font-bold uppercase text-[#f3ead8]">Passive Cycles:</span>
+        <span>🌿 Greenhouse <strong class="osrs-text-green">${Math.min(18, Math.floor(state.homesteadState?.greenhouseTimerSec || 0))}s/18s</strong></span>
+        <span>•</span>
+        <span>🪤 Traplines <strong class="osrs-text-yellow">${Math.min(24, Math.floor(state.homesteadState?.trapTimerSec || 0))}s/24s</strong></span>
+        <span>•</span>
+        <span>🧭 Expeditions <strong class="${(state.homesteadState?.outpostsUnlocked || []).some(Boolean) ? 'text-sky-300' : 'text-[#8c816f]'}">${(state.homesteadState?.outpostsUnlocked || []).some(Boolean) ? `${Math.min(30, Math.floor(state.homesteadState?.expeditionTimerSec || 0))}s/30s` : 'Locked'}</strong></span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         <div class="ink-card p-2.5 space-y-2">
           <div class="flex items-center justify-between"><span class="font-extrabold uppercase text-[#f3ead8]">📦 Estate Harvest Crate (${crateTotal}/60)</span><button onclick="collectEstateCrateToBank('${est.id}')" class="ink-btn px-2.5 py-1 text-[10px] font-bold ${crateTotal > 0 ? 'tab-active osrs-text-green' : 'opacity-50'}">🏦 Deposit All to Bank</button></div>
           <div class="w-full h-2 bg-black border border-[#3d352a] rounded-sm overflow-hidden"><div class="h-full bg-emerald-500" style="width:${cratePct}%"></div></div>
@@ -11272,14 +11359,133 @@ function renderMapEstatesSubTab() {
   </div>`;
 }
 
+function mountPlayerCardHeroPreview() {
+  const cnv = document.getElementById('playerCardHeroCanvas');
+  const box = document.getElementById('playerCardHeroBox');
+  if (!cnv || !box) return;
+  if (!Number.isFinite(window._pcHeroYaw)) window._pcHeroYaw = 0.25;
+  const drawHeroFrame = () => {
+    const targetCnv = document.getElementById('playerCardHeroCanvas');
+    if (!targetCnv) return;
+    const ctx = targetCnv.getContext('2d');
+    if (!ctx) return;
+    const api = window.RS25D, mp = window.RS25D_MAP, rig = window.RS25D_RIG;
+    if (!api || !api.isReady || !api.isReady() || api._contextLost || !api.renderer || !api.scene || !api.heroGroup || typeof THREE === 'undefined') return;
+    const srcEl = api.renderer.domElement;
+    if (!srcEl) return;
+    const size = new THREE.Vector2();
+    api.renderer.getSize(size);
+    const prevPr = api.renderer.getPixelRatio();
+    const prevBg = api.scene.background;
+    const prevMapVis = mp && mp.group ? mp.group.visible : true;
+    const prevRotY = rig?.hero?.root ? rig.hero.root.rotation.y : api.heroGroup.rotation.y;
+    const prevHeroPos = api.heroGroup.position.clone();
+    const prevHeroVis = api.heroGroup.visible;
+    const prevCam = api.camera;
+    const prevFog = api.scene.fog;
+    const prevShadow = api.renderer.shadowMap ? api.renderer.shadowMap.autoUpdate : false;
+    try {
+      const pCam = new THREE.PerspectiveCamera(28, 1, 0.1, 40);
+      pCam.position.set(0, 0.78, 2.75);
+      pCam.lookAt(0, 0.52, 0);
+      if (mp && mp.group) mp.group.visible = false;
+      api.heroGroup.visible = true;
+      api.heroGroup.position.set(0, 0, 0);
+      if (rig?.hero?.root) rig.hero.root.rotation.y = window._pcHeroYaw;
+      else api.heroGroup.rotation.y = window._pcHeroYaw;
+      api.scene.fog = null;
+      api.scene.background = new THREE.Color(0x14110c);
+      if (api.renderer.shadowMap) api.renderer.shadowMap.autoUpdate = false;
+      api.renderer.setPixelRatio(1);
+      api.renderer.setSize(192, 192, false);
+      api.renderer.render(api.scene, pCam);
+      ctx.clearRect(0, 0, targetCnv.width, targetCnv.height);
+      ctx.drawImage(srcEl, 0, 0, targetCnv.width, targetCnv.height);
+    } catch (err) {
+      console.warn('[PlayerCardHeroPreview] render skipped:', err?.message || err);
+    } finally {
+      api.scene.fog = prevFog;
+      api.scene.background = prevBg;
+      if (mp && mp.group) mp.group.visible = prevMapVis;
+      api.heroGroup.visible = prevHeroVis;
+      api.heroGroup.position.copy(prevHeroPos);
+      if (rig?.hero?.root) rig.hero.root.rotation.y = prevRotY;
+      else api.heroGroup.rotation.y = prevRotY;
+      if (api.renderer.shadowMap) api.renderer.shadowMap.autoUpdate = prevShadow;
+      api.camera = prevCam;
+      api.renderer.setPixelRatio(prevPr);
+      api.renderer.setSize(Math.max(1, size.x), Math.max(1, size.y), false);
+    }
+  };
+  window._drawPlayerCardHeroPreview = drawHeroFrame;
+  if (!box._pcSpinBound) {
+    box._pcSpinBound = true;
+    let dragging = false, lastX = 0;
+    box.addEventListener('pointerdown', (e) => {
+      dragging = true; lastX = e.clientX;
+      if (typeof box.setPointerCapture === 'function') {
+        try { box.setPointerCapture(e.pointerId); } catch (capErr) { console.warn('[PlayerCardHeroPreview] pointer capture unavailable:', capErr?.message || capErr); }
+      }
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX; lastX = e.clientX;
+      window._pcHeroYaw = (window._pcHeroYaw || 0) + dx * 0.018;
+      drawHeroFrame();
+    });
+    const endDrag = () => { dragging = false; };
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+  }
+  if (!window._pcArrowSpinBound) {
+    window._pcArrowSpinBound = true;
+    window.addEventListener('keydown', (e) => {
+      const m = document.getElementById('playerCardModal');
+      if (!m || m.classList.contains('hidden')) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowLeft') { window._pcHeroYaw = (window._pcHeroYaw || 0) - 0.16; window._drawPlayerCardHeroPreview?.(); }
+      else if (e.key === 'ArrowRight') { window._pcHeroYaw = (window._pcHeroYaw || 0) + 0.16; window._drawPlayerCardHeroPreview?.(); }
+    });
+  }
+  requestAnimationFrame(drawHeroFrame);
+}
+
 function setBagEquipSubView(modeKey) {
+  const safeMode = ['bag', 'gear', 'prayers', 'belt'].includes(modeKey) ? modeKey : 'bag';
   if (state.classicUiMode && !state.classicViewportTab) {
-    state.classicBagSubView = ['bag', 'gear', 'prayers'].includes(modeKey) ? modeKey : 'bag';
+    state.classicBagSubView = safeMode;
   } else {
-    state.bagMobileSubView = ['bag', 'gear', 'prayers'].includes(modeKey) ? modeKey : 'bag';
-    if (modeKey === 'gear' || modeKey === 'prayers') state.bagEquipPane = modeKey;
+    state.bagMobileSubView = safeMode;
+  }
+  if (safeMode === 'gear' || safeMode === 'prayers' || safeMode === 'belt') {
+    state.bagSidePane = safeMode;
+    state.bagEquipPane = safeMode;
   }
   renderActiveTab();
+  setTimeout(() => {
+    const targetEl = document.getElementById('rsBagSecTitle_' + safeMode);
+    if (!targetEl) return;
+    const scrollHost = targetEl.closest('#tabContentArea, .overflow-y-auto');
+    if (scrollHost && scrollHost !== targetEl) {
+      const hostRect = scrollHost.getBoundingClientRect();
+      const elRect = targetEl.getBoundingClientRect();
+      const offsetTop = elRect.top - hostRect.top + scrollHost.scrollTop - 52;
+      scrollHost.scrollTo({ top: Math.max(0, offsetTop), behavior: 'smooth' });
+    } else {
+      targetEl.style.scrollMarginTop = '52px';
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    const prevBg = targetEl.style.backgroundColor;
+    const prevShadow = targetEl.style.boxShadow;
+    targetEl.style.backgroundColor = 'rgba(212, 175, 55, 0.38)';
+    targetEl.style.boxShadow = '0 0 0 2px rgba(255, 232, 77, 0.78)';
+    if (window._rsBagSecFlashTimer) clearTimeout(window._rsBagSecFlashTimer);
+    window._rsBagSecFlashTimer = setTimeout(() => {
+      targetEl.style.backgroundColor = prevBg || '';
+      targetEl.style.boxShadow = prevShadow || '';
+    }, 1600);
+  }, 50);
 }
 
 function computeMarketOfferTaxBreakdown(unitPriceRaw, fairPriceRaw, isVoidCosmetic, hasHalfTax, qtyRaw, orderSide) {
@@ -11519,15 +11725,25 @@ function resolveStageInteractiveEntity(clientX, clientY) {
       return { title: `👟 ${ob.lbl}`, desc: !state.stage.onRooftop ? 'Calderon Rooftop Course Start' : '', run: () => (!state.stage.onRooftop ? window.startReachRooftopAutoLaps(false) : window.queueWalkToOverworldInteractive(ob.gx, ob.gy, 'rooftop_obs', allowIdx, { autoChain: true, keepAutoLap: state.stage.rooftopAutoLap })) };
     }
     const lms = window.CALDERON_CAPITAL_LAYOUT?.landmarks || [];
-    const rt = lms.find(l => l.kind === 'roulette_table' && hit(l.gx, l.gy, 42, 1.25, 12, 1.3));
-    if (rt) return { title: `🎡 Play ${rt.shortLbl || rt.lbl}`, desc: '', run: () => window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1) };
+    const seatLm = lms.find(l => l.kind === 'lodge_seat' && hit(l.gx, l.gy, 40, 1.15, 12, 1.2));
+    if (seatLm) return { title: seatLm.optLbl || `Sit at ${seatLm.lbl || 'Seat'}`, desc: '', run: () => window.queueWalkToOverworldInteractive(seatLm.gx, seatLm.gy, 'sit_lodge_seat', seatLm.id, { gx: seatLm.gx, gy: seatLm.gy, faceYaw: seatLm.faceYaw || 0, seatType: seatLm.seatType || 'chair', lbl: seatLm.lbl || 'Bar Stool' }) };
+    const hitTbl = (l, hw, hz, hy = 1.25) => typeof window.hitTestStageEntity3D === 'function' && window.hitTestStageEntity3D(clientX, clientY, l.gx, l.gy, hw, hy, 2, hz);
+    const rt = lms.find(l => l.kind === 'roulette_table' && hitTbl(l, 1.95, 1.15, 1.25));
+    if (rt) return { title: `Play ${rt.shortLbl || rt.lbl}`, desc: '', run: () => window.queueWalkToOverworldInteractive(rt.gx, +(rt.gy + 1.15).toFixed(2), 'open_roulette', rt.tableId || 1) };
+    const bjLm = lms.find(l => l.kind === 'blackjack_table' && hitTbl(l, 1.55, 1.00, 1.20));
+    if (bjLm) return { title: `Play ${bjLm.shortLbl || bjLm.lbl}`, desc: '', run: () => window.queueWalkToOverworldInteractive(bjLm.gx, +(bjLm.gy + 1.15).toFixed(2), 'open_blackjack', bjLm.tableId || 1) };
+    const pkLm = lms.find(l => l.kind === 'poker_table' && hitTbl(l, 1.35, 1.05, 1.20));
+    if (pkLm) return { title: `Play ${pkLm.shortLbl || pkLm.lbl}`, desc: '', run: () => window.queueWalkToOverworldInteractive(pkLm.gx, +(pkLm.gy + 1.15).toFixed(2), 'open_poker', pkLm.tableId || 1) };
     const cryptLm = lms.find(l => l.kind === 'crypt_stairs' && hit(l.gx, l.gy, 44, 1.35, 12, 2.0));
     if (cryptLm) return { title: 'Descend Basilica Crypt Stairs', desc: 'Dark Brethren Sanctuary & 16 Prince Shrines', run: () => window.queueWalkToOverworldInteractive(cryptLm.gx, cryptLm.gy + 1.0, 'enter_basilica_crypt', 'dark_brethren', {}) };
-    const lm = lms.find(l => !l.walkIn && l.kind !== 'roulette_table' && hit(l.gx, l.gy, l.kind === 'reach_gate' ? 54 : 46, l.kind === 'reach_gate' ? 2.3 : 1.65, 14, l.kind === 'sewer_grate' ? 0.35 : 2.2));
-    if (lm) return { title: String(lm.optLbl || lm.shortLbl || lm.lbl || 'Landmark'), desc: lm.kind === 'ge' ? 'Market Offer Book & Bank Ring' : (lm.kind === 'dungeon_gate' ? 'Dungeon Contracts (Floors 1–99)' : ''), run: () => {
+    const lm = lms.find(l => !l.walkIn && l.kind !== 'roulette_table' && l.kind !== 'blackjack_table' && l.kind !== 'poker_table' && l.kind !== 'lodge_seat' && l.kind !== 'crypt_stairs' && hit(l.gx, l.gy, l.kind === 'reach_gate' ? 54 : (l.kind === 'sewer_grate' ? 62 : 46), l.kind === 'reach_gate' ? 2.3 : (l.kind === 'sewer_grate' ? 1.95 : 1.65), l.kind === 'sewer_grate' ? 28 : 14, l.kind === 'sewer_grate' ? 0.95 : 2.2));
+    if (lm) return { title: String(lm.optLbl || lm.shortLbl || lm.lbl || (lm.kind === 'sewer_grate' ? 'Enter Under-Sewers (Fl. 0)' : 'Landmark')), desc: lm.kind === 'ge' ? 'Market Offer Book & Bank Ring' : (lm.kind === 'dungeon_gate' ? 'Dungeon Contracts (Floors 1–99)' : ''), run: () => {
       if (lm.kind === 'colosseum_stairs') triggerContextPortal('colosseum_stairs', lm.id, lm.gx, lm.gy);
       else if (lm.kind === 'ge') window.queueWalkToOverworldInteractive(lm.gx, lm.gy + 1.6, 'open_ge', lm.id);
       else if (lm.kind === 'bank') window.queueWalkToOverworldInteractive(lm.gx, lm.gy + 1.2, 'open_bank', lm.id);
+      else if (lm.kind === 'wayshrine') window.queueWalkToOverworldInteractive(lm.gx, lm.gy + 1.2, 'open_wayshrine', lm.id);
+      else if (lm.kind === 'arena_gate') window.queueWalkToOverworldInteractive(lm.gx - 1.4, lm.gy + 0.8, 'enter_colosseum', lm.id);
+      else if (lm.kind === 'guild_hall' || lm.kind === 'clan_citadel') window.queueWalkToOverworldInteractive(lm.gx, lm.gy + 1.2, 'enter_guild', lm.guildId || lm.id);
       else if (lm.kind === 'dungeon_gate') window.queueWalkToOverworldInteractive(lm.gx, lm.gy + 1.2, 'open_threshold', lm.id);
       else if (lm.kind === 'sewer_grate') window.queueWalkToOverworldInteractive(lm.gx, lm.gy, 'enter_sewers', lm.id);
       else if (lm.kind === 'reach_gate') window.queueWalkToOverworldInteractive(lm.gx, lm.gy, 'enter_wilds', lm.cardinal || 'S', { spawnX: lm.wildsX, spawnY: lm.wildsY });
@@ -11543,11 +11759,6 @@ function resolveStageInteractiveEntity(clientX, clientY) {
     if (ws) return { title: `Attune ${ws.name || 'Dawn Wayshrine'}`, desc: '', run: () => window.queueWalkToOverworldInteractive(ws.gx, ws.gy + 1.4, 'open_wayshrine', ws.id) };
   } else if (m === 'home' || m === 'town' || m === 'town_idle_skip') {
     const rId = state.stage.estateBiome || state.identity?.biome || 'whitecrag', rl = window.syncReachStationLayout?.(rId);
-    const rObs = rl?.rooftops?.obstacles || [], allowIdx = state.stage.onRooftop ? Math.max(0, Math.min(rObs.length - 1, state.stage.rooftopStep || 0)) : 0;
-    const ob = rObs[allowIdx];
-    if (ob && hit(ob.gx, ob.gy, 40, 1.2, 12, (ob.elevY || 0) + 1.8)) {
-      return { title: `👟 ${ob.lbl}`, desc: !state.stage.onRooftop ? `${rl?.rooftops?.name || 'Rooftop Course'} Start` : '', run: () => (!state.stage.onRooftop ? window.startReachRooftopAutoLaps(false) : window.queueWalkToOverworldInteractive(ob.gx, ob.gy, 'rooftop_obs', allowIdx, { autoChain: true, keepAutoLap: state.stage.rooftopAutoLap })) };
-    }
     const art = (rl?.portals || []).find(p => p.kind === 'artisan_station' && hit(p.gx, p.gy, 42, 1.3, 12, 1.4));
     if (art) return { title: `⚒️ Use ${art.shortLbl || art.lbl}`, desc: art.lbl, run: () => window.openArtisanStationFromWorld?.(art.id, art.gx, art.gy, art.lbl || art.shortLbl, false) };
     const prt = (rl?.portals || []).find(p => !p.walkIn && p.kind !== 'guild_hall' && p.kind !== 'artisan_station' && hit(p.gx, p.gy, 50, 2.0, 12, 2.4));
@@ -11597,139 +11808,242 @@ function resolveStageInteractiveEntity(clientX, clientY) {
 }
 
 function getCustomComicEmblemDataUrl(rawGlyph) {
-  const glyph = String(rawGlyph || '').trim(); if (!glyph) return ''; if (!window._rsComicEmblemCacheV4) window._rsComicEmblemCacheV4 = {};
-  const cps = [...glyph].map(c => c.codePointAt(0)).filter(cp => cp !== 0xfe0f && cp !== 0x200d); const cpKey = cps.map(c => c.toString(16)).join('-'); if (!cpKey) return '';
-  if (window._rsComicEmblemCacheV4[cpKey]) return window._rsComicEmblemCacheV4[cpKey]; const cp0 = cps[0] || 0x2726, cp1 = cps[1] || 0;
-  let h = 2166136261; for (let i = 0; i < cpKey.length; i++) h = Math.imul(h ^ cpKey.charCodeAt(i), 16777619); const hv = h >>> 0, cnv = document.createElement('canvas'); cnv.width = 64; cnv.height = 64;
-  const g = cnv.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
-  const poly = (pts, fill, stroke = '#07050a', lw = 4.8) => {
-    g.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.closePath();
-    if (stroke && lw > 0) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
-    if (fill) {
-      g.fillStyle = fill; g.fill();
-      if (stroke && lw >= 3.5) {
-        g.save(); g.clip(); g.shadowColor = 'transparent';
-        g.fillStyle = 'rgba(255,248,225,0.22)'; g.fillRect(0, 0, 64, 28);
-        g.fillStyle = 'rgba(7,5,10,0.24)'; g.fillRect(0, 42, 64, 22);
-        g.restore();
-        g.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.closePath();
-        g.strokeStyle = stroke; g.lineWidth = Math.max(2.2, lw * 0.55); g.stroke();
-      }
-    }
+  const g = String(rawGlyph || '').trim();
+  if (!g) return '';
+  if (!window._rsComicEmblemCache) window._rsComicEmblemCache = Object.create(null);
+  const norm = g.replace(/\uFE0F/g, '');
+  if (window._rsComicEmblemCache[norm]) return window._rsComicEmblemCache[norm];
+
+  const I = '#0c090d';
+  const wrap = (inner, bg = '') => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">${bg}${inner}</svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   };
-  const disc = (cx, cy, r, fill, stroke = '#07050a', lw = 4.8) => {
-    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
-    if (stroke && lw > 0) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
-    if (fill) {
-      g.fillStyle = fill; g.fill();
-      if (stroke && lw >= 3.5 && r >= 8) {
-        g.save(); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(255,250,232,0.34)';
-        g.beginPath(); g.arc(cx - r * 0.28, cy - r * 0.28, r * 0.34, 0, Math.PI * 2); g.fill(); g.restore();
-      }
-    }
+  const badge = (c1, c2, shape = 'oct') => {
+    if (shape === 'dia') return `<polygon points="16,1.5 30.5,16 16,30.5 1.5,16" fill="${c1}" stroke="${I}" stroke-width="2" stroke-linejoin="miter"/><polygon points="16,4 28,16 16,16 4,16" fill="${c2}" opacity="0.62"/>`;
+    if (shape === 'hex') return `<polygon points="16,1.5 29,9 29,23 16,30.5 3,23 3,9" fill="${c1}" stroke="${I}" stroke-width="2" stroke-linejoin="miter"/><polygon points="16,4 27,10 16,15 5,10" fill="${c2}" opacity="0.58"/>`;
+    return `<polygon points="9,1.5 23,1.5 30.5,9 30.5,23 23,30.5 9,30.5 1.5,23 1.5,9" fill="${c1}" stroke="${I}" stroke-width="2" stroke-linejoin="miter"/><polygon points="9,4 23,4 28,9 16,15.5 4,9" fill="${c2}" opacity="0.55"/>`;
   };
-  const line = (x0, y0, x1, y1, stroke = '#07050a', lw = 3.8) => {
-    g.strokeStyle = stroke; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+
+  const ART = {
+    '⚔': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M5,27 L25,5 M27,27 L7,5" stroke="${I}" stroke-width="8"/><path d="M5,27 L25,5 M27,27 L7,5" stroke="#f8fafc" stroke-width="3.6"/><path d="M5,20 L12,27 M27,20 L20,27" stroke="${I}" stroke-width="6.5"/><path d="M5,20 L12,27 M27,20 L20,27" stroke="#facc15" stroke-width="3"/></g>`,
+    '🗡': () => `<g stroke-linejoin="round"><path d="M27,4 L12,19 L14,22 L28,6 Z" fill="#f8fafc" stroke="${I}" stroke-width="2.4"/><path d="M7,16 L16,25" stroke="${I}" stroke-width="5.5" stroke-linecap="round"/><path d="M7,16 L16,25" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/><path d="M11,21 L5,27" stroke="#d97706" stroke-width="4.2" stroke-linecap="round"/></g>`,
+    '🏹': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M10,3 Q27,16 10,29" fill="none" stroke="${I}" stroke-width="7"/><path d="M10,3 Q27,16 10,29" fill="none" stroke="#f59e0b" stroke-width="3.2"/><line x1="10" y1="4" x2="10" y2="28" stroke="#f8fafc" stroke-width="2"/><line x1="4" y1="24" x2="26" y2="6" stroke="${I}" stroke-width="5"/><line x1="4" y1="24" x2="26" y2="6" stroke="#f8fafc" stroke-width="2.2"/><polygon points="29,3 20,5 25,12" fill="#ef4444" stroke="${I}" stroke-width="1.8"/></g>`,
+    '🎯': () => `<g stroke="${I}" stroke-width="2"><circle cx="16" cy="16" r="13.5" fill="#ef4444"/><circle cx="16" cy="16" r="8.5" fill="#f8fafc"/><circle cx="16" cy="16" r="4" fill="#ef4444"/></g>`,
+    '🔮': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><circle cx="16" cy="14" r="11" fill="#a855f7"/><path d="M10,9 A7,7 0 0,1 18,6" fill="none" stroke="#f3e8ff" stroke-width="3" stroke-linecap="round"/><rect x="8" y="24" width="16" height="5.5" rx="2" fill="#facc15"/></g>`,
+    '🪄': () => `<g stroke-linecap="round"><line x1="5" y1="27" x2="22" y2="10" stroke="${I}" stroke-width="7.5"/><line x1="5" y1="27" x2="22" y2="10" stroke="#f59e0b" stroke-width="3.5"/><polygon points="22,2 24.5,7.5 30,10 24.5,12.5 22,18 19.5,12.5 14,10 19.5,7.5" fill="#ffe84d" stroke="${I}" stroke-width="1.8" stroke-linejoin="round"/></g>`,
+    '🛡': () => `<g stroke="${I}" stroke-width="2.4" stroke-linejoin="round"><path d="M16,2 L28,6 L26,18 Q24,26 16,30 Q8,26 6,18 L4,6 Z" fill="#94a3b8"/><path d="M16,2 L28,6 L26,18 Q24,26 16,30 Z" fill="#475569" stroke="none"/><path d="M16,5 L24,8 L23,17 Q21,23 16,26 Q11,23 9,17 L8,8 Z" fill="#facc15" stroke="none"/><path d="M16,2 L28,6 L26,18 Q24,26 16,30 Q8,26 6,18 L4,6 Z" fill="none" stroke="${I}" stroke-width="2.2"/></g>`,
+    '🪓': () => `<g stroke-linejoin="round"><line x1="7" y1="28" x2="22" y2="6" stroke="${I}" stroke-width="7" stroke-linecap="round"/><line x1="7" y1="28" x2="22" y2="6" stroke="#d97706" stroke-width="3.4" stroke-linecap="round"/><path d="M12,4 Q26,2 30,14 L18,17 Q14,10 12,4 Z" fill="#f1f5f9" stroke="${I}" stroke-width="2.2"/></g>`,
+    '💀': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M16,2 C7,2 4,8 4,14 C4,19 7,22 10,23 L10,29 L22,29 L22,23 C25,22 28,19 28,14 C28,8 25,2 16,2 Z" fill="#f5edd6"/><circle cx="11.5" cy="14" r="3.2" fill="${I}" stroke="none"/><circle cx="20.5" cy="14" r="3.2" fill="${I}" stroke="none"/><path d="M16,18 L14,22 L18,22 Z" fill="${I}" stroke="none"/></g>`,
+    '🩸': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M16,2 C23,12 27,17 27,21 A11,11 0 0,1 5,21 C5,17 9,12 16,2 Z" fill="#ef4444"/><path d="M11,20 A5,5 0 0,1 14,13" fill="none" stroke="#fecaca" stroke-width="2.8" stroke-linecap="round"/></g>`,
+    '⚡': () => `<polygon points="19,1 5,18 15,18 11,31 27,13 17,13" fill="#fde047" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🔥': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M16,2 C21,9 27,12 27,20 A11,11 0 0,1 5,20 C5,14 9,11 11,8 C11,12 13,13 14,11 C15,7 15,4 16,2 Z" fill="#f97316"/><path d="M16,12 C19,16 22,18 22,22 A6,6 0 0,1 10,22 C10,18 13,15 16,12 Z" fill="#fde047" stroke="none"/></g>`,
+    '❄': () => `<g stroke-linecap="round"><g stroke="${I}" stroke-width="6.5"><line x1="16" y1="3" x2="16" y2="29"/><line x1="4.7" y1="9.5" x2="27.3" y2="22.5"/><line x1="27.3" y1="9.5" x2="4.7" y2="22.5"/></g><g stroke="#7dd3fc" stroke-width="3"><line x1="16" y1="3" x2="16" y2="29"/><line x1="4.7" y1="9.5" x2="27.3" y2="22.5"/><line x1="27.3" y1="9.5" x2="4.7" y2="22.5"/></g><circle cx="16" cy="16" r="3" fill="#f0f9ff" stroke="none"/></g>`,
+    '👑': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="3,26 4,8 11,15 16,5 21,15 28,8 29,26" fill="#facc15"/><rect x="3" y="22" width="26" height="5" rx="1" fill="#ef4444" stroke="none"/><rect x="3" y="22" width="26" height="5" rx="1" fill="none" stroke="${I}" stroke-width="2"/></g>`,
+    '🎒': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M11,8 L11,4 Q16,1 21,4 L21,8" fill="none" stroke="#f59e0b" stroke-width="3.5"/><rect x="5" y="7" width="22" height="22" rx="5" fill="#d97706"/><path d="M5,14 Q16,19 27,14" fill="none" stroke="${I}" stroke-width="2.2"/><rect x="13" y="14" width="6" height="5" rx="1" fill="#fde047"/></g>`,
+    '🏦': () => `<g stroke="${I}" stroke-width="2" stroke-linejoin="round"><polygon points="2,13 16,3 30,13" fill="#facc15"/><rect x="5" y="13" width="5" height="12" fill="#f5edd6"/><rect x="13.5" y="13" width="5" height="12" fill="#f5edd6"/><rect x="22" y="13" width="5" height="12" fill="#f5edd6"/><rect x="2" y="24" width="28" height="5" rx="1" fill="#facc15"/></g>`,
+    '🪙': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="13" fill="#facc15"/><circle cx="16" cy="16" r="8" fill="#d97706" stroke="none"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fef9c3" stroke-width="1.8"/></g>`,
+    '💰': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M11,4 L21,4 L19,10 L13,10 Z" fill="#facc15"/><path d="M13,10 C6,13 4,21 7,27 C9,29 23,29 25,27 C28,21 26,13 19,10 Z" fill="#eab308"/><circle cx="16" cy="20" r="4.5" fill="#fef08a" stroke="none"/></g>`,
+    '💎': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="16,3 29,12 16,29 3,12" fill="#38bdf8"/><polygon points="16,3 29,12 16,13 3,12" fill="#bae6fd" stroke="none"/><polygon points="16,13 29,12 16,29" fill="#0284c7" stroke="none"/><polygon points="16,3 29,12 16,29 3,12" fill="none" stroke="${I}" stroke-width="2.2"/></g>`,
+    '🧪': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M12,3 L20,3 L20,10 L27,25 Q27,29 23,29 L9,29 Q5,29 5,25 L12,10 Z" fill="#e2e8f0"/><path d="M9.5,17 L22.5,17 L26,25 Q26,28 23,28 L9,28 Q6,28 6,25 Z" fill="#22c55e" stroke="none"/><rect x="10" y="2" width="12" height="4" rx="1" fill="#f59e0b"/></g>`,
+    '🙏': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="16,2 25,16 16,30 7,16" fill="#fde047"/><polygon points="16,7 21,16 16,25 11,16" fill="#fffbeb" stroke="none"/></g>`,
+    '✨': () => `<polygon points="16,1 20,12 31,16 20,20 16,31 12,20 1,16 12,12" fill="#fde047" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '⭐': () => `<polygon points="16,2 20.5,11 30.5,12 22.8,19 25,29.5 16,24 7,29.5 9.2,19 1.5,12 11.5,11" fill="#facc15" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🐾': () => `<g stroke="${I}" stroke-width="2" fill="#fde047"><circle cx="8" cy="13" r="3.6"/><circle cx="16" cy="7.5" r="3.8"/><circle cx="24" cy="13" r="3.6"/><ellipse cx="16" cy="22" rx="7.5" ry="6"/></g>`,
+    '🔒': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M9,14 L9,9 A7,7 0 0,1 23,9 L23,14" fill="none" stroke="#e2e8f0" stroke-width="4"/><rect x="5" y="13" width="22" height="16" rx="3" fill="#facc15"/><circle cx="16" cy="21" r="3" fill="${I}" stroke="none"/></g>`,
+    '🛠': () => `<g stroke-linejoin="round"><line x1="6" y1="27" x2="23" y2="10" stroke="${I}" stroke-width="7.5" stroke-linecap="round"/><line x1="6" y1="27" x2="23" y2="10" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round"/><path d="M16,4 L28,16 L24,20 L12,8 Z" fill="#e2e8f0" stroke="${I}" stroke-width="2.2"/></g>`,
+    '⚙': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="10.5" fill="#cbd5e1"/><g stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"><line x1="16" y1="2.5" x2="16" y2="29.5"/><line x1="2.5" y1="16" x2="29.5" y2="16"/><line x1="6.5" y1="6.5" x2="25.5" y2="25.5"/><line x1="25.5" y1="6.5" x2="6.5" y2="25.5"/></g><circle cx="16" cy="16" r="9.5" fill="#e2e8f0" stroke="${I}" stroke-width="1.8"/><circle cx="16" cy="16" r="4.5" fill="#f59e0b" stroke="${I}" stroke-width="1.8"/></g>`,
+    '⚠': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="16,3 30,28 2,28" fill="#facc15"/><rect x="14" y="10.5" width="4" height="9" rx="1" fill="${I}" stroke="none"/><circle cx="16" cy="23.5" r="2.2" fill="${I}" stroke="none"/></g>`,
+    '✅': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><circle cx="16" cy="16" r="13" fill="#22c55e"/><polyline points="9,16.5 14,22 23,10.5" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/></g>`,
+    '📖': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,6 Q9,4 16,8 Q23,4 30,6 L30,26 Q23,24 16,28 Q9,24 2,26 Z" fill="#fef3c7"/><line x1="16" y1="8" x2="16" y2="28" stroke="${I}" stroke-width="2.4"/><path d="M2,6 Q9,4 16,8 L16,12 Q9,8 2,10 Z" fill="#ef4444" stroke="none"/></g>`,
+    '🗺': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="2,6 11,3 21,7 30,4 30,26 21,29 11,25 2,28" fill="#fef3c7"/><polygon points="11,3 21,7 21,29 11,25" fill="#fde68a" stroke="none"/><circle cx="16" cy="16" r="4.5" fill="#ef4444"/></g>`,
+    '🏡': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="6" y="14" width="20" height="15" rx="1" fill="#fef3c7"/><polygon points="2,15 16,3 30,15" fill="#ef4444"/><rect x="13" y="20" width="6" height="9" fill="#92400e"/></g>`,
+    '📊': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="2.5" y="16" width="7.5" height="13" rx="1" fill="#ef4444"/><rect x="12.25" y="9.5" width="7.5" height="19.5" rx="1" fill="#facc15"/><rect x="22" y="3" width="7.5" height="26" rx="1" fill="#22c55e"/></g>`,
+    '🗑': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="6" width="22" height="5" rx="1" fill="#e2e8f0"/><polygon points="7,11 25,11 23,29 9,29" fill="#94a3b8"/></g>`,
+    '💾': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="4,3 24,3 28,7 28,29 4,29" fill="#3b82f6"/><rect x="9" y="3" width="12" height="8.5" fill="#f8fafc"/><rect x="8" y="17" width="16" height="12" fill="#facc15"/></g>`,
+    '👤': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><circle cx="16" cy="9.5" r="6.5" fill="#fde68a"/><path d="M4,29 Q4,18 16,18 Q28,18 28,29 Z" fill="#38bdf8"/></g>`,
+    '💬': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M3,5 L29,5 L29,22 L14,22 L7,29 L7,22 L3,22 Z" fill="#f8fafc"/><line x1="8" y1="11" x2="24" y2="11" stroke="${I}" stroke-width="3" stroke-linecap="round"/><line x1="8" y1="16.5" x2="19" y2="16.5" stroke="${I}" stroke-width="3" stroke-linecap="round"/></g>`,
+    '🧭': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><circle cx="16" cy="16" r="13" fill="#fef3c7"/><polygon points="16,5 21,16 16,27 11,16" fill="#ef4444"/><polygon points="16,16 21,16 16,27 11,16" fill="#475569" stroke="none"/></g>`,
+    '🗿': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M10,3 L22,3 L24,13 L22,29 L10,29 L8,13 Z" fill="#94a3b8"/><rect x="11" y="11" width="4" height="3" fill="${I}" stroke="none"/><rect x="17" y="11" width="4" height="3" fill="${I}" stroke="none"/></g>`,
+    '🐟': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="3,16 11,9 11,23" fill="#0ea5e9"/><ellipse cx="19" cy="16" rx="10" ry="7.5" fill="#38bdf8"/><circle cx="23.5" cy="14" r="1.8" fill="${I}" stroke="none"/></g>`,
+    '🍖': () => `<g stroke-linejoin="round"><line x1="6" y1="26" x2="26" y2="6" stroke="${I}" stroke-width="8" stroke-linecap="round"/><line x1="6" y1="26" x2="26" y2="6" stroke="#f5edd6" stroke-width="4" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="9" ry="6.5" transform="rotate(-45 16 16)" fill="#b45309" stroke="${I}" stroke-width="2.2"/></g>`,
+    '🌿': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M6,27 Q14,15 26,6" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round"/><path d="M13,18 Q5,16 6,8 Q14,9 13,18 Z" fill="#4ade80"/><path d="M17,13 Q26,11 26,20 Q18,20 17,13 Z" fill="#22c55e"/></g>`,
+    '🔴': () => `<circle cx="16" cy="16" r="12" fill="#ef4444" stroke="${I}" stroke-width="2.4"/><path d="M10,12 A6,6 0 0,1 16,7" fill="none" stroke="#fecaca" stroke-width="2.8" stroke-linecap="round"/>`,
+    '⬜': () => `<rect x="4" y="4" width="24" height="24" rx="3" fill="#f5f5f4" stroke="${I}" stroke-width="2.4"/>`,
+    '➕': () => `<polygon points="12,4 20,4 20,12 28,12 28,20 20,20 20,28 12,28 12,20 4,20 4,12 12,12" fill="#22c55e" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🦶': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M13,5 L21,5 L21,21 Q21,27 14,27 L10,27 Q7,27 7,23 Q7,20 11,19 L13,19 Z" fill="#facc15"/></g>`,
+    '👣': () => `<g stroke="${I}" stroke-width="2" stroke-linejoin="round"><ellipse cx="10.5" cy="13" rx="4.5" ry="7" fill="#fef3c7"/><ellipse cx="21.5" cy="19" rx="4.5" ry="7" fill="#facc15"/></g>`,
+    '📜': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="6" y="6" width="20" height="20" rx="1" fill="#fef3c7"/><rect x="4" y="3" width="24" height="5" rx="2" fill="#facc15"/><rect x="4" y="24" width="24" height="5" rx="2" fill="#facc15"/><circle cx="20" cy="19" r="4" fill="#ef4444" stroke="${I}" stroke-width="1.8"/></g>`,
+    '⚖': () => `<g stroke-linecap="round" stroke-linejoin="round"><line x1="16" y1="5" x2="16" y2="27" stroke="${I}" stroke-width="6.5"/><line x1="5" y1="9" x2="27" y2="9" stroke="${I}" stroke-width="6"/><line x1="16" y1="5" x2="16" y2="27" stroke="#facc15" stroke-width="3"/><line x1="5" y1="9" x2="27" y2="9" stroke="#fde047" stroke-width="3"/><rect x="8" y="25" width="16" height="4" rx="1" fill="#f59e0b" stroke="${I}" stroke-width="1.8"/><polygon points="2,18 11,18 9,23 4,23" fill="#ef4444" stroke="${I}" stroke-width="1.8"/><polygon points="21,18 30,18 28,23 23,23" fill="#38bdf8" stroke="${I}" stroke-width="1.8"/></g>`,
+    '🏰': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="3,29 3,10 8,10 8,4 13,4 13,10 19,10 19,4 24,4 24,10 29,10 29,29" fill="#e2e8f0"/><rect x="12" y="19" width="8" height="10" rx="2" fill="#ef4444"/></g>`,
+    '🏆': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M6,5 L26,5 L24,16 Q21,21 16,22 Q11,21 8,16 Z" fill="#facc15"/><path d="M6,7 L2,9 Q2,15 7,15 M26,7 L30,9 Q30,15 25,15" fill="none" stroke="#facc15" stroke-width="3.2" stroke-linecap="round"/><rect x="13" y="21" width="6" height="5" fill="#f59e0b"/><rect x="8" y="25" width="16" height="4.5" rx="1" fill="#f59e0b"/></g>`,
+    '📈': () => `<g stroke-linecap="round" stroke-linejoin="round"><polyline points="4,24 12,15 17,19 26,8" fill="none" stroke="${I}" stroke-width="7.5"/><polyline points="4,24 12,15 17,19 26,8" fill="none" stroke="#4ade80" stroke-width="3.8"/><polygon points="29,4 20,7 26,14" fill="#4ade80" stroke="${I}" stroke-width="1.8"/></g>`,
+    '🤝': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="2,14 11,8 19,15 11,23" fill="#facc15"/><polygon points="30,14 21,8 13,15 21,23" fill="#fb923c"/></g>`,
+    '⏳': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="7,6 25,6 17,16 25,26 7,26 15,16" fill="#fef3c7"/><polygon points="10,25 22,25 16,18" fill="#f59e0b" stroke="none"/><rect x="5" y="3" width="22" height="4" rx="1" fill="#facc15"/><rect x="5" y="25" width="22" height="4" rx="1" fill="#facc15"/></g>`,
+    '🌐': () => `<g stroke="${I}" stroke-width="2"><circle cx="16" cy="16" r="13" fill="#38bdf8"/><ellipse cx="16" cy="16" rx="5.5" ry="12.5" fill="none" stroke="#e0f2fe" stroke-width="2"/><line x1="3.5" y1="16" x2="28.5" y2="16" stroke="#e0f2fe" stroke-width="2"/></g>`,
+    '🐍': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M6,25 C14,25 12,17 20,17 C26,17 26,9 18,9 L11,9" fill="none" stroke="${I}" stroke-width="9"/><path d="M6,25 C14,25 12,17 20,17 C26,17 26,9 18,9 L11,9" fill="none" stroke="#84cc16" stroke-width="4.8"/><circle cx="11" cy="9" r="2" fill="#ef4444"/></g>`,
+    '☣': () => `<g stroke="${I}" stroke-width="2"><circle cx="16" cy="16" r="13" fill="#a3e635"/><circle cx="16" cy="10" r="4.5" fill="${I}"/><circle cx="10.5" cy="19.5" r="4.5" fill="${I}"/><circle cx="21.5" cy="19.5" r="4.5" fill="${I}"/><circle cx="16" cy="16" r="3" fill="#a3e635" stroke="none"/></g>`,
+    '🖤': () => `<path d="M16,28 C6,20 3,14 3,10 A6.5,6.5 0 0,1 16,9 A6.5,6.5 0 0,1 29,10 C29,14 26,20 16,28 Z" fill="#475569" stroke="${I}" stroke-width="2.4" stroke-linejoin="round"/>`,
+    '🌺': () => `<g stroke="${I}" stroke-width="2" fill="#fb7185"><circle cx="16" cy="8" r="5"/><circle cx="24" cy="14" r="5"/><circle cx="21" cy="23" r="5"/><circle cx="11" cy="23" r="5"/><circle cx="8" cy="14" r="5"/><circle cx="16" cy="16" r="4" fill="#fde047"/></g>`,
+    '🌫': () => `<g stroke="${I}" stroke-width="2"><rect x="4" y="7" width="24" height="5.5" rx="2.7" fill="#e2e8f0"/><rect x="2" y="14" width="24" height="5.5" rx="2.7" fill="#cbd5e1"/><rect x="6" y="21" width="24" height="5.5" rx="2.7" fill="#94a3b8"/></g>`,
+    '💧': () => `<path d="M16,2 C23,12 27,17 27,21 A11,11 0 0,1 5,21 C5,17 9,12 16,2 Z" fill="#38bdf8" stroke="${I}" stroke-width="2.2"/><path d="M11,20 A5,5 0 0,1 14,13" fill="none" stroke="#e0f2fe" stroke-width="2.8" stroke-linecap="round"/>`,
+    '🔨': () => `<g stroke-linejoin="round"><line x1="6" y1="27" x2="22" y2="11" stroke="${I}" stroke-width="7.5" stroke-linecap="round"/><line x1="6" y1="27" x2="22" y2="11" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round"/><polygon points="12,5 25,3 29,12 18,16" fill="#e2e8f0" stroke="${I}" stroke-width="2.2"/></g>`,
+    '⛓': () => `<g stroke-linecap="round"><rect x="3" y="10" width="15" height="12" rx="6" fill="none" stroke="${I}" stroke-width="7"/><rect x="14" y="10" width="15" height="12" rx="6" fill="none" stroke="${I}" stroke-width="7"/><rect x="3" y="10" width="15" height="12" rx="6" fill="none" stroke="#e2e8f0" stroke-width="3.2"/><rect x="14" y="10" width="15" height="12" rx="6" fill="none" stroke="#94a3b8" stroke-width="3.2"/></g>`,
+    '☄': () => `<g stroke="${I}" stroke-width="2" stroke-linejoin="round"><polygon points="29,3 14,22 8,16" fill="#f97316"/><polygon points="26,6 15,19 11,15" fill="#fde047" stroke="none"/><circle cx="11" cy="21" r="7.5" fill="#ef4444"/></g>`,
+    '🌌': () => `<g stroke="${I}" stroke-width="2" stroke-linejoin="round"><polygon points="16,2 20,12 30,16 20,20 16,30 12,20 2,16 12,12" fill="#c084fc"/><circle cx="16" cy="16" r="4" fill="#f3e8ff" stroke="none"/></g>`,
+    '🔱': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M16,3 L16,29 M7,6 L7,13 Q7,19 16,19 Q25,19 25,13 L25,6" fill="none" stroke="${I}" stroke-width="7"/><path d="M16,3 L16,29 M7,6 L7,13 Q7,19 16,19 Q25,19 25,13 L25,6" fill="none" stroke="#facc15" stroke-width="3.4"/></g>`,
+    '🔔': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M16,3 C10,3 8,8 8,14 L5,23 L27,23 L24,14 C24,8 22,3 16,3 Z" fill="#facc15"/><circle cx="16" cy="25.5" r="3.5" fill="#f59e0b"/></g>`,
+    '💣': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="14.5" cy="18.5" r="10.5" fill="#334155"/><path d="M21,10 L26,5" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/><circle cx="27" cy="4.5" r="3.5" fill="#fde047" stroke="${I}" stroke-width="1.6"/></g>`,
+    '💢': () => `<polygon points="16,2 19.5,11 29,8 23,16 29,24 19.5,21 16,30 12.5,21 3,24 9,16 3,8 12.5,11" fill="#ef4444" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🎵': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M15,24 L15,5 L26,3 L26,9 L15,11" fill="none" stroke="${I}" stroke-width="7"/><path d="M15,24 L15,5 L26,3 L26,9 L15,11" fill="none" stroke="#facc15" stroke-width="3.4"/><circle cx="11.5" cy="24" r="5" fill="#facc15" stroke="${I}" stroke-width="2.2"/></g>`,
+    '🔋': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="11" y="2.5" width="10" height="4" rx="1" fill="#cbd5e1"/><rect x="6" y="6" width="20" height="23" rx="3" fill="#334155"/><rect x="9.5" y="10" width="13" height="15" rx="1" fill="#22c55e" stroke="none"/></g>`,
+    '🐉': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M5,24 L9,10 L18,6 L27,13 L25,20 L16,23 Z" fill="#ef4444"/><polygon points="10,11 5,4 14,8" fill="#facc15"/><circle cx="19" cy="13" r="2.2" fill="#fde047" stroke="none"/></g>`,
+    '📯': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="4,15 19,10 28,5 28,27 19,22 4,17" fill="#facc15"/><line x1="19" y1="10" x2="19" y2="22" stroke="${I}" stroke-width="2"/></g>`,
+    '⚜': () => `<path d="M16,2 C20,9 21,14 16,19 C22,12 29,13 28,19 C25,22 20,21 19,26 L19,29 L13,29 L13,26 C12,21 7,22 4,19 C3,13 10,12 16,19 C11,14 12,9 16,2 Z" fill="#facc15" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🧿': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="13" fill="#2563eb"/><circle cx="16" cy="16" r="8" fill="#f0f9ff"/><circle cx="16" cy="16" r="4" fill="#0ea5e9"/></g>`,
+    '☯': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="13" fill="#f5edd6"/><path d="M16,3 A13,13 0 0,1 16,29 A6.5,6.5 0 0,1 16,16 A6.5,6.5 0 0,0 16,3 Z" fill="#18181b"/><circle cx="16" cy="9.5" r="2.2" fill="#18181b" stroke="none"/><circle cx="16" cy="22.5" r="2.2" fill="#f5edd6" stroke="none"/></g>`,
+    '🔇': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="4,11 11,11 18,5 18,27 11,21 4,21" fill="#94a3b8"/><path d="M22,11 L29,21 M29,11 L22,21" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/></g>`,
+    '🔄': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M8,16 A8,8 0 0,1 23,11 M24,16 A8,8 0 0,1 9,21" fill="none" stroke="${I}" stroke-width="7.5"/><path d="M8,16 A8,8 0 0,1 23,11 M24,16 A8,8 0 0,1 9,21" fill="none" stroke="#38bdf8" stroke-width="3.6"/><polygon points="26,5 25,14 17,11" fill="#38bdf8" stroke="${I}" stroke-width="1.6"/><polygon points="6,27 7,18 15,21" fill="#38bdf8" stroke="${I}" stroke-width="1.6"/></g>`,
+    '🌊': () => `<path d="M2,18 Q9,6 16,15 Q23,6 30,17 L30,27 L2,27 Z" fill="#38bdf8" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/><path d="M6,16 Q10,11 15,15" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/>`,
+    '⚰': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="10,2 22,2 26,11 21,30 11,30 6,11" fill="#78350f"/><path d="M16,8 L16,23 M11,13 L21,13" stroke="#facc15" stroke-width="3" stroke-linecap="round"/></g>`,
+    '🌑': () => `<circle cx="16" cy="16" r="12.5" fill="#334155" stroke="${I}" stroke-width="2.4"/><circle cx="12.5" cy="12.5" r="3" fill="#475569" stroke="none"/>`,
+    '🦇': () => `<polygon points="1,11 10,8 13,14 16,10 19,14 22,8 31,11 25,22 20,18 16,24 12,18 7,22" fill="#475569" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🌀': () => `<g fill="none" stroke-linecap="round"><path d="M16,16 A3,3 0 0,1 20,13 A6,6 0 0,1 14,22 A10,10 0 0,1 24,10" stroke="${I}" stroke-width="7.2"/><path d="M16,16 A3,3 0 0,1 20,13 A6,6 0 0,1 14,22 A10,10 0 0,1 24,10" stroke="#a5b4fc" stroke-width="3.6"/></g>`,
+    '🌘': () => `<path d="M22,4 A12.5,12.5 0 1,0 22,28 A8.5,11 0 1,1 22,4 Z" fill="#fde047" stroke="${I}" stroke-width="2.2" stroke-linejoin="round"/>`,
+    '🧊': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="#38bdf8"/><polygon points="16,2 28,9 16,16 4,9" fill="#bae6fd" stroke="none"/><polygon points="16,16 28,9 28,23 16,30" fill="#0284c7" stroke="none"/><polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="none" stroke="${I}" stroke-width="2.2"/></g>`,
+    '🥩': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M5,14 C5,7 14,5 21,7 C28,9 28,20 22,25 C15,29 5,24 5,14 Z" fill="#ef4444"/><ellipse cx="14" cy="14" rx="4" ry="3" fill="#fef3c7" stroke="${I}" stroke-width="1.8"/></g>`,
+    '💚': () => `<path d="M16,28 C6,20 3,14 3,10 A6.5,6.5 0 0,1 16,9 A6.5,6.5 0 0,1 29,10 C29,14 26,20 16,28 Z" fill="#22c55e" stroke="${I}" stroke-width="2.4" stroke-linejoin="round"/>`,
+    '🧲': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M6,5 L12.5,5 L12.5,17 Q16,21 19.5,17 L19.5,5 L26,5 L26,18 Q26,28 16,28 Q6,28 6,18 Z" fill="#ef4444"/><rect x="6" y="5" width="6.5" height="6" fill="#e2e8f0"/><rect x="19.5" y="5" width="6.5" height="6" fill="#e2e8f0"/></g>`,
+    '❤‍🔥': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M16,28 C6,20 3,14 3,10 A6.5,6.5 0 0,1 16,9 A6.5,6.5 0 0,1 29,10 C29,14 26,20 16,28 Z" fill="#ef4444"/><polygon points="16,9 20,16 16,24 12,16" fill="#fde047" stroke="none"/></g>`,
+    '☠': () => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M5,5 L27,27 M27,5 L5,27" stroke="${I}" stroke-width="7.5"/><path d="M5,5 L27,27 M27,5 L5,27" stroke="#f5edd6" stroke-width="3.6"/><path d="M16,4 C9,4 8,9 8,14 C8,18 10,20 12,21 L12,24 L20,24 L20,21 C22,20 24,18 24,14 C24,9 23,4 16,4 Z" fill="#f5edd6" stroke="${I}" stroke-width="2"/><circle cx="13" cy="13.5" r="2.2" fill="${I}"/><circle cx="19" cy="13.5" r="2.2" fill="${I}"/></g>`,
+    '👟': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><path d="M4,9 L14,9 L17,16 L28,18 Q29,25 26,25 L4,25 Z" fill="#d97706"/><rect x="4" y="22" width="24" height="4" rx="1" fill="#fde047"/></g>`,
+    '🚪': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><rect x="6" y="3" width="20" height="26" rx="2" fill="#b45309"/><circle cx="21" cy="16.5" r="2.8" fill="#fde047" stroke="${I}" stroke-width="1.6"/></g>`,
+    '🪜': () => `<g stroke-linecap="round"><path d="M9,3 L9,29 M23,3 L23,29 M9,8 L23,8 M9,14 L23,14 M9,20 L23,20 M9,26 L23,26" stroke="${I}" stroke-width="6"/><path d="M9,3 L9,29 M23,3 L23,29 M9,8 L23,8 M9,14 L23,14 M9,20 L23,20 M9,26 L23,26" stroke="#f59e0b" stroke-width="2.8"/></g>`,
+    '🪲': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><ellipse cx="16" cy="17" rx="8.5" ry="11" fill="#84cc16"/><line x1="16" y1="8" x2="16" y2="27" stroke="${I}" stroke-width="2.4"/><path d="M7,12 L3,9 M25,12 L29,9 M7,20 L3,23 M25,20 L29,23" stroke="${I}" stroke-width="2.6" stroke-linecap="round"/></g>`,
+    '🧫': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="12.5" fill="#e2e8f0"/><circle cx="12" cy="14" r="4" fill="#4ade80" stroke="none"/><circle cx="20" cy="19" r="4.5" fill="#22c55e" stroke="none"/></g>`,
+    '📌': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="10,4 22,4 20,12 24,17 8,17 12,12" fill="#ef4444"/><line x1="16" y1="17" x2="16" y2="29" stroke="#e2e8f0" stroke-width="3.6" stroke-linecap="round"/></g>`,
+    '🧗': () => `<g stroke="${I}" stroke-width="2.2" stroke-linejoin="round"><polygon points="16,3 30,28 2,28" fill="#94a3b8"/><polygon points="16,3 22,14 10,14" fill="#f8fafc" stroke="none"/></g>`,
+    '🤪': () => `<g stroke="${I}" stroke-width="2.2"><circle cx="16" cy="16" r="13" fill="#facc15"/><circle cx="11" cy="12" r="3.2" fill="#ffffff"/><circle cx="11" cy="12" r="1.4" fill="${I}" stroke="none"/><circle cx="21" cy="13" r="2.6" fill="#ffffff"/><circle cx="21" cy="13" r="1.2" fill="${I}" stroke="none"/><path d="M9,20 Q16,26 23,20" fill="none" stroke="${I}" stroke-width="2.6" stroke-linecap="round"/></g>`
   };
-  g.shadowColor = '#050408'; g.shadowBlur = 0; g.shadowOffsetX = 2.0; g.shadowOffsetY = 2.2; if ([0x1f5fa, 0x1f9ed, 0x1f30d, 0x1f310, 0x1f4cd, 0x1f4cc, 0x1f52d].includes(cp0)) {
-    disc(32, 32, 24, '#134e4a'); disc(32, 32, 19, '#0f766e', '#facc15', 3.2); poly([[32, 7], [39, 27], [32, 32], [25, 27]], '#ef4444'); poly([[32, 57], [39, 37], [32, 32], [25, 37]], '#fef3c7');
-    poly([[7, 32], [27, 25], [32, 32], [27, 39]], '#facc15'); poly([[57, 32], [37, 25], [32, 32], [37, 39]], '#facc15'); disc(32, 32, 4.5, '#ffffff'); } else if (cp0 === 0x1f4d6) {
-    poly([[7, 16], [30, 20], [30, 52], [7, 48]], '#fef3c7'); poly([[57, 16], [34, 20], [34, 52], [57, 48]], '#fde68a');
-    poly([[29, 18], [35, 18], [35, 54], [29, 54]], '#92400e'); poly([[31, 44], [37, 44], [37, 59], [34, 55], [31, 59]], '#ef4444', '#09070b', 2.6);
-    [[13, 26, 25], [13, 34, 25], [13, 41, 23], [39, 26, 51], [39, 34, 51], [39, 41, 49]].forEach(([x0, y, x1]) => line(x0, y, x1, y, '#78350f', 3.0));
-  } else if ([0x1f4dc, 0x1f4c4, 0x1f4cb, 0x1f4c2, 0x1f4be, 0x270f].includes(cp0)) {
-    poly([[15, 12], [49, 12], [47, 52], [17, 52]], '#fde68a'); poly([[10, 9], [54, 9], [54, 17], [10, 17]], '#b45309'); poly([[10, 47], [54, 47], [54, 55], [10, 55]], '#b45309');
-    [23, 31, 39].forEach(y => line(22, y, 42, y, '#78350f', 3.0)); poly([[38, 46], [44, 46], [46, 58], [41, 54], [36, 58]], '#b91c1c', '#09070b', 2.4); disc(41, 44, 7.5, '#ef4444');
-  } else if ([0x1f392, 0x1f4e4, 0x1f4e5, 0x1f4e6, 0x1f6d2, 0x1f3fa, 0x1f5d1].includes(cp0)) {
-    poly([[24, 8], [40, 8], [43, 18], [21, 18]], '#78350f'); poly([[12, 22], [52, 22], [55, 53], [9, 53]], '#c26a27');
-    poly([[11, 18], [53, 18], [50, 35], [14, 35]], '#9a3412'); poly([[26, 29], [38, 29], [38, 41], [26, 41]], '#facc15'); poly([[29, 32], [35, 32], [35, 38], [29, 38]], '#78350f', null, 0); } else if (cp0 === 0x1f3e6) {
-    poly([[10, 24], [54, 24], [52, 54], [12, 54]], '#b45309'); poly([[8, 14], [56, 14], [56, 26], [8, 26]], '#d97706');
-    poly([[18, 14], [24, 14], [24, 54], [18, 54]], '#facc15'); poly([[40, 14], [46, 14], [46, 54], [40, 54]], '#facc15'); poly([[27, 21], [37, 21], [37, 33], [27, 33]], '#fef08a'); disc(32, 27, 2.5, '#09070b', null, 0);
-  } else if ([0x1f4ca, 0x1f4c8].includes(cp0)) {
-    poly([[9, 36], [21, 36], [21, 56], [9, 56]], '#38bdf8'); poly([[26, 24], [38, 24], [38, 56], [26, 56]], '#4ade80');
-    poly([[43, 12], [55, 12], [55, 56], [43, 56]], '#facc15'); poly([[20, 7], [23, 14], [30, 15], [24, 20], [26, 27], [20, 23], [14, 27], [16, 20], [10, 15], [17, 14]], '#fde047'); } else if (cp0 === 0x2696) {
-    poly([[29, 10], [35, 10], [35, 54], [29, 54]], '#facc15'); poly([[18, 51], [46, 51], [50, 57], [14, 57]], '#d97706');
-    poly([[9, 17], [55, 17], [55, 23], [9, 23]], '#fef08a'); line(15, 22, 15, 34, '#09070b', 3); line(49, 22, 49, 34, '#09070b', 3); disc(15, 39, 9, '#facc15'); disc(49, 39, 9, '#facc15'); } else if (cp0 === 0x1f3f0) {
-    poly([[14, 9], [50, 9], [50, 42], [32, 57], [14, 42]], '#dc2626'); poly([[14, 9], [22, 9], [22, 16], [28, 16], [28, 9], [36, 9], [36, 16], [42, 16], [42, 9], [50, 9], [50, 20], [14, 20]], '#b91c1c');
-    poly([[20, 20], [32, 32], [44, 20], [44, 28], [32, 40], [20, 28]], '#facc15'); disc(32, 46, 5, '#fef08a'); } else if (cp0 === 0x1f3db) {
-    poly([[7, 23], [32, 8], [57, 23]], '#facc15'); poly([[12, 21], [32, 11], [52, 21]], '#fef08a', null, 0); poly([[9, 49], [55, 49], [58, 56], [6, 56]], '#cbd5e1');
-    [16, 32, 48].forEach(x => poly([[x - 4, 23], [x + 4, 23], [x + 4, 49], [x - 4, 49]], '#f8fafc')); } else if ([0x1f3e0, 0x1f3e1, 0x1f3d8].includes(cp0)) {
-    poly([[42, 11], [49, 11], [49, 26], [42, 26]], '#78350f'); poly([[13, 29], [51, 29], [51, 55], [13, 55]], '#fde68a'); poly([[6, 31], [32, 9], [58, 31]], '#dc2626');
-    poly([[27, 38], [39, 38], [39, 55], [27, 55]], '#78350f'); poly([[17, 35], [24, 35], [24, 43], [17, 43]], '#38bdf8', '#09070b', 2.6); } else if ([0x26e9, 0x1f5ff, 0x26f0, 0x1f6aa].includes(cp0)) {
-    poly([[7, 13], [57, 13], [53, 21], [11, 21]], '#94a3b8'); poly([[14, 20], [22, 20], [22, 56], [14, 56]], '#64748b');
-    poly([[42, 20], [50, 20], [50, 56], [42, 56]], '#64748b'); poly([[32, 24], [40, 37], [32, 50], [24, 37]], '#38bdf8'); poly([[32, 28], [36, 37], [32, 44], [28, 37]], '#e0f2fe', null, 0);
-  } else if ([0x1f3c6, 0x1f3c5, 0x1f947, 0x1f948, 0x1f949, 0x1f451].includes(cp0)) {
-    const mCol = cp0 === 0x1f948 ? '#e2e8f0' : cp0 === 0x1f949 ? '#fb923c' : '#facc15'; if (cp0 === 0x1f451) { poly([[8, 49], [12, 18], [25, 31], [32, 12], [39, 31], [52, 18], [56, 49]], mCol); disc(32, 38, 5, '#ef4444'); }
-    else { disc(16, 23, 7, '#eab308'); disc(48, 23, 7, '#eab308'); poly([[16, 11], [48, 11], [42, 37], [22, 37]], mCol); poly([[28, 36], [36, 36], [36, 48], [28, 48]], '#eab308'); poly([[18, 47], [46, 47], [49, 55], [15, 55]], '#b45309'); }
-  } else if ([0x1f4ac, 0x1f4e1, 0x1f4e2, 0x1f4e3, 0x1f4e8, 0x1f514].includes(cp0)) {
-    if (cp0 === 0x1f514) { disc(32, 49, 6, '#fde047'); poly([[22, 16], [42, 16], [51, 45], [13, 45]], '#facc15'); }
-    else { poly([[8, 12], [56, 12], [56, 42], [31, 42], [16, 55], [19, 42], [8, 42]], '#fbbf24'); [21, 32, 43].forEach(x => disc(x, 27, 3.6, '#09070b', null, 0)); }
-  } else if ([0x2699, 0x1f529, 0x1f9f2, 0x1f916].includes(cp0)) {
-    if (cp0 === 0x1f916) { poly([[14, 16], [50, 16], [48, 50], [16, 50]], '#475569'); poly([[19, 25], [45, 25], [45, 36], [19, 36]], '#34d399'); disc(32, 11, 4, '#38bdf8'); }
-    else { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; disc(32 + Math.cos(a) * 19, 32 + Math.sin(a) * 19, 5.5, '#94a3b8'); } disc(32, 32, 17, '#cbd5e1'); disc(32, 32, 7.5, '#38bdf8'); }
-  } else if ([0x2694, 0x1f5e1, 0x1f93a, 0x1f531].includes(cp0)) {
-    poly([[11, 52], [49, 10], [55, 16], [17, 56]], '#f1f5f9'); poly([[12, 38], [27, 53], [23, 57], [8, 42]], '#facc15');
-    if (cp0 === 0x2694) { poly([[53, 52], [15, 10], [9, 16], [47, 56]], '#e2e8f0'); poly([[52, 38], [37, 53], [41, 57], [56, 42]], '#facc15'); disc(32, 33, 4.5, '#ef4444'); }
-  } else if ([0x1f6e1, 0x1f530, 0x1f94b].includes(cp0)) {
-    poly([[11, 11], [32, 7], [53, 11], [49, 39], [32, 57], [15, 39]], '#3b82f6'); poly([[32, 7], [53, 11], [49, 39], [32, 57]], '#2563eb'); poly([[24, 23], [32, 14], [40, 23], [32, 42]], '#fde047');
-  } else if ([0x1f3f9, 0x1f3af, 0x1f52b].includes(cp0)) {
-    if (cp0 === 0x1f3af) { disc(32, 32, 24, '#ef4444'); disc(32, 32, 15, '#ffffff'); disc(32, 32, 7, '#ef4444'); }
-    else { g.strokeStyle = '#09070b'; g.lineWidth = 9; g.beginPath(); g.arc(26, 32, 21, -1.22, 1.22); g.stroke(); g.strokeStyle = '#d97706'; g.lineWidth = 4.8; g.stroke(); line(17, 13, 17, 51, '#e7e5e4', 2.0); poly([[8, 32], [18, 28], [15, 39], [6, 40]], '#4ade80'); poly([[12, 33], [52, 18], [54, 23], [14, 38]], '#f8fafc'); poly([[47, 13], [59, 17], [51, 28]], '#e2e8f0'); }
-  } else if ([0x1f52e, 0x1fa84, 0x1f9ff].includes(cp0)) {
-    if (cp0 === 0x1fa84) { poly([[11, 53], [43, 21], [47, 25], [15, 57]], '#92400e'); poly([[46, 7], [50, 15], [58, 18], [50, 22], [46, 30], [42, 22], [34, 18], [42, 15]], '#fde047'); }
-    else { disc(32, 29, 20, '#a855f7'); disc(25, 22, 7, '#f3e8ff', null, 0); poly([[17, 48], [47, 48], [52, 56], [12, 56]], '#facc15'); }
-  } else if ([0x2728, 0x1f31f, 0x1f320, 0x1f4ab, 0x2726, 0x2605, 0x1f64f, 0x1f4ff, 0x269c, 0x262f].includes(cp0)) {
-    poly([[32, 6], [39, 24], [58, 32], [39, 40], [32, 58], [25, 40], [6, 32], [25, 24]], cp0 === 0x269c ? '#38bdf8' : '#fde047'); disc(32, 32, 5.5, '#ffffff', null, 0);
-  } else if ([0x26cf, 0x2692, 0x1f528, 0x1f6e0, 0x1fa93, 0x1fa9a, 0x1f9f0, 0x1f9f9].includes(cp0)) {
-    poly([[14, 53], [43, 18], [49, 23], [20, 57]], '#92400e'); if (cp0 === 0x26cf) poly([[12, 13], [37, 9], [56, 31], [48, 36], [35, 20], [15, 22]], '#cbd5e1');
-    else if (cp0 === 0x1fa93) { poly([[31, 9], [55, 17], [51, 41], [31, 29]], '#e2e8f0'); poly([[46, 15], [55, 17], [51, 41], [44, 36]], '#ffffff', null, 0); } else poly([[21, 9], [54, 20], [47, 36], [14, 24]], '#cbd5e1');
-  } else if ([0x1f3a3, 0x1f41f, 0x1f991, 0x2693, 0x26f5, 0x1f6a2, 0x1fa9d].includes(cp0)) {
-    if (cp0 === 0x2693) { line(32, 12, 32, 50, '#cbd5e1', 5.5); disc(32, 14, 5.5, '#facc15'); poly([[12, 36], [32, 54], [52, 36], [46, 33], [32, 45], [18, 33]], '#cbd5e1'); }
-    else if (cp0 === 0x26f5 || cp0 === 0x1f6a2) { poly([[9, 41], [55, 41], [46, 55], [18, 55]], '#92400e'); poly([[31, 9], [52, 37], [31, 37]], '#f8fafc'); poly([[27, 15], [12, 37], [27, 37]], '#fde68a'); }
-    else { poly([[8, 33], [28, 16], [47, 24], [57, 14], [55, 44], [46, 35], [28, 49]], '#38bdf8'); disc(20, 30, 3.5, '#ffffff', null, 0); } } else if ([0x1f356, 0x1f969, 0x1f9c2].includes(cp0)) {
-    poly([[42, 41], [56, 48], [52, 55], [38, 48]], '#f8fafc'); disc(55, 48, 5, '#f8fafc'); disc(51, 55, 5, '#f8fafc');
-    poly([[10, 26], [34, 11], [48, 27], [35, 47], [13, 42]], '#dc2626'); poly([[18, 22], [33, 15], [40, 24], [26, 32]], '#fb923c', null, 0); } else if ((cp0 >= 0x1f331 && cp0 <= 0x1f341) || cp0 === 0x1fabb) {
-    if (cp0 === 0x1f333) { poly([[26, 40], [38, 40], [38, 57], [26, 57]], '#78350f'); poly([[10, 43], [32, 8], [54, 43]], '#22c55e'); poly([[15, 29], [32, 6], [49, 29]], '#4ade80'); }
-    else { poly([[32, 55], [14, 34], [21, 13], [32, 28]], '#22c55e'); poly([[32, 55], [50, 34], [43, 13], [32, 28]], '#4ade80'); poly([[32, 46], [24, 20], [32, 7], [40, 20]], '#86efac'); }
-  } else if ([0x1f9ea, 0x2697, 0x1f9eb, 0x1f9ec].includes(cp0)) {
-    poly([[25, 8], [39, 8], [37, 18], [27, 18]], '#b45309'); poly([[24, 18], [40, 18], [53, 39], [46, 56], [18, 56], [11, 39]], '#e0f2fe');
-    poly([[15, 39], [49, 39], [45, 54], [19, 54]], cp0 === 0x2697 ? '#a855f7' : '#10b981'); disc(27, 46, 3.2, '#ffffff', null, 0);
-  } else if ([0x1f525, 0x2600, 0x1f30b, 0x2604, 0x1f4a5, 0x1f4a3, 0x1f9e8, 0x1f56f, 0x2668].includes(cp0)) {
-    if (cp0 === 0x2600) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; line(32, 32, 32 + Math.cos(a) * 25, 32 + Math.sin(a) * 25, '#f97316', 5); } disc(32, 32, 16, '#facc15'); }
-    else { poly([[32, 7], [51, 30], [46, 54], [18, 54], [13, 30]], '#f97316'); poly([[32, 21], [42, 36], [38, 53], [26, 53], [22, 36]], '#fde047'); }
-  } else if ([0x2744, 0x1f9ca, 0x1f4a7, 0x1f30a, 0x26c8, 0x1f329, 0x1f4a8].includes(cp0)) {
-    if (cp0 === 0x2744 || cp0 === 0x1f9ca) { for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; line(32 - Math.cos(a) * 22, 32 - Math.sin(a) * 22, 32 + Math.cos(a) * 22, 32 + Math.sin(a) * 22, '#7dd3fc', 5.5); } disc(32, 32, 6, '#ffffff'); }
-    else { poly([[32, 8], [50, 35], [42, 54], [22, 54], [14, 35]], '#38bdf8'); poly([[24, 34], [30, 20], [28, 44]], '#e0f2fe', null, 0); } } else if ([0x1f480, 0x2620, 0x1f9b4, 0x26b0, 0x1f608, 0x1f3f4].includes(cp0)) {
-    disc(32, 27, 18, cp0 === 0x1f608 ? '#ef4444' : '#f5f5f4'); poly([[21, 39], [43, 39], [40, 54], [24, 54]], cp0 === 0x1f608 ? '#ef4444' : '#f5f5f4');
-    disc(25, 27, 4.5, '#09070b', null, 0); disc(39, 27, 4.5, '#09070b', null, 0); line(28, 46, 28, 53, '#09070b', 2.5); line(36, 46, 36, 53, '#09070b', 2.5);
-  } else if ((cp0 >= 0x1f409 && cp0 <= 0x1f43e) || (cp0 >= 0x1f985 && cp0 <= 0x1f9a2) || [0x1f577, 0x1fab2].includes(cp0)) {
-    disc(32, 40, 12, '#f59e0b'); [[15, 24], [26, 16], [38, 16], [49, 24]].forEach(([x, y]) => disc(x, y, 5.8, '#fde047')); } else if ([0x1fa99, 0x1f4b0, 0x1f4b5].includes(cp0)) {
-    disc(32, 32, 22, '#facc15'); disc(32, 32, 15, '#fde047', '#b45309', 2.8); poly([[29, 21], [35, 21], [35, 43], [29, 43]], '#b45309', null, 0); } else if ([0x2764, 0x1f49a, 0x1f5a4, 0x1fa78, 0x1fac0].includes(cp0)) {
-    poly([[32, 55], [9, 32], [15, 13], [32, 22], [49, 13], [55, 32]], cp0 === 0x1f49a ? '#22c55e' : '#ef4444'); disc(22, 23, 4, '#fecaca', null, 0);
-  } else if ([0x1f3c3, 0x1f6b6, 0x1f45f, 0x1f97e, 0x1f462, 0x1f463, 0x1f9b6].includes(cp0)) {
-    poly([[18, 12], [35, 12], [36, 37], [55, 42], [55, 54], [15, 54]], '#38bdf8'); poly([[35, 19], [54, 11], [44, 30]], '#fde047'); } else if ([0x1f511, 0x1f5dd, 0x1f512, 0x1f513, 0x26d3, 0x1f517].includes(cp0)) {
-    if (cp0 === 0x1f512 || cp0 === 0x1f513) { g.strokeStyle = '#cbd5e1'; g.lineWidth = 6; g.beginPath(); g.arc(32, 24, 11, Math.PI, 0); g.stroke(); poly([[15, 25], [49, 25], [49, 54], [15, 54]], '#facc15'); disc(32, 39, 4.5, '#09070b', null, 0); }
-    else { disc(22, 23, 12, '#facc15'); disc(22, 23, 4.5, '#09070b', null, 0); poly([[30, 28], [55, 49], [49, 55], [25, 34]], '#facc15'); } } else if (cp0 === 0x1f3ad) {
-    poly([[12, 12], [52, 12], [49, 43], [32, 56], [15, 43]], '#c084fc'); poly([[32, 12], [52, 12], [49, 43], [32, 56]], '#7e22ce'); disc(23, 27, 4.5, '#09070b', null, 0); disc(41, 27, 4.5, '#09070b', null, 0); line(23, 41, 41, 41, '#09070b', 3.5);
-  } else if ([0x1f441, 0x1f50d, 0x1f50e, 0x1fa9e].includes(cp0)) {
-    poly([[7, 32], [23, 16], [41, 16], [57, 32], [41, 48], [23, 48]], '#f8fafc'); disc(32, 32, 10, '#a855f7'); disc(32, 32, 4.5, '#09070b', null, 0); disc(29, 29, 2.5, '#ffffff', null, 0);
-  } else if ([0x1f464, 0x1f465, 0x1f4aa, 0x270a, 0x1fa91, 0x1fa9c].includes(cp0)) {
-    if (cp0 === 0x1fa9c) { line(21, 9, 21, 55, '#b45309', 6); line(43, 9, 43, 55, '#b45309', 6); [19, 31, 43].forEach(y => line(21, y, 43, y, '#fde68a', 5)); }
-    else { disc(32, 20, 11, '#fde68a'); poly([[13, 54], [19, 34], [45, 34], [51, 54]], '#fb923c'); } } else if ([0x26a1, 0x1f50b, 0x1f50c].includes(cp0)) {
-    poly([[37, 7], [15, 35], [31, 35], [24, 57], [49, 28], [34, 28]], '#facc15'); } else if ([0x1f300, 0x1f30c, 0x1f573, 0x1f319].includes(cp0) || (cp0 >= 0x1f311 && cp0 <= 0x1f318)) {
-    disc(32, 32, 22, '#9333ea'); disc(32, 32, 13, '#c084fc'); disc(32, 32, 5.5, '#ffffff'); } else if ([0x1f48e, 0x1f4a0, 0x1f537, 0x1faa8].includes(cp0)) {
-    poly([[20, 11], [44, 11], [56, 27], [32, 55], [8, 27]], cp0 === 0x1faa8 ? '#a8a29e' : '#38bdf8'); poly([[23, 14], [41, 14], [48, 26], [32, 26]], '#e0f2fe', null, 0);
-  } else if ([0x1f504, 0x1f501, 0x267b, 0x27a1, 0x2795, 0x267e].includes(cp0)) {
-    if (cp0 === 0x2795) poly([[26, 10], [38, 10], [38, 26], [54, 26], [54, 38], [38, 38], [38, 54], [26, 54], [26, 38], [10, 38], [10, 26], [26, 26]], '#4ade80');
-    else poly([[10, 25], [35, 25], [35, 13], [56, 32], [35, 51], [35, 39], [10, 39]], '#38bdf8'); } else if (cp0 === 0x2705 || cp0 === 0x2713) {
-    poly([[10, 34], [25, 50], [55, 16], [47, 10], [25, 36], [17, 27]], '#22c55e'); } else if ([0x274c, 0x2715, 0x26d4, 0x1f6ab].includes(cp0)) {
-    poly([[16, 10], [32, 26], [48, 10], [54, 16], [38, 32], [54, 48], [48, 54], [32, 38], [16, 54], [10, 48], [26, 32], [10, 16]], '#ef4444'); } else if ([0x26a0, 0x1f6a7, 0x2623].includes(cp0)) {
-    poly([[32, 9], [57, 53], [7, 53]], '#facc15'); poly([[29, 24], [35, 24], [34, 40], [30, 40]], '#09070b', null, 0); disc(32, 47, 3, '#09070b', null, 0); } else {
-    const col = `hsl(${(hv + cp1 * 29) % 360},82%,58%)`; poly([[32, 8], [53, 22], [46, 53], [18, 53], [11, 22]], col); disc(32, 32, 8, '#fef9c3'); }
-  return (window._rsComicEmblemCacheV4[cpKey] = cnv.toDataURL('image/png'));
+
+  let url;
+  if (ART[norm]) {
+    url = wrap(ART[norm]());
+  } else {
+    let h = 0;
+    for (let i = 0; i < norm.length; i++) h = ((h * 31) + norm.charCodeAt(i)) >>> 0;
+    const pals = [
+      ['#471d1d', '#b91c1c', '#fca5a5'],
+      ['#3d311a', '#d4af37', '#fef08a'],
+      ['#1a3324', '#16a34a', '#86efac'],
+      ['#241d3d', '#7c3aed', '#d8b4fe'],
+      ['#222831', '#64748b', '#e2e8f0'],
+      ['#422414', '#ea580c', '#fed7aa']
+    ];
+    const [c0, c1, c2] = pals[h % pals.length];
+    const shp = h % 3 === 0 ? 'dia' : h % 3 === 1 ? 'hex' : 'oct';
+    const glyphMode = (h >>> 2) % 4;
+    let inner = '';
+    if (glyphMode === 0) inner = `<polygon points="16,7 22,16 16,25 10,16" fill="${c2}" stroke="${I}" stroke-width="1.8"/><polygon points="16,11 19,16 16,21 13,16" fill="${c0}"/>`;
+    else if (glyphMode === 1) inner = `<polygon points="16,7 24,21 8,21" fill="${c2}" stroke="${I}" stroke-width="1.8"/><rect x="14.5" y="13" width="3" height="6" fill="${I}"/>`;
+    else if (glyphMode === 2) inner = `<polygon points="13,7 19,7 19,13 25,13 25,19 19,19 19,25 13,25 13,19 7,19 7,13 13,13" fill="${c2}" stroke="${I}" stroke-width="1.8"/>`;
+    else inner = `<polygon points="9,11 23,11 16,24" fill="${c2}" stroke="${I}" stroke-width="1.8"/><line x1="16" y1="11" x2="16" y2="24" stroke="${I}" stroke-width="1.6"/>`;
+    url = wrap(badge(c0, c1, shp) + inner);
+  }
+  window._rsComicEmblemCache[norm] = url;
+  return url;
 }
 
-function upgradeDomEmojisToCustomEmblems() {}
+function upgradeDomEmojisToCustomEmblems() {
+  if (!document.body) return;
+  if (!document.getElementById('rsGbEmojiStyle')) {
+    const st = document.createElement('style');
+    st.id = 'rsGbEmojiStyle';
+    st.textContent = '.rs-gb-emoji{display:inline-block;width:1.18em;height:1.18em;vertical-align:-0.2em;object-fit:contain;pointer-events:none;margin:0 0.08em 0 0;user-select:none;}';
+    document.head.appendChild(st);
+  }
+  const EMOJI_RE = /(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*|[⚔🗡🏹🎯🔮🪄🛡🪓💀🩸⚡🔥❄👑⚜🎒🏦🪙💰💎🧪🙏✨⭐🐾🔒🛠⚙⚠✅📖🗺🏡📊🗑💾👤💬🧭🗿🐟🍖🌿🔴⬜➕👣])/gu;
+  const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'CODE', 'PRE', 'SVG', 'CANVAS', 'IMG']);
+
+  const convertRoot = (root) => {
+    if (!root || root.nodeType !== 1 && root.nodeType !== 3) return;
+    if (root.nodeType === 1) {
+      if (SKIP_TAGS.has(root.tagName) || root.hasAttribute?.('data-raw-emoji')) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentElement;
+          if (!p || SKIP_TAGS.has(p.tagName) || p.closest?.('[data-raw-emoji], script, style, textarea, select, code, pre, svg')) return NodeFilter.FILTER_REJECT;
+          EMOJI_RE.lastIndex = 0;
+          return EMOJI_RE.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        }
+      });
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) nodes.push(n);
+      for (let i = 0; i < nodes.length; i++) {
+        const tn = nodes[i];
+        const txt = tn.nodeValue || '';
+        EMOJI_RE.lastIndex = 0;
+        let last = 0, m;
+        const frag = document.createDocumentFragment();
+        while ((m = EMOJI_RE.exec(txt)) !== null) {
+          if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+          const glyph = m[0];
+          const src = getCustomComicEmblemDataUrl(glyph);
+          if (src) {
+            const img = document.createElement('img');
+            img.className = 'rs-gb-emoji';
+            img.src = src;
+            img.alt = glyph;
+            img.draggable = false;
+            frag.appendChild(img);
+          } else {
+            frag.appendChild(document.createTextNode(glyph));
+          }
+          last = m.index + glyph.length;
+        }
+        if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+        if (tn.parentNode && last > 0) tn.parentNode.replaceChild(frag, tn);
+      }
+    }
+  };
+
+  window.rsReplaceEmojisInNode = convertRoot;
+  if (!window._rsEmojiObserverBound) {
+    window._rsEmojiObserverBound = true;
+    const pending = new Set();
+    let rafId = 0;
+    const flush = () => {
+      rafId = 0;
+      pending.forEach(node => {
+        if (node && node.isConnected) convertRoot(node);
+      });
+      pending.clear();
+    };
+    const obs = new MutationObserver((muts) => {
+      for (let i = 0; i < muts.length; i++) {
+        const mut = muts[i];
+        if (mut.type === 'childList') {
+          for (let j = 0; j < mut.addedNodes.length; j++) {
+            const an = mut.addedNodes[j];
+            if (an.nodeType === 1 && !an.classList?.contains('rs-gb-emoji')) pending.add(an);
+            else if (an.nodeType === 3 && an.parentElement) pending.add(an.parentElement);
+          }
+        } else if (mut.type === 'characterData' && mut.target?.parentElement) {
+          pending.add(mut.target.parentElement);
+        }
+      }
+      if (pending.size && !rafId) rafId = requestAnimationFrame(flush);
+    });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    window._rsEmojiObserver = obs;
+  }
+  convertRoot(document.body);
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => upgradeDomEmojisToCustomEmblems());
+  else setTimeout(() => upgradeDomEmojisToCustomEmblems(), 120);
+}
 
 if (typeof walkToNearestBankZone === 'function') window.walkToNearestBankZone = walkToNearestBankZone;
 
@@ -11966,17 +12280,20 @@ function renderStandardSuperTabs(effTab) {
     ];
   } else if (effTab === 'bag') {
     const usedSlots = (state.bagSlots || []).filter(Boolean).length;
-    const activePrayers = Object.values(state.prayers?.active || {}).filter(Boolean).length;
+    const activePrayers = Object.values(state.loadout?.prayers || {}).filter(Boolean).length;
     const isNarrow = compactBar || window.innerWidth < 1024;
-    const mobPane = ['bag', 'gear', 'prayers'].includes(state.bagMobileSubView) ? state.bagMobileSubView : 'bag';
-    const rightPane = state.bagEquipPane === 'prayers' ? 'prayers' : 'gear';
+    const mobPane = ['bag', 'gear', 'prayers', 'belt'].includes(state.bagMobileSubView) ? state.bagMobileSubView : 'bag';
+    const rightPane = ['prayers', 'belt', 'bag'].includes(state.bagEquipPane) ? state.bagEquipPane : 'gear';
     items = isNarrow ? [
-      { lbl: `🎒 Bag (${usedSlots}/28)`, active: mobPane === 'bag', onClick: "setBagEquipSubView('bag')" },
-      { lbl: compactBar ? '⚔️ Gear' : '⚔️ Gear & Belt', active: mobPane === 'gear', onClick: "setBagEquipSubView('gear')" },
-      { lbl: `🙏 Prayers${activePrayers > 0 ? ` (${activePrayers})` : ''}`, active: mobPane === 'prayers', onClick: "setBagEquipSubView('prayers')" }
+      { lbl: `🎒 Inventory (${usedSlots}/28)`, active: mobPane === 'bag', onClick: "setBagEquipSubView('bag')" },
+      { lbl: '⚔️ Equipment', active: mobPane === 'gear', onClick: "setBagEquipSubView('gear')" },
+      { lbl: `🙏 Prayers${activePrayers > 0 ? ` (${activePrayers})` : ''}`, active: mobPane === 'prayers', onClick: "setBagEquipSubView('prayers')" },
+      { lbl: '🧪 Belt', active: mobPane === 'belt', onClick: "setBagEquipSubView('belt')" }
     ] : [
-      { lbl: '⚔️ Equipment, Relics & Belt', active: rightPane === 'gear', onClick: "setBagEquipSubView('gear')" },
-      { lbl: `🙏 Prayers & Core Stats${activePrayers > 0 ? ` (${activePrayers})` : ''}`, active: rightPane === 'prayers', onClick: "setBagEquipSubView('prayers')" }
+      { lbl: `🎒 Inventory (${usedSlots}/28)`, active: rightPane === 'bag', onClick: "setBagEquipSubView('bag')" },
+      { lbl: '⚔️ Equipment', active: rightPane === 'gear', onClick: "setBagEquipSubView('gear')" },
+      { lbl: `🙏 Prayers${activePrayers > 0 ? ` (${activePrayers})` : ''}`, active: rightPane === 'prayers', onClick: "setBagEquipSubView('prayers')" },
+      { lbl: '🧪 Belt', active: rightPane === 'belt', onClick: "setBagEquipSubView('belt')" }
     ];
   } else if (effTab === 'skills') {
     const skSub = ['skills', 'gold_buffs', 'vocations'].includes(state.skillsSubView) ? state.skillsSubView : 'skills';

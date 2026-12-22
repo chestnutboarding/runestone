@@ -139,7 +139,7 @@
     document.addEventListener('keydown', onKey, true);
   }
 
-  let _chatCacheDirty = true, _cachedChatState = null, _lastDomMutAt = 0;
+  let _chatCacheDirty = true, _cachedChatState = null, _lastDomMutAt = Date.now();
   const FENCE_RE = new RegExp('\x60\x60\x60', 'g');
   const GEMINI_VALID_ROUTE_RE = /^\/(?:u\/\d+\/)?(?:app|agents?)(?:\/|$)/i;
   const GEMINI_SLUG_PATH_RE = /\/(?:app|agents?)\/[a-z0-9_-]{6,}/i;
@@ -186,8 +186,8 @@
   };
   const findGeminiComposerInput = (inputSelector) => {
     const isGoodInput = (el) => {
-      if (!el || el.disabled || el.readOnly || el.getAttribute('aria-disabled') === 'true') return false;
-      if (el.closest('mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"], pre, code-block')) return false;
+      if (!el || el.disabled || el.readOnly || el.getAttribute('aria-disabled') === 'true' || el.getAttribute('contenteditable') === 'false') return false;
+      if (el.closest('mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"], model-response, user-query, agent-response, agent-user-query, pre, code-block')) return false;
       if (!document.hidden && el.getBoundingClientRect) {
         const st = window.getComputedStyle ? window.getComputedStyle(el) : null;
         if (st && (st.display === 'none' || st.visibility === 'hidden')) return false;
@@ -196,20 +196,25 @@
       }
       return true;
     };
+    const isGemini = /(?:^|\.)gemini\.google\.com$/i.test(location.hostname || '');
+    const pool = document.querySelectorAll('rich-textarea .ql-editor[contenteditable="true"], rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], input-area-v2 [contenteditable="true"], input-area-v2 textarea, rich-textarea textarea, [aria-label*="Ask Gemini" i], [placeholder*="Ask Gemini" i], [class*="agent" i] [contenteditable="true"], [class*="agent" i] textarea, [class*="composer" i] [contenteditable="true"], [class*="composer" i] textarea, [class*="input-area" i] textarea, main [contenteditable="true"], main textarea, [role="main"] textarea, chat-window textarea');
+    if (isGemini) {
+      for (const c of pool) { if (isGoodInput(c)) return c; }
+    }
     if (inputSelector) {
       try {
         const direct = document.querySelector(inputSelector);
         if (isGoodInput(direct)) return direct;
       } catch (e) {}
     }
-    const pool = document.querySelectorAll('rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], input-area-v2 textarea, rich-textarea textarea, [class*="agent" i] [contenteditable="true"], [class*="agent" i] textarea, [class*="composer" i] textarea, [class*="input-area" i] textarea, main textarea, [role="main"] textarea, chat-window textarea');
     for (const c of pool) { if (isGoodInput(c)) return c; }
     const near = findChatInputNear(document.activeElement);
     return isGoodInput(near) ? near : null;
   };
   const readGeminiComposerText = (el) => {
     if (!el) return '';
-    return String(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '')).trim();
+    const raw = el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? (el.value || '') : (el.innerText || el.textContent || '');
+    return String(raw).replace(/[\u200b\ufeff]/g, '').trim();
   };
   const findGeminiSendButton = (el) => {
     const okBtn = (b) => {
@@ -317,14 +322,43 @@
     const domHasActionsPattern = modelEls.some(hasTurnFooter);
     const domIdleMs = _lastDomMutAt ? (Date.now() - _lastDomMutAt) : 999999;
     const contentEl = lastModel ? (lastModel.querySelector('message-content, .model-response-text, .markdown') || lastModel) : null;
-    const rawTurnText = contentEl ? String(contentEl.textContent || '').trim().slice(0, 24000) : '';
-    const unclosedFence = ((rawTurnText.match(FENCE_RE) || []).length % 2) === 1 && domIdleMs < 4000;
-    const settledCompleteTurn = Boolean(isGeminiHost && !awaitingModelReply && lastModel && rawTurnText.length > 0 && !unclosedFence && ((lastHasFooter && domIdleMs >= 3500) || domIdleMs >= 16000));
-    const remoteActive = !settledCompleteTurn && isRemoteGeminiStreaming(awaitingModelReply ? null : lastModel, awaitingModelReply ? false : lastHasFooter);
-    const skillApprovePending = Boolean(isGeminiHost && (awaitingModelReply || !lastHasFooter) && domIdleMs < 25000 && tryAutoApproveRunestoneSkill());
-    const footerWaitActive = Boolean(!awaitingModelReply && domHasActionsPattern && !lastHasFooter && (remoteActive || domIdleMs < 4500));
+    const extractStructuredTurnText = (rootNode) => {
+      if (!rootNode) return '';
+      const rawTc = String(rootNode.textContent || '');
+      let buf = '';
+      const walk = (nd) => {
+        if (!nd || buf.length >= 24200) return;
+        if (nd.nodeType === 3) { buf += nd.nodeValue || ''; return; }
+        if (nd.nodeType !== 1) return;
+        const tag = nd.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'BUTTON') return;
+        if (tag === 'BR') { buf += '\n'; return; }
+        const isBlk = tag === 'P' || tag === 'DIV' || tag === 'LI' || tag === 'PRE' || tag === 'BLOCKQUOTE' || tag === 'TR' || tag === 'CODE-BLOCK' || /^H[1-6]$/.test(tag);
+        if (isBlk && buf.length > 0 && !buf.endsWith('\n')) buf += '\n';
+        for (let c = nd.firstChild; c; c = c.nextSibling) walk(c);
+        if (isBlk && buf.length > 0 && !buf.endsWith('\n')) buf += '\n';
+      };
+      walk(rootNode);
+      const out = buf.replace(/\n{3,}/g, '\n\n').trim();
+      return (out || rawTc.trim()).slice(0, 24000);
+    };
+    const rawTurnText = contentEl ? extractStructuredTurnText(contentEl) : '';
+    const curContentSig = `${uEls.length}:${modelEls.length}:${rawTurnText.length}:${lastHasFooter ? 1 : 0}:${rawTurnText.slice(-48)}`;
+    const nowContentMs = Date.now();
+    if (window.__hansLastContentSig !== curContentSig) {
+      window.__hansLastContentSig = curContentSig;
+      window.__hansLastContentChangeAt = nowContentMs;
+    }
+    const contentIdleMs = window.__hansLastContentChangeAt ? (nowContentMs - window.__hansLastContentChangeAt) : domIdleMs;
+    const effIdleMs = Math.min(domIdleMs, contentIdleMs);
+    const liveRemoteStreaming = isRemoteGeminiStreaming(awaitingModelReply ? null : lastModel, awaitingModelReply ? false : lastHasFooter);
+    const unclosedFence = ((rawTurnText.match(FENCE_RE) || []).length % 2) === 1 && effIdleMs < 12000;
+    const settledCompleteTurn = Boolean(isGeminiHost && !awaitingModelReply && !liveRemoteStreaming && lastModel && rawTurnText.length > 0 && !unclosedFence && ((lastHasFooter && effIdleMs >= 3000) || effIdleMs >= 25000));
+    const remoteActive = Boolean(liveRemoteStreaming && !settledCompleteTurn);
+    const skillApprovePending = Boolean(isGeminiHost && (awaitingModelReply || !lastHasFooter) && effIdleMs < 25000 && tryAutoApproveRunestoneSkill());
+    const footerWaitActive = Boolean(!awaitingModelReply && domHasActionsPattern && !lastHasFooter && (remoteActive || effIdleMs < 4500));
     const lastModelIncomplete = Boolean(isGeminiHost && !awaitingModelReply && lastModel && (footerWaitActive || unclosedFence));
-    const activeAwaitReply = Boolean(awaitingModelReply && (remoteActive || skillApprovePending || domIdleMs < 90000));
+    const activeAwaitReply = Boolean(awaitingModelReply && (remoteActive || skillApprovePending || effIdleMs < 90000));
     const streamingReason = pendingLocalSend ? 'pendingLocalSend' : (remoteActive ? 'remoteActive' : (activeAwaitReply ? 'awaitingModelReply' : (skillApprovePending ? 'skillApprovePending' : (lastModelIncomplete ? 'lastModelIncomplete' : ''))));
     const streaming = Boolean(streamingReason);
     const extractPlanFromModelEl = (mEl) => {
@@ -426,10 +460,13 @@
           const clsM = String((codeEl && codeEl.className) || '').match(/language-([a-z0-9_+-]+)/i);
           const lang = String((clsM && clsM[1]) || (hdrEl && hdrEl.textContent) || '').trim().toLowerCase();
           let codeTxt = extractPreCodeText(codeEl);
-          if (codeEl === el && hdrEl) {
+          if (!codeTxt && codeEl !== el) codeTxt = extractPreCodeText(el);
+          if (hdrEl) {
             const hdrTxt = String(hdrEl.textContent || '').trim();
-            if (hdrTxt && codeTxt.startsWith(hdrTxt)) codeTxt = codeTxt.slice(hdrTxt.length).trim();
+            if (hdrTxt && codeTxt.startsWith(hdrTxt + '\n')) codeTxt = codeTxt.slice(hdrTxt.length).trim();
+            else if (codeEl === el && hdrTxt && codeTxt.startsWith(hdrTxt)) codeTxt = codeTxt.slice(hdrTxt.length).trim();
           }
+          codeTxt = codeTxt.replace(/^copy(?:\s+code)?[ \t]*\r?\n/i, '').trim();
           return { lang, code: codeTxt };
         }).filter(b => b.code.length > 0)
       : [];
@@ -478,7 +515,9 @@
       blockingOverlay: Boolean(!remoteActive && document.querySelector('.cdk-overlay-backdrop.cdk-overlay-backdrop-showing, .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"]')),
       emptyLastModelTurn: Boolean(!awaitingModelReply && !remoteActive && lastModel && rawTurnText.length === 0 && domIdleMs >= 8000),
       domCollapsed,
-      composerDraftLen
+      composerDraftLen,
+      composerFocused: Boolean(composerEl && (document.activeElement === composerEl || (composerEl.contains && composerEl.contains(document.activeElement)))),
+      userTyping: Boolean((Date.now() - Number(window.__hansLastUserKeyAt || 0)) < 6000)
     } : null;
     const mediaCount = root ? root.querySelectorAll('user-query img, model-response img').length : 0;
     const out = { ok: true, streaming, streamingReason, remoteActive: Boolean(remoteActive), domIdleMs, unansweredUserTail: Boolean(awaitingModelReply), composerReady, composerDraftLen, activeModeLabels, screenAnomaly, domBlank, errorBanner, mediaCount, latestPlanBlock, latestPlanGoal, lastUserText: uTxt, tabHidden: Boolean(document.hidden), awaitingModelReply: activeAwaitReply, modelCount: modelEls.length, userCount: uEls.length, pageTextLen, totalTranscriptChars, activitySig, lastUserWasHans, lastTurnText, codeBlocks, messages: tail, hash: turnSig, title: document.title || '', url: location.href || '' };
@@ -524,9 +563,11 @@
   };
 
 function sendHansChatMessage(inputSelector, text, images) {
-  const msgTxt = String(text || '').trim();
-  if (!msgTxt) return Promise.resolve({ ok: false, error: 'Empty message.' });
-  const normCmp = (v) => String(v || '').trim().replace(/^@?runestone\s+/i, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').replace(/\[Budget:\s*[^\]]+\]/g, '[Budget]').replace(/\b(?:DC|TRI|ipcRetry|writeErr|patchFail|agyFlaps|rollbacks)[:=]\d+\b/g, 'N').replace(/\s+/g, ' ');
+  const _rawMsgTxt = String(text || '').trim();
+  if (!_rawMsgTxt) return Promise.resolve({ ok: false, error: 'Empty message.' });
+  const _onGeminiHost = /(?:^|\.)gemini\.google\.com$/i.test(location.hostname || '');
+  const msgTxt = (_onGeminiHost && !/^@runestone\b/i.test(_rawMsgTxt)) ? ('@runestone ' + _rawMsgTxt) : _rawMsgTxt;
+  const normCmp = (v) => String(v || '').trim().replace(/^@?runestone\s+/i, '').replace(/\s*\[Hans Undelivered-Reply Re-send #\d+[^\]]*\]/gi, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').replace(/\[Budget:\s*[^\]]+\]/g, '[Budget]').replace(/\b(?:DC|TRI|ipcRetry|writeErr|patchFail|agyFlaps|rollbacks)[:=]\d+\b/g, 'N').replace(/\s+/g, ' ');
   const candNorm = normCmp(msgTxt), mid = Math.floor(candNorm.length / 2), sig = candNorm.slice(0, 140) + ':' + candNorm.slice(mid, mid + 64) + ':' + candNorm.slice(-90) + ':' + (Array.isArray(images) ? images.length : 0);
   const isAlreadyInDom = () => { try { return queryGeminiUserEls().slice(-2).some(uq => { const r = normCmp(uq.textContent || ''); return Boolean(r && candNorm && r.slice(0, 100) === candNorm.slice(0, 100) && r.slice(-50) === candNorm.slice(-50)); }); } catch (e) { return false; } };
   const now = Date.now(), ds = (document.documentElement && document.documentElement.dataset) ? document.documentElement.dataset : null;
@@ -547,18 +588,61 @@ function sendHansChatMessage(inputSelector, text, images) {
     return Promise.resolve({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'global_send_cooldown_active' });
   }
   if (isAwaitingGeminiReply()) return Promise.resolve({ ok: false, skippedStreaming: true, error: 'gemini_currently_streaming_or_awaiting_reply' });
-  const el = findGeminiComposerInput(inputSelector);
+  let el = findGeminiComposerInput(inputSelector);
   if (!el) return Promise.resolve({ ok: false, skippedStreaming: Boolean(document.hidden), deferredBackground: Boolean(document.hidden), error: 'Chat input element not found on tab.' });
+  const _existingDraft = readGeminiComposerText(el);
+  const _isHansDraft = /^(?:\s*@?runestone\b|\s*\[RS (?:RECEIPT|CONTEXT|AUDIT|CLEANUP|FULL REGRESSION)|\s*Hans(?: Self-Guard| Deterministic Harness| Pre-Apply)|\s*Continue from the message\/Packet\b|[\s\S]{0,40}📦\s*Packet)/i.test(_existingDraft);
+  const _hasUserDraft = Boolean(_existingDraft && !_isHansDraft);
+  const _keyAgeMs = Date.now() - Number(window.__hansLastUserKeyAt || 0);
+  if ((_hasUserDraft && ((document.activeElement === el || el.contains(document.activeElement)) || _keyAgeMs < 15000)) || (!_existingDraft && _keyAgeMs < 2500)) {
+    return Promise.resolve({ ok: false, skippedStreaming: true, deferredUserTyping: true, error: 'user_typing_in_composer' });
+  }
+  if (_existingDraft && _isHansDraft && normCmp(_existingDraft) === candNorm) {
+    const _sameSendBtn = findGeminiSendButton(el);
+    if (_sameSendBtn && !_sameSendBtn.disabled && _sameSendBtn.getAttribute('aria-disabled') !== 'true') {
+      window.__hansSendInFlight = true; window.__hansSendInFlightAt = now;
+      if (ds) ds.hansPendingUntil = String(now + 12000);
+      if (!document.hidden) { try { el.focus(); } catch (e) { console.warn('[HansBridge] retry focus skipped:', e && e.message); } }
+      if (/^@runestone\b/i.test(_existingDraft)) {
+        const _sameMenu = document.querySelector('.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane mat-option');
+        if (_sameMenu) { try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true })); } catch (e) { console.warn('[HansBridge] retry escape failed:', e && e.message); } }
+      }
+      const _sameFlushed = () => {
+        const rem = readGeminiComposerText(el);
+        return !rem || rem.length < Math.floor(_existingDraft.length * 0.5) || isAlreadyInDom() || isAwaitingGeminiReply();
+      };
+      const _finishSameOk = (resSame, extra) => {
+        if (ds) ds.hansPendingUntil = '0';
+        window.__hansSendInFlight = false;
+        window.__hansLastSentSig = sig; window.__hansLastSentAt = Date.now(); window.__hansLastAnySendAt = window.__hansLastSentAt;
+        if (ds) { ds.hansLastSig = sig; ds.hansLastAt = String(window.__hansLastSentAt); ds.hansLastAnySendAt = String(window.__hansLastSentAt); }
+        resSame(Object.assign({ ok: true, submittedExistingDraft: true }, extra || {}));
+      };
+      try { _sameSendBtn.click(); } catch (e) { console.warn('[HansBridge] retry click failed:', e && e.message); }
+      return new Promise((resSame) => {
+        setTimeout(() => {
+          if (_sameFlushed() || !findGeminiSendButton(el)) { _finishSameOk(resSame); return; }
+          if (!document.hidden) { try { el.focus(); } catch (e) { console.warn('[HansBridge] retry enter focus skipped:', e && e.message); } }
+          for (const evType of ['keydown', 'keypress', 'keyup']) {
+            try { el.dispatchEvent(new KeyboardEvent(evType, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); } catch (e) { console.warn('[HansBridge] retry enter event failed:', e && e.message); }
+          }
+          setTimeout(() => {
+            if (_sameFlushed() || !findGeminiSendButton(el)) { _finishSameOk(resSame, { viaRetryEnter: true }); return; }
+            if (ds) ds.hansPendingUntil = '0';
+            window.__hansSendInFlight = false;
+            resSame({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'hans_same_draft_already_in_composer' });
+          }, _existingDraft.length > 8000 ? 1400 : 800);
+        }, _existingDraft.length > 8000 ? 2200 : 900);
+      });
+    }
+    return Promise.resolve({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'hans_same_draft_already_in_composer' });
+  }
   window.__hansSendInFlight = true; window.__hansSendInFlightAt = now;
   if (ds) ds.hansPendingUntil = String(now + 12000);
   if (!document.hidden) { try { el.focus(); } catch (e) {} }
-  const pastedImgs = pasteImagesIntoChatInput(el, images);
+  let pastedImgs = 0;
   const fireInput = () => {
-    const isBulkPayload = msgTxt.length > 4000;
-    if (!isBulkPayload) {
-      try { el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: msgTxt })); } catch (e) {}
-    }
-    try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: isBulkPayload ? 'insertFromPaste' : 'insertText', data: isBulkPayload ? null : msgTxt })); } catch (e) { el.dispatchEvent(new Event('input', { bubbles: true })); }
+    try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: false, inputType: 'insertFromPaste', data: null })); } catch (e) { el.dispatchEvent(new Event('input', { bubbles: true })); }
     try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
   };
   const clearEditableClean = () => {
@@ -575,7 +659,10 @@ function sendHansChatMessage(inputSelector, text, images) {
         document.execCommand('delete', false, null);
       }
     } catch (e) {}
-    if (readGeminiComposerText(el).length > 0) el.textContent = '';
+    if (readGeminiComposerText(el).length > 0) {
+      el.textContent = '';
+      try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: false, inputType: 'deleteContentBackward', data: null })); } catch (e) { try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) {} }
+    }
   };
   const setComposerText = (val) => {
     const sVal = String(val || '');
@@ -600,13 +687,27 @@ function sendHansChatMessage(inputSelector, text, images) {
       fireInput();
       return;
     }
-    const expectedMinLen = Math.max(1, Math.floor(sVal.replace(/\r/g, '').trim().length * 0.92));
-    const hasFullPayload = () => readGeminiComposerText(el).replace(/\r/g, '').trim().length >= expectedMinLen;
+    const normNoWs = (s) => String(s || '').replace(/\s+/g, '');
+    const expectedMinNoWs = Math.max(1, Math.floor(normNoWs(sVal).length * 0.88));
+    const hasFullPayload = () => normNoWs(readGeminiComposerText(el)).length >= expectedMinNoWs;
     const isQuillRich = Boolean(el.classList.contains('ql-editor') || (el.closest && el.closest('rich-textarea')));
-    const isMultiLine = /[\r\n]/.test(sVal);
-    let inserted = false;
-    const pageFocused = !document.hidden && (typeof document.hasFocus !== 'function' || document.hasFocus());
-    if (pageFocused && !isMultiLine && sVal.length <= 4000 && typeof document.execCommand === 'function') {
+    if (!document.hidden && typeof DataTransfer !== 'undefined' && typeof ClipboardEvent === 'function') {
+      try {
+        clearEditableClean();
+        if (readGeminiComposerText(el).length === 0) {
+          el.focus();
+          const dtTxt = new DataTransfer();
+          dtTxt.setData('text/plain', sVal);
+          const pEv = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dtTxt });
+          el.dispatchEvent(pEv);
+          if (hasFullPayload()) {
+            fireInput();
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    if (!document.hidden && sVal.length <= 48000 && typeof document.execCommand === 'function') {
       try {
         clearEditableClean();
         el.focus();
@@ -617,10 +718,21 @@ function sendHansChatMessage(inputSelector, text, images) {
           sel.removeAllRanges();
           sel.addRange(rng);
         }
-        inserted = Boolean(document.execCommand('insertText', false, sVal)) && hasFullPayload();
+        if (document.execCommand('insertText', false, sVal) && hasFullPayload()) {
+          fireInput();
+          return;
+        }
       } catch (e) {}
     }
-    if (!inserted) {
+    clearEditableClean();
+    if (!document.hidden) {
+      try {
+        el.focus();
+        const bEv = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertFromPaste', data: sVal });
+        el.dispatchEvent(bEv);
+      } catch (e) {}
+    }
+    if (!hasFullPayload()) {
       if (isQuillRich) {
         const frag = document.createDocumentFragment();
         const lines = sVal.split(/\r?\n/);
@@ -635,9 +747,11 @@ function sendHansChatMessage(inputSelector, text, images) {
         el.textContent = sVal;
       }
     }
+    try { el.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: false, inputType: 'insertText', data: sVal.slice(0, 120) })); } catch (e) {}
     fireInput();
   };
   setComposerText(msgTxt);
+  pastedImgs = pasteImagesIntoChatInput(el, images);
   if (window.__hansPendingSendTimer) { clearTimeout(window.__hansPendingSendTimer); window.__hansPendingSendTimer = null; }
   const sendSeq = (window.__hansSendSeq = (window.__hansSendSeq || 0) + 1);
   return new Promise((resolve) => {
@@ -645,6 +759,7 @@ function sendHansChatMessage(inputSelector, text, images) {
     const done = (res) => { if (!settled) { settled = true; resolve(res); } };
     const recordSentOk = (extra) => {
       const clickTs = Date.now();
+      _lastDomMutAt = clickTs; _chatCacheDirty = true;
       window.__hansLastAnySendAt = clickTs; window.__hansLastSentSig = sig; window.__hansLastSentAt = clickTs;
       recentList.push({ sig, at: clickTs }); window.__hansRecentSends = recentList.slice(-8);
       if (ds) { ds.hansPendingUntil = '0'; ds.hansLastSig = sig; ds.hansLastAt = String(clickTs); ds.hansClickedSig = sig; ds.hansClickedAt = String(clickTs); ds.hansLastAnySendAt = String(clickTs); }
@@ -655,13 +770,18 @@ function sendHansChatMessage(inputSelector, text, images) {
     const clickSendOrWait = () => {
       window.__hansPendingSendTimer = null; if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
       try {
-        const curTxt = String(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? el.value : (el.textContent || '')).trim();
+        if (!el.isConnected) {
+          const reEl = findGeminiComposerInput(inputSelector);
+          if (reEl) el = reEl;
+        }
+        const curTxt = readGeminiComposerText(el);
         if (triedBgEnter && (!curTxt || isAlreadyInDom())) { recordSentOk({ viaBackgroundEnter: true }); return; }
         if (!curTxt) {
-          if (document.hidden && sendTries < 2) {
+          if (isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk({ flushedEarly: true }); return; }
+          if (sendTries < 3) {
             sendTries++;
             setComposerText(msgTxt);
-            window.__hansPendingSendTimer = setTimeout(clickSendOrWait, 120);
+            window.__hansPendingSendTimer = setTimeout(clickSendOrWait, 140);
             return;
           }
           if (ds) ds.hansPendingUntil = '0';
@@ -670,6 +790,14 @@ function sendHansChatMessage(inputSelector, text, images) {
           return;
         }
         if (isAlreadyInDom() || isAwaitingGeminiReply()) { if (ds) ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; const dup = isAlreadyInDom(); done({ ok: dup, skippedDuplicate: dup, skippedStreaming: !dup, error: dup ? '' : 'gemini_currently_streaming_or_awaiting_reply' }); return; }
+        const msgCleanLen = msgTxt.replace(/\r/g, '').trim().length;
+        const curCleanLen = curTxt.replace(/\r/g, '').trim().length;
+        if (!triedBgEnter && sendTries < 3 && (curCleanLen < Math.max(1, Math.floor(msgCleanLen * 0.90)) || curCleanLen > Math.max(msgCleanLen + 64, Math.ceil(msgCleanLen * 1.12)))) {
+          sendTries++;
+          setComposerText(msgTxt);
+          window.__hansPendingSendTimer = setTimeout(clickSendOrWait, 140);
+          return;
+        }
         if (/^@runestone\b/i.test(curTxt)) {
           const openMenu = document.querySelector('.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane mat-option');
           if (openMenu) { try { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true })); } catch (e) {} }
@@ -679,49 +807,60 @@ function sendHansChatMessage(inputSelector, text, images) {
           const clickTs = Date.now();
           if (ds && ds.hansClickedSig === sig && (clickTs - Number(ds.hansClickedAt || 0)) < 60000) { ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; done({ ok: true, skippedDuplicate: true, reason: 'already_clicked_same_sig' }); return; }
           if (ds && Number(ds.hansLastAnySendAt || 0) > 0 && (clickTs - Number(ds.hansLastAnySendAt || 0)) < 4500) { ds.hansPendingUntil = '0'; window.__hansSendInFlight = false; done({ ok: false, skippedStreaming: true, skippedCooldown: true, error: 'send_click_cooldown' }); return; }
+          const preUserCnt = queryGeminiUserEls().length;
+          const preCompLen = curTxt.length;
+          if (ds) { ds.hansClickedSig = sig; ds.hansClickedAt = String(clickTs); }
           btn.click();
           const readComposer = () => readGeminiComposerText(el);
+          const clearClickStamp = () => { if (ds && ds.hansClickedSig === sig) { ds.hansClickedSig = ''; ds.hansClickedAt = '0'; } };
+          const didFlush = () => {
+            const rem = readComposer();
+            return !rem || rem.length < Math.floor(preCompLen * 0.5) || queryGeminiUserEls().length > preUserCnt || isAlreadyInDom() || isAwaitingGeminiReply();
+          };
           if (!document.hidden) {
             window.__hansPendingSendTimer = setTimeout(() => {
               window.__hansPendingSendTimer = null;
-              if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
-              if (!readComposer() || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk(); return; }
+              if (window.__hansSendSeq !== sendSeq) { clearClickStamp(); done({ ok: false, error: 'send_cancelled' }); return; }
+              if (didFlush()) { recordSentOk(); return; }
+              const stillIdleBtn = findGeminiSendButton(el);
+              if (!stillIdleBtn) { recordSentOk({ sendBtnTransitioned: true }); return; }
               try { el.focus(); } catch (e) {}
               for (const evType of ['keydown', 'keypress', 'keyup']) {
                 try { el.dispatchEvent(new KeyboardEvent(evType, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); } catch (e) {}
               }
               window.__hansPendingSendTimer = setTimeout(() => {
                 window.__hansPendingSendTimer = null;
-                if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
-                if (!readComposer() || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk({ viaVisibleEnterFallback: true }); return; }
+                if (window.__hansSendSeq !== sendSeq) { clearClickStamp(); done({ ok: false, error: 'send_cancelled' }); return; }
+                if (didFlush() || !findGeminiSendButton(el)) { recordSentOk({ viaVisibleEnterFallback: true }); return; }
+                clearClickStamp();
                 if (ds) ds.hansPendingUntil = '0';
                 window.__hansSendInFlight = false;
                 done({ ok: false, skippedStreaming: true, error: 'visible_click_and_enter_did_not_flush_composer' });
-              }, 380);
-            }, 260);
+              }, preCompLen > 8000 ? 1200 : 750);
+            }, preCompLen > 8000 ? 2200 : 900);
             return;
           }
           if (document.hidden) {
             window.__hansPendingSendTimer = setTimeout(() => {
               window.__hansPendingSendTimer = null;
-              if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
+              if (window.__hansSendSeq !== sendSeq) { clearClickStamp(); done({ ok: false, error: 'send_cancelled' }); return; }
               try {
-                const rem1 = readComposer();
-                if (!rem1 || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk(); return; }
+                if (didFlush() || !findGeminiSendButton(el)) { recordSentOk(); return; }
                 for (const evType of ['keydown', 'keypress', 'keyup']) {
                   el.dispatchEvent(new KeyboardEvent(evType, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
                 }
                 window.__hansPendingSendTimer = setTimeout(() => {
                   window.__hansPendingSendTimer = null;
-                  if (window.__hansSendSeq !== sendSeq) { done({ ok: false, error: 'send_cancelled' }); return; }
-                  const rem2 = readComposer();
-                  if (!rem2 || isAlreadyInDom() || isAwaitingGeminiReply()) { recordSentOk({ viaBackgroundEnter: true }); return; }
+                  if (window.__hansSendSeq !== sendSeq) { clearClickStamp(); done({ ok: false, error: 'send_cancelled' }); return; }
+                  if (didFlush() || !findGeminiSendButton(el)) { recordSentOk({ viaBackgroundEnter: true }); return; }
+                  clearClickStamp();
                   if (document.activeElement !== el) setComposerText('');
                   if (ds) ds.hansPendingUntil = '0';
                   window.__hansSendInFlight = false;
                   done({ ok: false, skippedStreaming: true, deferredBackground: true, error: 'background_tab_click_ignored' });
                 }, 550);
               } catch (e) {
+                clearClickStamp();
                 if (ds) ds.hansPendingUntil = '0';
                 window.__hansSendInFlight = false;
                 done({ ok: false, skippedStreaming: true, deferredBackground: true, error: 'background_tab_click_ignored' });
@@ -954,6 +1093,15 @@ function sendHansChatMessage(inputSelector, text, images) {
     if (agentTabLive && !detectedModes.some(x => /\bagents?\b/i.test(x))) detectedModes.unshift('AgentTab');
     const liveMode = currentDetectedMode();
     const resolvedMode = liveMode || (agentTabLive ? 'agent' : (clickedTaskFeature ? 'agent_requested' : 'none'));
+    const uiRoute = /^\/(?:u\/\d+\/)?agents?\b/i.test(location.pathname || '') ? 'agent_route'
+      : (/^\/(?:u\/\d+\/)?app\b/i.test(location.pathname || '') ? 'app_route' : 'other_route');
+    const uiSignature = [
+      uiRoute,
+      'mode=' + resolvedMode,
+      'modes=' + detectedModes.slice().sort().join('|'),
+      'comp=' + (inputEl ? (inputEl.tagName || 'EL').toLowerCase() : 'none'),
+      'sw=' + (document.querySelector('bard-mode-switcher, [data-test-id*="mode" i]') ? '1' : '0')
+    ].join(';');
     return {
       ok: Boolean(inputEl),
       currentUrl: location.href || '',
@@ -965,6 +1113,7 @@ function sendHansChatMessage(inputSelector, text, images) {
       agentModeActive: liveMode === 'agent' || agentTabLive,
       taskModeActive: Boolean(liveMode) || agentTabLive || clickedTaskFeature,
       detectedModes,
+      uiSignature,
       freshChatVerified: Boolean(noMessages && isFreshRoute),
       inputSelector: inputEl ? buildSafeCssSelector(inputEl) : '',
       containerSelector: 'main'
@@ -1087,6 +1236,13 @@ function sendHansChatMessage(inputSelector, text, images) {
             const ce = findGeminiComposerInput('');
             const draft = readGeminiComposerText(ce);
             if (!ce || !draft) { sendResponse({ ok: false, error: 'no_draft' }); return false; }
+            const isHansPayload = /^(?:\s*@?runestone\b|\s*\[RS (?:RECEIPT|CONTEXT|AUDIT|CLEANUP|FULL REGRESSION)|\s*Hans(?: Self-Guard| Deterministic Harness| Pre-Apply)|^[\s\S]{0,40}📦\s*Packet)/i.test(draft);
+            if (!isHansPayload) {
+              sendResponse({ ok: false, skippedUserDraft: true, error: 'not_hans_draft' }); return false;
+            }
+            if ((Date.now() - Number(window.__hansLastUserKeyAt || 0)) < 5000) {
+              sendResponse({ ok: false, skippedUserTyping: true, error: 'user_typing_in_composer' }); return false;
+            }
             const uq = queryGeminiUserEls().pop();
             const uqTxt = uq ? String(uq.textContent || '').replace(/^(?:you\s+said|prompt)\s*[:\n]?\s*/i, '').replace(/^@?runestone\s+/i, '').replace(/\s+/g, ' ').trim() : '';
             const normD = draft.replace(/^@?runestone\s+/i, '').replace(/\s+/g, ' ').trim();
@@ -1200,34 +1356,56 @@ function sendHansChatMessage(inputSelector, text, images) {
     return false;
   }
 
-  let _domObserver = null, _mutDebounceTimer = null, _mutFollowTimer = null, _lastPushedScreenSig = '';
+  let _domObserver = null, _mutDebounceTimer = null, _mutFollowTimer = null, _lastPushedScreenSig = '', _mutFirstQueuedAt = 0;
   const pushSettledScreenState = () => {
     _mutDebounceTimer = null;
+    _mutFirstQueuedAt = 0;
     if (!isExtensionContextValid()) return;
     _chatCacheDirty = true;
     const st = readHansChatMessages('');
-    const sig = (st.streaming ? 'S:' : 'D:') + (st.hash || '') + ':' + (st.modelCount || 0) + ':' + (st.userCount || 0);
+    const sig = (st.streaming ? 'S:' : 'D:') + (st.awaitingModelReply ? 'A:' : 'R:') + (st.hash || '') + ':' + (st.modelCount || 0) + ':' + (st.userCount || 0) + ':' + (Array.isArray(st.codeBlocks) ? st.codeBlocks.length : 0);
     if (sig !== _lastPushedScreenSig) {
       _lastPushedScreenSig = sig;
       safeSendRuntimeMessage({ type: 'HANS_CHAT_DOM_MUTATION', state: st });
     }
-    if (st.streaming && !_mutFollowTimer) {
-      _mutFollowTimer = setTimeout(() => { _mutFollowTimer = null; pushSettledScreenState(); }, 750);
+    if ((st.streaming || st.awaitingModelReply || st.unansweredUserTail) && !_mutFollowTimer) {
+      const _nextDelay = st.streaming ? 750 : (document.hidden ? 2200 : 1200);
+      _mutFollowTimer = setTimeout(() => { _mutFollowTimer = null; pushSettledScreenState(); }, _nextDelay);
     }
   };
   const onScreenDomActivity = (mutations) => {
     if (Array.isArray(mutations) && mutations.length > 0) {
-      const onlyInput = mutations.every(m => {
+      const onlyAmbient = mutations.every(m => {
         const t = m && m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement);
-        return Boolean(t && t.closest && t.closest('rich-textarea, .ql-editor, textarea, input'));
+        if (m && m.type === 'attributes' && t && t.closest && t.closest('button, [role="button"]')) return false;
+        return Boolean(t && t.closest && t.closest('rich-textarea, .ql-editor, textarea, input, mat-sidenav, bard-sidenav, side-nav, nav, aside, [role="navigation"], .thinking-indicator, [class*="sparkle" i], [class*="avatar" i]'));
       });
-      if (onlyInput) return;
+      if (onlyAmbient) return;
     }
     _chatCacheDirty = true;
-    _lastDomMutAt = Date.now();
+    const _nowAct = Date.now();
+    _lastDomMutAt = _nowAct;
     if (/(?:^|\.)gemini\.google\.com$/i.test(location.hostname || '')) tryAutoApproveRunestoneSkill();
-    if (_mutDebounceTimer) clearTimeout(_mutDebounceTimer);
-    _mutDebounceTimer = setTimeout(pushSettledScreenState, 380);
+    if (!_mutFirstQueuedAt) _mutFirstQueuedAt = _nowAct;
+    if (_mutDebounceTimer && (_nowAct - _mutFirstQueuedAt) < 1800) clearTimeout(_mutDebounceTimer);
+    if (!_mutDebounceTimer || (_nowAct - _mutFirstQueuedAt) < 1800) {
+      _mutDebounceTimer = setTimeout(pushSettledScreenState, 650);
+    }
+  };
+  const onTrustedUserComposerInput = (ev) => {
+    if (!ev || !ev.isTrusted) return;
+    const t = ev.target;
+    if (!t || !t.closest || !t.closest('rich-textarea, .ql-editor, [contenteditable="true"], textarea, input[type="text"], input:not([type])')) return;
+    if (ev.type === 'keydown') {
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+        window.__hansLastUserKeyAt = 0;
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(?:Shift|Control|Alt|Meta|Escape|Tab|CapsLock|Arrow\w+|Home|End|PageUp|PageDown|F\d{1,2})$/.test(String(ev.key || ''))) {
+        return;
+      }
+    }
+    window.__hansLastUserKeyAt = Date.now();
   };
   const onScreenVisibilityOrFocus = () => {
     if (!document.hidden) { _lastPushedScreenSig = ''; onScreenDomActivity(); }
@@ -1240,6 +1418,9 @@ function sendHansChatMessage(inputSelector, text, images) {
     });
     document.addEventListener('visibilitychange', onScreenVisibilityOrFocus);
     window.addEventListener('focus', onScreenVisibilityOrFocus);
+    document.addEventListener('keydown', onTrustedUserComposerInput, true);
+    document.addEventListener('input', onTrustedUserComposerInput, true);
+    document.addEventListener('paste', onTrustedUserComposerInput, true);
     setTimeout(pushSettledScreenState, 120);
   }
 
@@ -1247,6 +1428,9 @@ function sendHansChatMessage(inputSelector, text, images) {
     try { window.removeEventListener('message', onWindowMessage); } catch (e) {}
     try { document.removeEventListener('visibilitychange', onScreenVisibilityOrFocus); } catch (e) {}
     try { window.removeEventListener('focus', onScreenVisibilityOrFocus); } catch (e) {}
+    try { document.removeEventListener('keydown', onTrustedUserComposerInput, true); } catch (e) {}
+    try { document.removeEventListener('input', onTrustedUserComposerInput, true); } catch (e) {}
+    try { document.removeEventListener('paste', onTrustedUserComposerInput, true); } catch (e) {}
     try { if (_domObserver) { _domObserver.disconnect(); _domObserver = null; } } catch (e) {}
     if (_mutDebounceTimer) { clearTimeout(_mutDebounceTimer); _mutDebounceTimer = null; }
     if (_mutFollowTimer) { clearTimeout(_mutFollowTimer); _mutFollowTimer = null; }

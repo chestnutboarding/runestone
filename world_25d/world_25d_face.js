@@ -76,11 +76,6 @@
         g.quadraticCurveTo(ex + sx * 6, ey + 19, ex - sx * 38, ey + 8); g.closePath();
       }, -2);
       paintTaperedBrow(g, ex - sx * 36, ey - 13, ex + sx * 4, ey - 26, ex + sx * 42, ey - 35, 7.6, 4.0, ink);
-    } else if (eyeStyle === 'W10') {
-      g.lineWidth = 6.4;
-      fillShadedWhite(() => { g.beginPath(); g.ellipse(ex, ey + 2, 25, 36, 0, 0, Math.PI * 2); }, -8);
-      g.strokeStyle = ink; g.lineWidth = 3.8; g.beginPath(); g.ellipse(ex, ey + 2, 12, 20, 0, 0, Math.PI * 2); g.stroke();
-      paintTaperedBrow(g, ex - sx * 24, ey - 42, ex, ey - 47, ex + sx * 24, ey - 41, 5.4, 2.8, ink);
     } else {
       g.lineWidth = 6.2;
       fillShadedWhite(() => {
@@ -265,13 +260,6 @@ function makeChibiFaceTextures(r, isFem, hasBeard, eyeStyleOpt, eyeColorOpt) {
       g.quadraticCurveTo(ex - sx * 20, ey + 22, ex - sx * 38, ey + 6); g.closePath(); g.fill();
       g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ex - sx * 4, ey + 1, 7.6, 4.6, sx * -0.22, 0, Math.PI * 2); g.fill();
       paintTaperedBrow(g, ex - sx * 34, ey - 12, ex + sx * 4, ey - 28, ex + sx * 42, ey - 39, 8.2, 4.0, ink);
-    } else if (eyeStyle === 'B7') {
-      g.fillStyle = ink; g.beginPath(); g.ellipse(ex, ey + 3, 34, 39, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.ellipse(ex, ey + 22, 18, 8.5, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ex - 11, ey - 12, 9.6, 11.4, -0.2, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(ex + 12, ey + 14, 4.8, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(ex + 8, ey - 16, 3.0, 0, Math.PI * 2); g.fill();
-      paintTaperedBrow(g, ex - sx * 26, ey - 46, ex, ey - 54, ex + sx * 26, ey - 45, 5.4, 2.8, ink);
     } else if (eyeStyle === 'B8') {
       g.fillStyle = ink; g.beginPath();
       g.moveTo(ex - sx * 38, ey - 5); g.quadraticCurveTo(ex, ey - 13, ex + sx * 42, ey - 9);
@@ -350,12 +338,79 @@ function makeChibiFaceTextures(r, isFem, hasBeard, eyeStyleOpt, eyeColorOpt) {
       g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(ex, ey - 10); g.lineTo(ex + 4, ey - 2); g.lineTo(ex + 12, ey + 2); g.lineTo(ex + 4, ey + 6); g.lineTo(ex, ey + 14); g.lineTo(ex - 4, ey + 6); g.lineTo(ex - 12, ey + 2); g.lineTo(ex - 4, ey - 2); g.closePath(); g.fill(); g.restore();
       g.strokeStyle = ink; g.lineWidth = 8.4; g.lineCap = 'round'; g.beginPath(); g.arc(ex, ey + 2, 38, -2.85, -0.28); g.stroke();
     } else if (eyeStyle === 'C12') {
-      // Fierce Hawk Colored Eye
-      g.save(); g.beginPath(); g.moveTo(ex - sx * 42, ey + 10); g.lineTo(ex + sx * 46, ey - 26); g.lineTo(ex + sx * 38, ey + 14);
-      g.quadraticCurveTo(ex, ey + 28, ex - sx * 36, ey + 16); g.closePath(); g.fillStyle = '#f6f3ec'; g.fill(); g.clip();
-      paintColoredIris(ex + sx * 2, ey + 2, 22, 25, 'sharp'); g.restore();
-      g.strokeStyle = ink; g.lineWidth = 8.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(ex - sx * 44, ey + 8); g.lineTo(ex + sx * 50, ey - 28); g.stroke();
-      g.lineWidth = 6.2; g.beginPath(); g.moveTo(ex - sx * 36, ey - 12); g.lineTo(ex + sx * 44, ey - 42); g.stroke();
+      // Refined Smooth Winged Hawk Colored Eye
+      g.save(); g.beginPath(); g.moveTo(ex - sx * 40, ey + 6); g.quadraticCurveTo(ex - sx * 4, ey - 28, ex + sx * 44, ey - 16);
+      g.quadraticCurveTo(ex + sx * 32, ey + 20, ex + sx * 6, ey + 26); g.quadraticCurveTo(ex - sx * 22, ey + 28, ex - sx * 40, ey + 6);
+      g.closePath(); g.fillStyle = '#f6f3ec'; g.fill(); g.clip();
+      paintScleraShadow(ex, ey - 30, 20); paintColoredIris(ex + sx * 1, ey + 3, 24, 26, 'sharp'); g.restore();
+      g.fillStyle = ink; g.beginPath(); g.moveTo(ex - sx * 44, ey + 6); g.quadraticCurveTo(ex - sx * 2, ey - 34, ex + sx * 52, ey - 22);
+      g.quadraticCurveTo(ex + sx * 40, ey - 6, ex + sx * 34, ey - 8); g.quadraticCurveTo(ex - sx * 2, ey - 20, ex - sx * 36, ey + 10); g.closePath(); g.fill();
+      paintTaperedBrow(g, ex - sx * 34, ey - 14, ex + sx * 4, ey - 31, ex + sx * 42, ey - 40, 7.2, 3.4, ink);
+    } else if (eyeStyle === 'F1') {
+      // Funny Cross-Eyed Goober
+      g.save(); g.beginPath(); g.ellipse(ex, ey + 2, 36, 36, 0, 0, Math.PI * 2); g.fillStyle = '#f8f5ee'; g.fill(); g.clip();
+      paintScleraShadow(ex, ey - 38, 18); paintColoredIris(ex - sx * 16, ey + 6, 17, 19, 'sharp'); g.restore();
+      g.strokeStyle = ink; g.lineWidth = 6.6; g.beginPath(); g.ellipse(ex, ey + 2, 36, 36, 0, 0, Math.PI * 2); g.stroke();
+      paintTaperedBrow(g, ex - sx * 24, ey - 38, ex, ey - 48, ex + sx * 24, ey - 36, 5.2, 2.8, ink);
+    } else if (eyeStyle === 'F2') {
+      // Funny Dizzy Spiral
+      g.save(); g.beginPath(); g.ellipse(ex, ey + 2, 35, 35, 0, 0, Math.PI * 2); g.fillStyle = '#f8f5ee'; g.fill(); g.clip();
+      g.strokeStyle = ink; g.lineWidth = 5.4; g.lineCap = 'round'; g.beginPath();
+      for (let t = 0; t <= 4.6 * Math.PI; t += 0.22) {
+        const rr = 2.6 + t * 2.1, px = ex + Math.cos(t * sx) * rr, py = ey + 2 + Math.sin(t * sx) * rr;
+        if (t === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke(); g.restore();
+      g.strokeStyle = ink; g.lineWidth = 6.4; g.beginPath(); g.ellipse(ex, ey + 2, 35, 35, 0, 0, Math.PI * 2); g.stroke();
+      paintTaperedBrow(g, ex - sx * 24, ey - 40, ex, ey - 46, ex + sx * 26, ey - 34, 5.0, 2.6, ink);
+    } else if (eyeStyle === 'F3') {
+      // Funny Shocked Saucer Eyes
+      g.save(); g.beginPath(); g.arc(ex, ey + 1, 38, 0, Math.PI * 2); g.fillStyle = '#fbfaf4'; g.fill(); g.clip();
+      g.fillStyle = ink; g.beginPath(); g.arc(ex, ey + 2, 7.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex - 2.5, ey - 0.5, 2.5, 0, Math.PI * 2); g.fill(); g.restore();
+      g.strokeStyle = ink; g.lineWidth = 6.6; g.beginPath(); g.arc(ex, ey + 1, 38, 0, Math.PI * 2); g.stroke();
+      paintTaperedBrow(g, ex - sx * 26, ey - 50, ex, ey - 60, ex + sx * 26, ey - 48, 5.2, 2.6, ink);
+    } else if (eyeStyle === 'F4') {
+      // Funny Asymmetric Side-Eye / Skeptical Squint
+      if (sx < 0) {
+        g.save(); g.beginPath(); g.roundRect(ex - 36, ey - 6, 72, 24, 10); g.fillStyle = '#f8f5ee'; g.fill(); g.clip();
+        paintColoredIris(ex + 12, ey + 6, 15, 16, 'droopy'); g.restore();
+        g.strokeStyle = ink; g.lineWidth = 6.6; g.beginPath(); g.roundRect(ex - 36, ey - 6, 72, 24, 10); g.stroke();
+        paintTaperedBrow(g, ex + 30, ey - 16, ex, ey - 18, ex - 30, ey - 14, 7.4, 4.0, ink);
+      } else {
+        g.save(); g.beginPath(); g.ellipse(ex, ey + 1, 34, 34, 0, 0, Math.PI * 2); g.fillStyle = '#f8f5ee'; g.fill(); g.clip();
+        paintColoredIris(ex + 10, ey + 3, 19, 21, 'sharp'); g.restore();
+        g.strokeStyle = ink; g.lineWidth = 6.4; g.beginPath(); g.ellipse(ex, ey + 1, 34, 34, 0, 0, Math.PI * 2); g.stroke();
+        paintTaperedBrow(g, ex - 26, ey - 48, ex, ey - 60, ex + 26, ey - 44, 6.2, 3.0, ink);
+      }
+    } else if (eyeStyle === 'U1') {
+      // Cute Heart-Pupil Eyes
+      g.save(); g.beginPath(); g.ellipse(ex, ey + 3, 38, 38, 0, 0, Math.PI * 2); g.fillStyle = '#fff6f8'; g.fill(); g.clip();
+      g.fillStyle = (eCol && eCol !== 'race') ? eyeMid : '#f45b84';
+      g.beginPath(); g.moveTo(ex, ey + 24);
+      g.bezierCurveTo(ex - 30, ey + 6, ex - 30, ey - 20, ex, ey - 4);
+      g.bezierCurveTo(ex + 30, ey - 20, ex + 30, ey + 6, ex, ey + 24); g.closePath(); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex - 11, ey - 5, 6.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(ex + 9, ey + 7, 3.2, 0, Math.PI * 2); g.fill(); g.restore();
+      g.strokeStyle = ink; g.lineWidth = 7.4; g.beginPath(); g.arc(ex, ey + 3, 38, -2.85, -0.28); g.stroke();
+      g.lineWidth = 3.2; g.beginPath(); g.arc(ex, ey + 3, 38, 0.22 * Math.PI, 0.78 * Math.PI); g.stroke();
+      paintTaperedBrow(g, ex - sx * 24, ey - 44, ex, ey - 50, ex + sx * 24, ey - 42, 4.8, 2.4, ink);
+    } else if (eyeStyle === 'U2') {
+      // Cute Happy Smiling Crescent Eyes (Uwu)
+      g.strokeStyle = ink; g.lineWidth = 9.0; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(ex - sx * 30, ey + 10); g.quadraticCurveTo(ex, ey - 24, ex + sx * 30, ey + 10); g.stroke();
+      g.fillStyle = r.blush; g.save(); g.globalAlpha = 0.55;
+      g.beginPath(); g.ellipse(ex + sx * 10, ey + 26, 20, 9, 0, 0, Math.PI * 2); g.fill(); g.restore();
+      paintTaperedBrow(g, ex - sx * 20, ey - 32, ex, ey - 40, ex + sx * 22, ey - 30, 4.8, 2.4, ink);
+    } else if (eyeStyle === 'U3') {
+      // Cute Giant Glossy Puppy-Dog Eyes
+      g.save(); g.beginPath(); g.ellipse(ex, ey + 3, 40, 42, 0, 0, Math.PI * 2); g.fillStyle = '#fffaf6'; g.fill(); g.clip();
+      paintColoredIris(ex - sx * 2, ey + 4, 31, 35, 'sparkle');
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ex - 14, ey - 12, 11, 9.5, -0.25, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(ex + 13, ey + 15, 6.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(ex + 12, ey - 15, 3.8, 0, Math.PI * 2); g.fill(); g.restore();
+      g.strokeStyle = ink; g.lineWidth = 7.6; g.beginPath(); g.arc(ex, ey + 3, 40, -2.85, -0.28); g.stroke();
+      paintTaperedBrow(g, ex - sx * 26, ey - 45, ex - sx * 2, ey - 50, ex + sx * 28, ey - 38, 4.8, 2.4, ink);
     } else if (eyeStyle === 'C13') {
       // Gentle Doe Colored Eye
       g.save(); g.beginPath(); g.ellipse(ex, ey + 4, 37, 36, sx * 0.08, 0, Math.PI * 2); g.fillStyle = '#f6f3ec'; g.fill(); g.clip();

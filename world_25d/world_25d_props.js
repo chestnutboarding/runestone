@@ -41,6 +41,7 @@ function classifyProp(kind, obj) {
 function makePropMesh(arch, hTier, obj = {}) {
   const api = window.RS25D, rig = window.RS25D_RIG, mp = window.RS25D_MAP;
   const g = new THREE.Group();
+  g.userData._rsOwner = 'prop:' + String(arch || 'unknown') + (obj && obj.id ? ':' + String(obj.id) : '');
   if (!api || !rig) return g;
   const fgLayers = window._rsForgeManifest && window._rsForgeManifest.layers;
   const isScenic = ['obelisk', 'mining', 'woodcutting', 'fishing', 'forge', 'chest', 'pedestal'].includes(arch);
@@ -98,6 +99,9 @@ function makePropMesh(arch, hTier, obj = {}) {
     const W = (Number(obj.wTiles) || sp.wT) * 2.0, D = (Number(obj.dTiles) || sp.dT) * 3.59, H = isMega ? sp.wH * 1.42 : sp.wH;
     const hW = W * 0.5, hD = D * 0.5, th = isMega ? 0.68 : 0.46, dHW = Math.min(hW - 1.4, isMega ? 4.8 : sp.doorW * 1.05);
     const floorG = new THREE.Group(), roofG = new THREE.Group();
+    const _walkKey = String(arch || 'walkin') + (obj && obj.id ? ':' + String(obj.id) : '');
+    floorG.userData._rsOwner = 'cutaway_floor:' + _walkKey;
+    roofG.userData._rsOwner = 'cutaway_roof:' + _walkKey;
     g.add(floorG, roofG);
     addTo(floorG, new THREE.BoxGeometry(W + 0.45, 0.18, D + 0.45), mDark, 0, 0.09, 0, 0, 0, 0, 1, 1, 1, 0.024);
     addTo(floorG, new THREE.BoxGeometry(W - 0.12, 0.08, D - 0.12), (arch === 'pub' || obj.subKind === 'slayer_pub_megahall') ? mWood : mStone, 0, 0.20, 0, 0, 0, 0, 1, 1, 1, 0.016);
@@ -167,35 +171,43 @@ function makePropMesh(arch, hTier, obj = {}) {
     return g;
   }
   if (arch === 'roulette_table') {
-    add(new THREE.BoxGeometry(2.55, 0.14, 1.48), mDark, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    [-0.85, 0.85].forEach(lx => add(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 8), mBeam, lx, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.016));
-    add(new THREE.BoxGeometry(2.42, 0.18, 1.38), mBeam, 0, 0.84, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    add(new THREE.BoxGeometry(2.22, 0.05, 1.18), mFelt, 0, 0.95, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    for (let cxG = -0.10; cxG <= 0.92; cxG += 0.26) {
-      add(new THREE.BoxGeometry(0.20, 0.024, 0.32), cxG > 0.35 ? mCrimson : mDark, cxG, 0.99, -0.19, 0, 0, 0, 1, 1, 1, 0.006);
-      add(new THREE.BoxGeometry(0.20, 0.024, 0.32), cxG > 0.35 ? mDark : mCrimson, cxG, 0.99, 0.19, 0, 0, 0, 1, 1, 1, 0.006);
+    add(new THREE.BoxGeometry(3.72, 0.14, 2.02), mDark, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.022);
+    [-1.18, 1.18].forEach(lx => add(new THREE.CylinderGeometry(0.22, 0.30, 0.72, 8), mBeam, lx, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.018));
+    add(new THREE.BoxGeometry(3.60, 0.22, 1.92), mBeam, 0, 0.84, 0, 0, 0, 0, 1, 1, 1, 0.024);
+    add(new THREE.BoxGeometry(3.26, 0.05, 1.62), mFelt, 0, 0.96, 0, 0, 0, 0, 1, 1, 1, 0.012);
+    add(new THREE.BoxGeometry(0.18, 0.026, 1.02), mEmerald, -0.04, 1.00, 0, 0, 0, 0, 1, 1, 1, 0.006);
+    for (let cxG = 0.22; cxG <= 1.38; cxG += 0.28) {
+      add(new THREE.BoxGeometry(0.22, 0.026, 0.30), Math.round(cxG * 10) % 2 === 0 ? mCrimson : mDark, cxG, 1.00, -0.34, 0, 0, 0, 1, 1, 1, 0.006);
+      add(new THREE.BoxGeometry(0.22, 0.026, 0.30), Math.round(cxG * 10) % 2 === 0 ? mDark : mCrimson, cxG, 1.00, 0.0, 0, 0, 0, 1, 1, 1, 0.006);
+      add(new THREE.BoxGeometry(0.22, 0.026, 0.30), Math.round(cxG * 10) % 2 === 0 ? mCrimson : mDark, cxG, 1.00, 0.34, 0, 0, 0, 1, 1, 1, 0.006);
     }
-    add(new THREE.CylinderGeometry(0.46, 0.50, 0.14, 14), mTrim, -0.64, 1.02, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    add(new THREE.CylinderGeometry(0.37, 0.37, 0.16, 14), mDark, -0.64, 1.04, 0, 0, 0, 0, 1, 1, 1, 0.010);
-    add(new THREE.ConeGeometry(0.10, 0.18, 6), mTrim, -0.64, 1.18, 0, 0, 0, 0, 1, 1, 1, 0.010);
-    [[0.36, 0.42], [0.74, -0.42], [0.92, 0.40]].forEach(([cxS, czS]) => add(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), mTrim, cxS, 1.04, czS, 0, 0, 0, 1, 1, 1, 0.008));
+    add(new THREE.BoxGeometry(0.76, 0.08, 0.20), mTrim, 0.80, 1.01, -0.70, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.CylinderGeometry(0.68, 0.72, 0.16, 16), mTrim, -0.96, 1.03, 0, 0, 0, 0, 1, 1, 1, 0.020);
+    add(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 16), mDark, -0.96, 1.05, 0, 0, 0, 0, 1, 1, 1, 0.012);
+    add(new THREE.ConeGeometry(0.14, 0.24, 8), mTrim, -0.96, 1.24, 0, 0, 0, 0, 1, 1, 1, 0.010);
+    [[0.46, 0.62], [0.92, 0.62], [1.28, -0.60], [1.34, 0.62]].forEach(([cxS, czS], si) => add(new THREE.CylinderGeometry(0.09, 0.09, 0.12 + (si % 2) * 0.05, 8), si % 2 === 0 ? mTrim : mCrimson, cxS, 1.05 + (si % 2) * 0.025, czS, 0, 0, 0, 1, 1, 1, 0.008));
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
-    const wGeo = new THREE.RingGeometry(0.12, 0.34, 12); wGeo.userData._rsOwned = true;
+    const wGeo = new THREE.RingGeometry(0.18, 0.52, 16); wGeo.userData._rsOwned = true;
     const wMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide }); wMat._rsOwnedMat = true;
     const wheel = new THREE.Mesh(wGeo, wMat);
     wheel.userData._noBatch = true;
-    wheel.rotation.x = -Math.PI * 0.5; wheel.position.set(-0.64, 1.13, 0); g.add(wheel);
+    wheel.rotation.x = -Math.PI * 0.5; wheel.position.set(-0.96, 1.15, 0); g.add(wheel);
     g.userData._anim = { kind: 'spin', ring: wheel };
   } else if (arch === 'blackjack_table') {
-    add(new THREE.BoxGeometry(2.30, 0.14, 1.42), mDark, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.CylinderGeometry(0.28, 0.36, 0.72, 8), mBeam, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    add(new THREE.CylinderGeometry(1.18, 1.14, 0.18, 12, 1, false, -Math.PI * 0.5, Math.PI), mBeam, 0, 0.84, -0.18, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.022);
-    add(new THREE.BoxGeometry(2.34, 0.18, 0.72), mBeam, 0, 0.84, -0.45, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 12, 1, false, -Math.PI * 0.5, Math.PI), mFelt, 0, 0.95, -0.16, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.012);
-    add(new THREE.BoxGeometry(2.08, 0.05, 0.54), mFelt, 0, 0.95, -0.38, 0, 0, 0, 1, 1, 1, 0.010);
-    add(new THREE.BoxGeometry(0.54, 0.09, 0.24), mTrim, 0, 1.00, -0.48, 0, 0, 0, 1, 1, 1, 0.010);
-    add(new THREE.BoxGeometry(0.22, 0.14, 0.30), mDark, 0.68, 1.02, -0.42, 0, 0.25, 0, 1, 1, 1, 0.010);
-    [-0.55, 0, 0.55].forEach((bx) => add(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 10), mTrim, bx, 0.99, 0.34, 0, 0, 0, 1, 1, 1, 0.008));
+    add(new THREE.BoxGeometry(2.70, 0.14, 1.56), mDark, 0, 0.07, 0.06, 0, 0, 0, 1, 1, 1, 0.022);
+    [-0.78, 0.78].forEach(lx => add(new THREE.CylinderGeometry(0.20, 0.28, 0.72, 8), mBeam, lx, 0.44, -0.05, 0, 0, 0, 1, 1, 1, 0.016));
+    add(new THREE.CylinderGeometry(1.42, 1.38, 0.20, 16, 1, false, -Math.PI * 0.5, Math.PI), mBeam, 0, 0.84, -0.26, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.BoxGeometry(2.84, 0.20, 0.46), mBeam, 0, 0.84, -0.49, 0, 0, 0, 1, 1, 1, 0.022);
+    add(new THREE.CylinderGeometry(1.24, 1.24, 0.05, 16, 1, false, -Math.PI * 0.5, Math.PI), mFelt, 0, 0.96, -0.26, 0, 0, 0, 1, 1, 1, 0.012);
+    add(new THREE.BoxGeometry(2.48, 0.05, 0.34), mFelt, 0, 0.96, -0.43, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.BoxGeometry(0.82, 0.09, 0.24), mTrim, 0, 1.01, -0.48, 0, 0, 0, 1, 1, 1, 0.010);
+    add(new THREE.BoxGeometry(0.26, 0.16, 0.36), mDark, 0.88, 1.04, -0.38, 0, 0.22, 0, 1, 1, 1, 0.010);
+    add(new THREE.BoxGeometry(0.22, 0.12, 0.26), mCrimson, -0.88, 1.02, -0.40, 0, -0.20, 0, 1, 1, 1, 0.008);
+    [[-0.78, 0.44], [0, 0.62], [0.78, 0.44]].forEach(([bx, bz], bi) => {
+      add(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 12), mTrim, bx, 0.99, bz, 0, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 0.09 + (bi === 1 ? 0.04 : 0), 8), bi === 1 ? mTrim : mCrimson, bx + 0.16, 1.03, bz - 0.10, 0, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.BoxGeometry(0.16, 0.02, 0.22), mDark, bx - 0.12, 1.00, bz - 0.18, 0, (bi - 1) * 0.22, 0, 1, 1, 1, 0.004);
+    });
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'poker_table') {
     const pTid = Number(obj?.tableId) || 1;
@@ -337,18 +349,29 @@ function makePropMesh(arch, hTier, obj = {}) {
     [-1, 1].forEach(sx => add(new THREE.BoxGeometry(0.24, 0.64, 0.24), mDark, sx * 1.18, 0.36, 0, 0, 0, sx * -0.14, 1, 1, 1, 0.014));
     g.userData._anim = { kind: 'spin', ring };
   } else if (arch === 'signpost') {
-    add(new THREE.BoxGeometry(0.76, 0.22, 0.66), mAshlar, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 7), mBeam, -0.32, 1.25, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    add(new THREE.BoxGeometry(0.30, 0.14, 0.30), mDark, -0.32, 2.45, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    add(new THREE.BoxGeometry(1.36, 0.10, 0.12), mDark, 0.28, 2.16, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    [0.02, 0.72].forEach(rx => add(new THREE.CylinderGeometry(0.03, 0.03, 0.20, 6), mDark, rx, 2.02, 0, 0, 0, 0, 1, 1, 1, 0.008));
-    add(new THREE.BoxGeometry(1.28, 0.74, 0.12), mDark, 0.38, 1.60, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    add(new THREE.BoxGeometry(1.18, 0.64, 0.16), mWood, 0.38, 1.60, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    add(new THREE.BoxGeometry(0.86, 0.12, 0.18), mTrim, 0.38, 1.72, 0, 0, 0, 0, 1, 1, 1, 0.010);
-    add(new THREE.BoxGeometry(0.66, 0.08, 0.18), mPlast, 0.32, 1.50, 0, 0, 0, 0, 1, 1, 1, 0.008);
-    add(new THREE.CylinderGeometry(0.08, 0.08, 0.19, 8), mCrimson, 0.78, 1.49, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    add(new THREE.BoxGeometry(0.16, 0.12, 0.16), mDark, -0.32, 2.56, 0, 0, 0.25, 0, 1, 1, 1, 0.010);
-    add(new THREE.OctahedronGeometry(0.11, 0), mAmber, -0.32, 2.70, 0, 0, 0.35, 0, 0.9, 1.2, 0.9, 0.008);
+    const isWallPlaque = !!(obj?.isWallPlaque || String(obj?.id || '').startsWith('sign_calderon') || String(obj?.id || '').startsWith('sign_basilica'));
+    g.userData.role = isWallPlaque ? 'trim_wall_plaque' : 'prop_signpost';
+    if (isWallPlaque) {
+      add(new THREE.BoxGeometry(1.42, 0.88, 0.14), mDark, 0, 1.68, -0.02, 0, 0, 0, 1, 1, 1, 0.020);
+      add(new THREE.BoxGeometry(1.30, 0.76, 0.16), mWood, 0, 1.68, 0.02, 0, 0, 0, 1, 1, 1, 0.014);
+      add(new THREE.BoxGeometry(1.00, 0.14, 0.18), mTrim, 0, 1.82, 0.04, 0, 0, 0, 1, 1, 1, 0.010);
+      add(new THREE.BoxGeometry(0.84, 0.09, 0.18), mPlast, -0.04, 1.56, 0.04, 0, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 0.19, 8), mCrimson, 0.48, 1.56, 0.05, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+      [[-0.58, 1.98], [0.58, 1.98], [-0.58, 1.38], [0.58, 1.38]].forEach(([rx, ry]) => add(new THREE.BoxGeometry(0.08, 0.08, 0.20), mDark, rx, ry, 0.04, 0, 0, 0, 1, 1, 1, 0.008));
+    } else {
+      add(new THREE.BoxGeometry(0.76, 0.22, 0.66), mAshlar, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.020);
+      add(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 7), mBeam, -0.32, 1.25, 0, 0, 0, 0, 1, 1, 1, 0.018);
+      add(new THREE.BoxGeometry(0.30, 0.14, 0.30), mDark, -0.32, 2.45, 0, 0, 0, 0, 1, 1, 1, 0.014);
+      add(new THREE.BoxGeometry(1.36, 0.10, 0.12), mDark, 0.28, 2.16, 0, 0, 0, 0, 1, 1, 1, 0.014);
+      [0.02, 0.72].forEach(rx => add(new THREE.CylinderGeometry(0.03, 0.03, 0.20, 6), mDark, rx, 2.02, 0, 0, 0, 0, 1, 1, 1, 0.008));
+      add(new THREE.BoxGeometry(1.28, 0.74, 0.12), mDark, 0.38, 1.60, 0, 0, 0, 0, 1, 1, 1, 0.020);
+      add(new THREE.BoxGeometry(1.18, 0.64, 0.16), mWood, 0.38, 1.60, 0, 0, 0, 0, 1, 1, 1, 0.014);
+      add(new THREE.BoxGeometry(0.86, 0.12, 0.18), mTrim, 0.38, 1.72, 0, 0, 0, 0, 1, 1, 1, 0.010);
+      add(new THREE.BoxGeometry(0.66, 0.08, 0.18), mPlast, 0.32, 1.50, 0, 0, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 0.19, 8), mCrimson, 0.78, 1.49, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+      add(new THREE.BoxGeometry(0.16, 0.12, 0.16), mDark, -0.32, 2.56, 0, 0, 0.25, 0, 1, 1, 1, 0.010);
+      add(new THREE.OctahedronGeometry(0.11, 0), mAmber, -0.32, 2.70, 0, 0, 0.35, 0, 0.9, 1.2, 0.9, 0.008);
+    }
     if (typeof window.batchRS25DStaticGroup === 'function') window.batchRS25DStaticGroup(g);
   } else if (arch === 'abyssal_shrine') {
     const glowCol = obj?.shrineCol || '#c084fc';
@@ -414,7 +437,7 @@ function wrapInteractiveObjects() {
           }
         }
         const rObs = modeNow === 'calderon' ? window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles : ((modeNow === 'home' || modeNow === 'town' || modeNow === 'town_idle_skip') ? window.FIVE_REACHES_LAYOUTS?.[rId]?.rooftops?.obstacles : null);
-        if (Array.isArray(rObs) && rObs.length > 0) {
+        if (false && Array.isArray(rObs) && rObs.length > 0) {
           const isOnRoof = Boolean(typeof state !== 'undefined' && state?.stage?.onRooftop);
           const showIdx = isOnRoof ? Math.max(0, Math.min(rObs.length - 1, state.stage.rooftopStep || 0)) : 0;
           const ob = rObs[showIdx];
@@ -603,10 +626,11 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
     if (props._dbSigilInkInst) props._dbSigilInkInst.visible = false;
   }
   const courseObs = mapId === 'calderon' ? window.CALDERON_CAPITAL_LAYOUT?.agilityCourse?.obstacles : window.FIVE_REACHES_LAYOUTS?.[mapId]?.rooftops?.obstacles;
-  if (api && Array.isArray(courseObs)) {
+  if (false && api && Array.isArray(courseObs)) {
     if (!props.group) { props.group = new THREE.Group(); api.entityRoot.add(props.group); }
     const caldRoofs = mapId === 'calderon' && !onRoof ? (window.RS25D_MAP?._calderonSectorRoofs || null) : null;
     for (let idx = 0; idx < courseObs.length; idx++) {
+      if (!onRoof && idx > 0) continue;
       const ob = courseObs[idx];
       if (caldRoofs && (ob.elevY || 0) > 1.5) {
         const dxO = ob.gx - 66, dyO = ob.gy - 66, rO = Math.hypot(dxO, dyO);
@@ -696,8 +720,9 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
         }
         for (let di = dynList.length - 1; di >= 0; di--) dynList[di][0].add(dynList[di][1]);
       }
-      batchFn(bg); props.group.add(bg); props._staticBatchGrp = bg;
-      if (roofBatchCnt >= 2) { batchFn(rbg); props.group.add(rbg); props._allRoofsBatchGrp = rbg; }
+bg.userData._rsOwner = 'prop_static_batch';
+batchFn(bg); props.group.add(bg); props._staticBatchGrp = bg;
+if (roofBatchCnt >= 2) { rbg.userData._rsOwner = 'cutaway_roofs_batch'; batchFn(rbg); props.group.add(rbg); props._allRoofsBatchGrp = rbg; }
       else { for (let si = 0; si < stKeys.length; si++) { const e2 = props.pool.get(stKeys[si]); if (e2) e2._inAllRoofsBatch = false; } }
     }
   }
@@ -765,7 +790,7 @@ function animatePropsFrame(st, now, pwx, pwz, geo) {
       props._lastObsSig = sig; const obs = []; props.pool.forEach((entry, key) => {
         if (!props.seenThisFrame.has(key)) return;
         if (entry.arch === 'roulette_table' || entry.arch === 'blackjack_table' || entry.arch === 'poker_table') {
-          obs.push({ shape: 'box', gx: entry.gx, gy: entry.gy, hw: 0.72, hh: 0.48 });
+          obs.push({ shape: 'box', gx: entry.gx, gy: entry.gy, hw: 0.48, hh: 0.34 });
           return;
         }
         if (entry.walkIn) {

@@ -519,7 +519,7 @@ def register_handlers(bot):
     class _ChannelPicker(discord.ui.ChannelSelect):
         def __init__(self, parent_view, key: str, placeholder: str, row: int):
             cur = bot.get_guild_setting(parent_view.guild_id, key)
-            defaults = [discord.Object(id=int(cur))] if cur else []
+            defaults = [discord.Object(id=int(cur))] if (cur is not None and str(cur).strip().isdigit()) else []
             super().__init__(
                 placeholder=placeholder,
                 channel_types=[discord.ChannelType.text, discord.ChannelType.news],

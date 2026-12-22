@@ -161,6 +161,19 @@
       res = { ok: Boolean(core.state.agyOnline) };
     } else if (cmd === 'reload_game') {
       res = await chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => ({ ok: false }));
+    } else if (cmd === 'refresh_hans') {
+      if (typeof ap.stopAll === 'function') ap.stopAll();
+      chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => {});
+      setTimeout(() => location.reload(), 80);
+      res = { ok: true, refreshed: true };
+    } else if (cmd === 'nudge_hans') {
+      if (typeof ap.nudgeHans === 'function') {
+        res = await ap.nudgeHans();
+      } else {
+        const rec = await diag.buildDiagnosticReceipt();
+        sysNote('👋 Nudged Hans — inspecting workspace.\n' + rec.split('\n').slice(0, 6).join('\n'), rec);
+        res = { ok: true, receipt: rec };
+      }
     } else if (cmd === 'clear_chat') { ap.clearHistory(); }
     else if (cmd === 'set_model' && pl.model) { ap.setModel(pl.model); }
     else if (cmd === 'set_thinking' && pl.mode) { ap.setThinking(pl.mode); }
@@ -207,7 +220,7 @@
         res = isUndo ? await core.undo() : await core.redo();
         if (res && res.ok) {
           const paths = Array.isArray(res.paths) ? res.paths : [];
-          if (paths.some(p => !/^hans_extension\//i.test(String(p || '')))) {
+          if (paths.some(p => !/^(?:hans_extension\/|hans_runtime\/|discord_bot\/|cloudflare_worker\/|runestone_ide\.html$|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$)/i.test(String(p || '')))) {
             chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => {});
           }
           if (diag && typeof diag.buildDiagnosticReceipt === 'function') diag.buildDiagnosticReceipt().catch(() => {});
@@ -222,13 +235,15 @@
     }
     else if (cmd === 'apply_patch') {
       res = await core.applySmartPatch(String(pl.patch || ''));
-      if (res.ok && (res.changedFiles || []).some(f => !/^(?:hans_extension\/|discord_bot\/|cloudflare_worker\/|hans_agy_daemon\.py$)/i.test(f))) {
+      if (res.ok && (res.changedFiles || []).some(f => !/^(?:hans_extension\/|hans_runtime\/|discord_bot\/|cloudflare_worker\/|runestone_ide\.html$|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$)/i.test(f))) {
         await chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => {});
       }
     } else if (cmd === 'stage_step') { res = await core.stageStep(String(pl.patch || '')); }
     else if (cmd === 'commit_batch') {
       res = await core.commitBatch(String(pl.patch || ''));
-      if (res.ok) chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => {});
+      if (res.ok && (res.changedFiles || res.paths || []).some(f => !/^(?:hans_extension\/|hans_runtime\/|discord_bot\/|cloudflare_worker\/|runestone_ide\.html$|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$)/i.test(String(f || '')))) {
+        chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB' }).catch(() => {});
+      }
     } else if (cmd === 'pop_step') { core.popStep(); }
     else if (cmd === 'clear_batch') { core.clearBatch(); }
     else if (cmd === 'receipt') { const txt = await diag.buildDiagnosticReceipt(); res = { ok: Boolean(txt), text: txt }; }
@@ -303,7 +318,7 @@
 
   function applyIdeState(st) {
     if (!st) return;
-    $('mountPill').textContent = st.mountedName ? ('📂 ' + st.mountedName) : 'Unmounted (Click 📂 Mount)';
+    $('mountPill').textContent = st.mountedName ? ('📂 ' + st.mountedName) : 'Unmounted (auto-healing)';
     $('mountPill').className = st.mountedName ? 'pill' : 'pill warn';
     $('btnReconnect').classList.toggle('hidden', !(st.canReconnect || !st.agyOnline));
     $('statusLine').textContent = (st.hasKey ? '✨' : '🔑') + ' ' + (st.agyOnline ? '🚀AGY' : '⚪AGY') + ' • ' + (st.visibleFiles || 0) + 'f • ' + ((st.errCount || 0) === 0 ? '🟢0e' : ('🔴' + st.errCount + 'e')) + ' • ' + String(st.thinkMode || 'auto').toUpperCase();
@@ -321,7 +336,7 @@
     if ($('btnGitPush')) $('btnGitPush').classList.toggle('dim', !st.allowGithubPush);
     $('btnUndo').classList.toggle('dim', !st.canUndo);
     $('btnRedo').classList.toggle('dim', !st.canRedo);
-    $('btnGamePtr').textContent = st.pointerActive ? '🟢 Click Game...' : '🎯 Game UI';
+    $('btnGamePtr').textContent = st.pointerActive ? '🟢 Click Page...' : '🎯 Pointer';
     $('btnStopAll').classList.toggle('hidden', !(st.busy || st.hasPendingPlan || autopilotOn));
     if (st.pointedChatTarget) chatTarget = st.pointedChatTarget;
     if (st.activeLoopDetail) {
@@ -428,22 +443,18 @@
   }
 
   const setActiveTab = (mode) => {
-    ['Chat', 'Patcher', 'Forge'].forEach((k) => {
+    ['Chat', 'Patcher'].forEach((k) => {
       if ($('tab' + k)) $('tab' + k).classList.toggle('active', k === mode);
       if ($('pane' + k)) $('pane' + k).classList.toggle('hidden', k !== mode);
     });
-    if (mode === 'Forge' && window.HansForge && typeof window.HansForge.init === 'function') {
-      window.HansForge.init({ ideCmd });
-    }
   };
   $('tabChat').onclick = () => setActiveTab('Chat');
   $('tabPatcher').onclick = () => setActiveTab('Patcher');
-  if ($('tabForge')) $('tabForge').onclick = () => setActiveTab('Forge');
   $('btnSettings').onclick = () => $('settingsDrawer').classList.toggle('hidden');
   $('btnMount').onclick = (ev) => ideCmd('mount_folder', { forceNew: Boolean(ev && ev.shiftKey) });
   $('btnReconnect').onclick = () => ideCmd('reconnect_folder');
-  $('btnReloadGame').onclick = () => ideCmd('reload_game');
-  $('btnFocusTab').onclick = () => chrome.runtime.sendMessage({ type: 'HANS_FOCUS_OR_OPEN_IDE' });
+  $('btnReloadGame').onclick = () => ideCmd('refresh_hans');
+  $('btnFocusTab').onclick = () => ideCmd('nudge_hans');
   $('btnStudio').onclick = () => ideCmd('open_studio');
   $('btnClearChat').onclick = () => { try { chrome.storage.local.remove('rs_hans_sp_chat_cache_v1'); } catch (e) {} ideCmd('clear_chat'); };
   $('selModel').onchange = (e) => ideCmd('set_model', { model: e.target.value });
@@ -472,7 +483,7 @@
     await refreshTab();
     if (!activeTab || !activeTab.tabId) return;
     sysNote('🎯 Click any chat input/window on "' + activeTab.title + '"...');
-    await chrome.runtime.sendMessage({ type: 'HANS_START_CHAT_PICKER_ON_TAB', tabId: activeTab.tabId });
+    await chrome.runtime.sendMessage({ type: 'HANS_START_CHAT_PICKER_ON_TAB', tabId: activeTab.tabId }).catch(() => {});
   };
   $('btnGeminiDev').onclick = async () => {
     const res = await chrome.runtime.sendMessage({ type: 'HANS_FIND_AND_LOCK_GEMINI_TAB' }).catch(() => null);
@@ -504,7 +515,7 @@
     return [
       'Hans Chrome Side Panel UI (docked on right side of browser):',
       '- Header: ' + ($('mountPill')?.textContent || '') + ' | ' + ($('statusLine')?.textContent || '') + ' | Buttons: [' + hdrBtns.join(', ') + ']',
-      '- Mode Tabs: [💬 Hans Chat' + ($('tabChat')?.classList.contains('active') ? ' (ACTIVE)' : '') + ', ⚡ Patcher' + ($('tabPatcher')?.classList.contains('active') ? ' (ACTIVE)' : '') + ', 🎨 Forge' + ($('tabForge')?.classList.contains('active') ? ' (ACTIVE)' : '') + ']',
+      '- Mode Tabs: [💬 Hans Chat' + ($('tabChat')?.classList.contains('active') ? ' (ACTIVE)' : '') + ', ⚡ Patcher' + ($('tabPatcher')?.classList.contains('active') ? ' (ACTIVE)' : '') + ']',
       '- Chat Toolbar Row (left-to-right): [' + chatToolbarBtns.join(' | ') + ']',
       '- Target Pill: "' + ($('targetPill')?.textContent || '') + '" | Active Browser Tab Pill: "' + ($('activeTabPill')?.textContent || '') + '"',
       '- Bottom Footer Bar: [' + footBtns.join(' | ') + ']'
@@ -523,7 +534,7 @@
       const r = await ideCmd('chat_send', { text: txt, autoSnap: Boolean($('chkAutoSnap').checked), sidePanelUi: collectSidePanelUiSnapshot() });
       if (!r || !r.ok) {
         if ($('msgInput') && !$('msgInput').value.trim()) $('msgInput').value = txt;
-        sysNote('⚠️ ' + ((r && r.error) || 'Could not reach RuneStone tab.'));
+        sysNote('⚠️ ' + ((r && r.error) || 'Chat dispatch failed.'));
       }
     } catch (e) {
       if ($('msgInput') && !$('msgInput').value.trim()) $('msgInput').value = txt;
@@ -708,21 +719,29 @@
   chrome.tabs.onActivated.addListener(refreshTab);
   chrome.tabs.onUpdated.addListener((_id, info) => { if (info.status === 'complete' || info.title) refreshTab(); });
   if (window.HansIdeAutopilot) window.HansIdeAutopilot.setOnStateChange(() => applyIdeState(buildStandaloneState()));
-  let _kaPort = null, _kaPingTimer = null;
+  let _kaPort = null, _kaPingTimer = null, _kaRetryTimer = null;
+  const scheduleKeepaliveRetry = (ms) => {
+    if (_kaRetryTimer) clearTimeout(_kaRetryTimer);
+    _kaRetryTimer = setTimeout(() => { _kaRetryTimer = null; connectKeepalivePort(); }, ms);
+  };
   function connectKeepalivePort() {
     if (!chrome.runtime || !chrome.runtime.id) return;
     try {
+      if (_kaPort) { try { _kaPort.disconnect(); } catch (e) {} _kaPort = null; }
       if (_kaPingTimer) { clearInterval(_kaPingTimer); _kaPingTimer = null; }
-      _kaPort = chrome.runtime.connect({ name: 'hans_sp_keepalive' });
-      _kaPort.onDisconnect.addListener(() => {
+      const p = chrome.runtime.connect({ name: 'hans_sp_keepalive' });
+      _kaPort = p;
+      p.onDisconnect.addListener(() => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        if (_kaPort !== p) return;
         _kaPort = null;
         if (_kaPingTimer) { clearInterval(_kaPingTimer); _kaPingTimer = null; }
-        setTimeout(connectKeepalivePort, 1500);
+        scheduleKeepaliveRetry(1500);
       });
       _kaPingTimer = setInterval(() => {
-        try { if (_kaPort) _kaPort.postMessage({ type: 'ping', ts: Date.now() }); } catch (e) {}
+        try { if (_kaPort === p) p.postMessage({ type: 'ping', ts: Date.now() }); } catch (e) {}
       }, 20000);
-    } catch (e) { setTimeout(connectKeepalivePort, 2000); }
+    } catch (e) { scheduleKeepaliveRetry(2000); }
   }
   connectKeepalivePort();
   refreshTab();

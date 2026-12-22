@@ -121,7 +121,7 @@ class RuneStoneHansBot(discord.Client):
         self.save_config()
 
     def get_primary_guild(self):
-        if self.primary_guild_id:
+        if self.primary_guild_id and str(self.primary_guild_id).strip().isdigit():
             g = self.get_guild(int(self.primary_guild_id))
             if g:
                 return g
@@ -139,7 +139,7 @@ class RuneStoneHansBot(discord.Client):
         if DEVELOPER_DISCORD_ID and uid == DEVELOPER_DISCORD_ID:
             return True
         if user and getattr(self, "application", None) and getattr(self.application, "owner", None):
-            if int(uid) == int(self.application.owner.id):
+            if uid.isdigit() and int(uid) == int(self.application.owner.id):
                 return True
         return False
 
@@ -165,7 +165,7 @@ class RuneStoneHansBot(discord.Client):
         guild = self.get_primary_guild()
         if not guild:
             return None
-        if self._bridge_channel_id:
+        if self._bridge_channel_id and str(self._bridge_channel_id).strip().isdigit():
             ch = guild.get_channel(int(self._bridge_channel_id))
             if ch:
                 return ch
@@ -306,7 +306,10 @@ class RuneStoneHansBot(discord.Client):
 
         if events and self.get_guild_setting(gid, "forward_game_logs", False):
             ch_id = self.get_guild_setting(gid, "game_log_channel_id")
-            ch = guild.get_channel(int(ch_id)) if ch_id else None
+            try:
+                ch = guild.get_channel(int(ch_id)) if ch_id else None
+            except (TypeError, ValueError):
+                ch = None
             if ch:
                 lines = []
                 for ev in events[:12]:

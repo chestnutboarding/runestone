@@ -21,6 +21,10 @@ function scrubSecrets(raw) {
     .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GEMINI_KEY]')
     .replace(/\bAQ\.[0-9A-Za-z._-]{12,}\b/g, '[REDACTED_AQ_TOKEN]')
     .replace(/\bpsk_[0-9A-Za-z_-]{10,}\b/g, '[REDACTED_PSK_KEY]')
+    .replace(/\bgsk_[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_GROQ_KEY]')
+    .replace(/\bcsk-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_CEREBRAS_KEY]')
+    .replace(/\bsk-or-v1-[0-9A-Za-z_-]{20,}\b/g, '[REDACTED_OPENROUTER_KEY]')
+    .replace(/\brs_bridge_[0-9A-Za-z_-]{12,}\b/g, '[REDACTED_BRIDGE_KEY]')
     .replace(/\b(?:mfa\.[0-9A-Za-z_-]{20,}|[MNO][A-Za-z0-9_-]{22,}\.[A-Za-z0-9_-]{5,8}\.[A-Za-z0-9_-]{25,})\b/g, '[REDACTED_DISCORD_TOKEN]')
     .replace(/(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[A-Za-z0-9_-]+/gi, '$1[REDACTED_WEBHOOK_TOKEN]');
 }
@@ -625,11 +629,13 @@ async function runHansLivePlaytest(options, sender) {
               await new Promise(r => setTimeout(r, 420));
             }
           }
-          const wpM = /^([a-z0-9_]+)(?:@(\d+(?:\.\d+)?),(\d+(?:\.\d+)?))?(?::z(\d+(?:\.\d+)?))?$/i.exec(String(zoneStop || 'current'));
+          const wpM = /^([a-z0-9_]+)(?:@(\d+(?:\.\d+)?),(\d+(?:\.\d+)?))?(?::z(\d+(?:\.\d+)?))?(?::(birdseye|top|topdown|overview))?(?::h(\d+(?:\.\d+)?))?$/i.exec(String(zoneStop || 'current'));
           const baseZone = (wpM && wpM[1] || 'current').toLowerCase();
           const wpX = wpM && wpM[2] !== undefined ? Number(wpM[2]) : null;
           const wpY = wpM && wpM[3] !== undefined ? Number(wpM[3]) : null;
           const wpZoom = wpM && wpM[4] !== undefined ? Number(wpM[4]) : null;
+          const wpBirdsEye = Boolean(wpM && wpM[5]);
+          const wpAlt = wpM && wpM[6] !== undefined ? Number(wpM[6]) : 115;
           if (isFirst && !window.__hansPlaytestBackup) {
             const pt = st.stage.playerTile || { x: 18, y: 10, tx: 18, ty: 10 };
             window.__hansPlaytestBackup = {
@@ -688,7 +694,12 @@ async function runHansLivePlaytest(options, sender) {
             if (wpZoom !== null && Number.isFinite(wpZoom)) {
               st.stage.zoom = Math.max(0.55, Math.min(2.25, wpZoom));
             }
-            if (wpX !== null || wpZoom !== null) await new Promise(r => setTimeout(r, 220));
+            if (wpBirdsEye && wpX !== null && wpY !== null) {
+              window._hansCamOverride = { active: true, gx: wpX, gy: wpY, alt: wpAlt, tiltZ: 0.8, hideRoofs: true };
+            } else {
+              window._hansCamOverride = null;
+            }
+            if (wpX !== null || wpZoom !== null || wpBirdsEye) await new Promise(r => setTimeout(r, 220));
             const glWaitStart = performance.now();
             while (performance.now() - glWaitStart < 1800) {
               const glCalls = Number(window.RS25D?.renderer?.info?.render?.calls || 0);
@@ -1517,6 +1528,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (chrome.runtime && typeof chrome.runtime.sendNativeMessage === 'function') {
         const nativeRes = await new Promise((resolve) => {
+          let settled = false;
+          const finish = (val) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(nt);
+              resolve(val);
+            }
+          };
+          const nt = setTimeout(() => finish({ ok: false, error: 'native_host_timeout' }), 15000);
           try {
             chrome.runtime.sendNativeMessage('com.runestone.hans_host', {
               action: wantStartAgy ? 'start_agy' : 'restart_agy',
@@ -1526,13 +1546,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               const le = chrome.runtime.lastError;
               if (le) {
                 const em = String(le.message || 'native_host_error');
-                resolve({ ok: false, hostMissing: /not found|not specified|forbidden|exited/i.test(em), error: em });
+                finish({ ok: false, hostMissing: /not found|not specified|forbidden|exited/i.test(em), error: em });
               } else {
-                resolve(resp && typeof resp === 'object' ? resp : { ok: false, error: 'empty_native_reply' });
+                finish(resp && typeof resp === 'object' ? resp : { ok: false, error: 'empty_native_reply' });
               }
             });
           } catch (ne) {
-            resolve({ ok: false, error: String(ne && ne.message || ne) });
+            finish({ ok: false, error: String(ne && ne.message || ne) });
           }
         });
         sendResponse(Object.assign({ extId: chrome.runtime.id, method: 'native_host' }, nativeRes));
@@ -1732,12 +1752,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (act === 'resume_with_message') {
         const stopChk = await chrome.storage.local.get('rs_hans_user_stopped_v1').catch(() => ({}));
         if (Number((stopChk && stopChk.rs_hans_user_stopped_v1) || 0) > 0 || chatAutopilotState.stoppedAt || (!chatAutopilotState.active && !pl.allowActivate)) { sendResponse({ ok: false, active: false, error: 'Autopilot is stopped.' }); return; }
+        const _wasActive = Boolean(chatAutopilotState.active);
         Object.assign(chatAutopilotState, { target: Object.assign({ tabId }, target || {}), active: true, pausedForConfirm: false, stableHash: '' });
         if (String(pl.message || '').trim()) await dispatchSingleChatMessage(tabId, chatAutopilotState.target, pl.message, pl.images);
         if (chatAutopilotState.active && !chatAutopilotState.stoppedAt) {
           ensureAutopilotLoopArmed();
           await saveAutopilotState();
-          chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_EVENT', active: true, note: '▶️ Resumed Hans ↔ ' + (chatAutopilotState.target.title || 'Chat') + ' conversation.' }).catch(() => {});
+          const _nowResume = Date.now();
+          if (!_wasActive || (_nowResume - Number(chatAutopilotState._lastResumeNoteAt || 0)) > 60000) {
+            chatAutopilotState._lastResumeNoteAt = _nowResume;
+            chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_EVENT', active: true, note: '▶️ Resumed Hans ↔ ' + (chatAutopilotState.target.title || 'Chat') + ' conversation.' }).catch(() => {});
+          }
         }
         sendResponse({ ok: Boolean(chatAutopilotState.active), active: Boolean(chatAutopilotState.active) }); return;
       }

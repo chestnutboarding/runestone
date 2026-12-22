@@ -20,7 +20,7 @@
   button.danger { background: #6b1616; border-color: #f87171; color: #fecaca; }
   button.dim { opacity: 0.45; }
   select, input[type="text"], input[type="password"], textarea { background: #0b0907; color: #ffff00; border: 1.5px solid #5b5243; border-radius: 3px; padding: 4px 6px; font-family: inherit; font-size: 10.5px; outline: none; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .forge-sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 9.5px; color: #cbd5e1; }
   .forge-sliders label { display: flex; flex-direction: column; gap: 2px; background: #14110c; border: 1px solid #3a3226; border-radius: 3px; padding: 3px 4px; }
   .forge-sliders input[type="range"] { width: 100%; accent-color: #facc15; }
@@ -94,8 +94,8 @@
       <span id="mountPill" class="pill warn" style="flex:1">Unmounted</span>
       <button id="btnReconnect" class="green hidden" title="Reconnect folder">🔗</button>
       <button id="btnMount" class="green" title="Mount RuneStone folder">📂 Mount</button>
-      <button id="btnReloadGame" title="Reload Game Preview">🔄</button>
-      <button id="btnFocusTab" title="Focus or open RuneStone tab">⚡</button>
+      <button id="btnReloadGame" title="Refresh Hans">🔄</button>
+      <button id="btnFocusTab" title="Nudge Hans">👋</button>
     </div>
     <div class="row">
       <span id="statusLine" class="pill" style="flex:1">✨ Checking IDE...</span>
@@ -137,14 +137,13 @@
     <div class="tabs">
       <button id="tabChat" class="active">💬 Hans Chat</button>
       <button id="tabPatcher">⚡ Patcher</button>
-      <button id="tabForge">🎨 Forge</button>
     </div>
   </div>
 
   <div id="paneChat" class="pane">
     <div class="row">
       <button id="btnUndo" class="dim">↩ Undo</button>
-      <button id="btnGamePtr" class="green" style="flex:1" title="Pick a RuneStone game element">🎯 Game UI</button>
+      <button id="btnGamePtr" class="green" style="flex:1" title="Pick any element on the active page to inspect or edit">🎯 Pointer</button>
       <button id="btnChatPtr" style="flex:1;border-color:#c084fc;color:#f3e8ff;" title="Pick a chat window on any tab">💬 Chat Tab</button>
       <button id="btnGeminiDev" style="flex:1;border-color:#38bdf8;color:#bae6fd;" title="Link Hans ↔ Google Gemini Co-Dev Autopilot">✨ Gemini</button>
       <button id="btnRedo" class="dim">↪ Redo</button>
@@ -194,8 +193,6 @@
     <div id="patchLogBox">Waiting for IDE state...</div>
   </div>
 
-  <div id="paneForge" class="pane hidden"></div>
-
   <div id="playtestModal" class="pt-backdrop hidden">
     <div class="pt-card" role="dialog" aria-label="4-Zone Live Playtest Telemetry">
       <div class="pt-hdr">
@@ -223,7 +220,6 @@
   <script src="ide_core.js"></script>
   <script src="ide_diagnostics.js"></script>
   <script src="ide_autopilot.js"></script>
-  <script src="ide_forge.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

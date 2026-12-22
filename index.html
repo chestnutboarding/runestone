@@ -52,7 +52,9 @@
     #tabContentArea[data-pane-size="compact"] .lg\:grid-cols-12, #tabContentArea[data-pane-size="compact"] .lg\:grid-cols-2, #tabContentArea[data-pane-size="compact"] .md\:grid-cols-2 { grid-template-columns: minmax(0, 1fr) !important; }
     #tabContentArea[data-pane-size="narrow"] [class*="lg:col-span-"], #tabContentArea[data-pane-size="compact"] [class*="lg:col-span-"] { grid-column: 1 / -1 !important; }
     #tabContentArea[data-pane-size="narrow"] .lg\:grid-cols-4, #tabContentArea[data-pane-size="narrow"] .md\:grid-cols-4, #tabContentArea[data-pane-size="narrow"] .lg\:grid-cols-5, #tabContentArea[data-pane-size="narrow"] .lg\:grid-cols-3, #tabContentArea[data-pane-size="narrow"] .md\:grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    #tabContentArea[data-pane-size="narrow"] .sm\:grid-cols-7, #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-7, #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-6, #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    #tabContentArea[data-pane-size="narrow"] .sm\:grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+    #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-7 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-6, #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     #tabContentArea[data-pane-size="narrow"] .sm\:grid-cols-6.lg\:grid-cols-12 { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
     #tabContentArea[data-pane-size="compact"] .sm\:grid-cols-6.lg\:grid-cols-12 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
     #tabContentArea[data-pane-size="compact"] .lg\:grid-cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -156,16 +158,12 @@
       <canvas id="stageCanvas" class="w-full h-full block cursor-crosshair"></canvas>
 
       <div id="stageTopLeftOverlay" class="absolute top-2 left-2 z-20 pointer-events-none space-y-1 max-w-[calc(100%-296px)]">
-        <div class="bg-[#14100c]/95 border border-[#3d352a] px-3 py-1.5 rounded-sm overflow-hidden">
-          <div class="flex items-center gap-2 min-w-0">
-            <span id="stageLocationTitle" class="text-[13px] font-extrabold uppercase tracking-wide osrs-text-yellow shrink-0 truncate max-w-[58%]">HOME — WHITECRAG REACH</span>
-            <span id="stageSubTitle" class="text-[11px] font-bold osrs-text-orange min-w-0 truncate">[MINING]</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-semibold text-[#fff6e5] mt-0.5">
-            <span id="identitySummaryText">Nord • Malzorak</span>
-            <span class="text-[#9d8d72]">•</span>
-            <span id="petSummaryText" class="osrs-text-green font-bold">Pet Stone: Fire Imp</span>
-          </div>
+        <div id="osrsStageHoverReadout" class="hidden bg-[#000000]/80 border border-[#3d352a]/80 px-2 py-0.5 rounded-sm text-[12px] font-bold leading-tight text-white shadow"></div>
+        <div class="hidden" aria-hidden="true">
+          <span id="stageLocationTitle">HOME — WHITECRAG REACH</span>
+          <span id="stageSubTitle">[MINING]</span>
+          <span id="identitySummaryText">Nord • Malzorak</span>
+          <span id="petSummaryText">Pet Stone: Fire Imp</span>
         </div>
         <div class="flex flex-wrap gap-1">
           <span id="highRiskBadge" class="hidden px-2 py-0.5 bg-red-950/95 border border-red-500/70 rounded-sm text-[9px] font-extrabold mono osrs-text-yellow uppercase">☠️ HIGH-RISK ZONE (1.25x SPD / 1.2x LOOT)</span>

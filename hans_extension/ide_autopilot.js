@@ -13,7 +13,7 @@
   const getDefaultHansApiKey = () => ['AQ.Ab8RN6I', 'qoZmyJ5oPL', 'G0nAKTM2o1', 'Tt4lGl1MdU', 'puLNvVgRlS', '0xw'].join('');
 
   const makeDefaultWorkerSecret = () => 'hans_adm_' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
-  let cfg = { apiKey: getDefaultHansApiKey(), model: 'gemini-4-hydrogen', thinkMode: 'auto', perpetualAutoDev: false, confirmApplyGate: false, allowGithubPush: false, groqKey: '', openrouterKey: '', workerUrl: '', workerAdminSecret: '', discordWebhookUrl: '' };
+  let cfg = { apiKey: getDefaultHansApiKey(), model: 'gemini-4-hydrogen', thinkMode: 'auto', perpetualAutoDev: false, confirmApplyGate: false, allowGithubPush: false, groqKey: '', openrouterKey: '', cerebrasKey: '', ollamaUrl: '', ollamaModel: '', workerUrl: '', workerAdminSecret: '', discordWebhookUrl: '' };
   let dynamicModels = [];
   let _workerSyncTimer = null;
   const modelCooldownUntil = new Map();
@@ -68,9 +68,15 @@
   let situationCheckTimer = null;
   let _lastCompletedTurnHash = '';
   let _lastOutboundReply = null;
+  let _pendingAdvisorCritiques = [];
   let _lastAutoTabReloadAt = 0;
   const _situationLogAt = new Map();
   let watchdogStopGen = 0;
+  const drainPendingAdvisorCritiques = () => {
+    if (!Array.isArray(_pendingAdvisorCritiques) || !_pendingAdvisorCritiques.length) return '';
+    const batch = _pendingAdvisorCritiques.splice(0, _pendingAdvisorCritiques.length).slice(-4);
+    return '\n\n[HANS POST-APPLY AI ADVISOR CRITIQUE — VERIFY & FIX IF REAL]\n' + batch.join('\n\n');
+  };
   const FRESH_TS_KEY = 'rs_hans_fresh_tabs_v1';
   const readFreshTabTs = () => {
     try {
@@ -100,6 +106,7 @@
     handleAutopilotTurn._inFlight = 0;
     handleAutopilotTurn._lastTurnSig = '';
     handleAutopilotTurn._lastResumeSig = '';
+    _pendingAdvisorCritiques = [];
     if (handleAutopilotTurn._cachedReplies instanceof Map) handleAutopilotTurn._cachedReplies.clear();
     startGeminiDevSession._lastSig = '';
     try {
@@ -134,7 +141,10 @@
         if (typeof saved.freezeHans === 'boolean') cfg.freezeHans = saved.freezeHans;
         if (typeof saved.allowGithubPush === 'boolean') cfg.allowGithubPush = saved.allowGithubPush;
         if (saved.groqKey) cfg.groqKey = String(saved.groqKey).trim();
+        if (saved.cerebrasKey) cfg.cerebrasKey = String(saved.cerebrasKey).trim();
         if (saved.openrouterKey) cfg.openrouterKey = String(saved.openrouterKey).trim();
+        if (saved.ollamaUrl) cfg.ollamaUrl = String(saved.ollamaUrl).trim();
+        if (saved.ollamaModel) cfg.ollamaModel = String(saved.ollamaModel).trim();
         if (saved.workerUrl) cfg.workerUrl = String(saved.workerUrl).trim();
         if (saved.workerAdminSecret) cfg.workerAdminSecret = String(saved.workerAdminSecret).trim();
         if (saved.discordWebhookUrl) cfg.discordWebhookUrl = String(saved.discordWebhookUrl).trim();
@@ -161,7 +171,10 @@
           if (typeof sc.freezeHans === 'boolean') cfg.freezeHans = sc.freezeHans;
           if (typeof sc.allowGithubPush === 'boolean') cfg.allowGithubPush = sc.allowGithubPush;
           if (sc.groqKey) cfg.groqKey = String(sc.groqKey).trim();
+          if (sc.cerebrasKey) cfg.cerebrasKey = String(sc.cerebrasKey).trim();
           if (sc.openrouterKey) cfg.openrouterKey = String(sc.openrouterKey).trim();
+          if (sc.ollamaUrl) cfg.ollamaUrl = String(sc.ollamaUrl).trim();
+          if (sc.ollamaModel) cfg.ollamaModel = String(sc.ollamaModel).trim();
           if (sc.workerUrl) cfg.workerUrl = String(sc.workerUrl).trim();
           if (sc.workerAdminSecret) cfg.workerAdminSecret = String(sc.workerAdminSecret).trim();
           if (sc.discordWebhookUrl) cfg.discordWebhookUrl = String(sc.discordWebhookUrl).trim();
@@ -196,15 +209,20 @@
       const tabs = await chrome.tabs.query({});
       const rsTab = (tabs || []).find(t => t && t.id && (/(?:runestone|index\.html)/i.test(String(t.url || '') + ' ' + String(t.title || ''))));
       if (rsTab && rsTab.id && chrome.scripting && chrome.scripting.executeScript) {
-        const inj = await chrome.scripting.executeScript({
-          target: { tabId: rsTab.id },
-          func: () => {
-            try {
-              const c = JSON.parse(localStorage.getItem('runestone_cloud_relay_cfg_v1') || '{}');
-              return String((c && c.url) || '').trim();
-            } catch (e) { return ''; }
-          }
-        }).catch(() => null);
+        const inj = await new Promise((resolve) => {
+          let done = false;
+          const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+          const t = setTimeout(() => finish(null), 2200);
+          chrome.scripting.executeScript({
+            target: { tabId: rsTab.id },
+            func: () => {
+              try {
+                const c = JSON.parse(localStorage.getItem('runestone_cloud_relay_cfg_v1') || '{}');
+                return String((c && c.url) || '').trim();
+              } catch (e) { return ''; }
+            }
+          }).then(finish, () => finish(null));
+        });
         const discovered = normalizeWorkerHttpBase(inj && inj[0] && inj[0].result);
         if (/^https?:\/\//i.test(discovered)) {
           cfg.workerUrl = discovered;
@@ -386,15 +404,15 @@
     const reasons = [];
     const files = (dry && dry.changedPaths) || [];
     const audit = (dry && dry.diffAudit) || [];
-    const lines = String(patchCode || '').split('\n').length;
-    if (files.length > 2) reasons.push('Multi-file (' + files.length + ' files)');
-    if (lines > 180) reasons.push('Large patch (' + lines + 'L)');
-    if (audit.some(a => a.startsWith('RAW_FILE:'))) reasons.push('New/raw file write');
-    if (audit.some(a => a.startsWith('ADDED:') || a.startsWith('REMOVED:'))) reasons.push('Adds/removes symbols');
-    if (files.some(f => ['index.html', 'data_catalogs.js', 'wiki_codex.js', 'ui_renderer.js'].includes(f))) {
-      reasons.push('Core UI/catalog/wiki file');
-    }
-    return { tier: reasons.length > 0 ? 2 : 1, reasons };
+    const code = String(patchCode || '');
+    const lines = code.split('\n').length;
+    const highRiskRe = /\b(?:eval\s*\(|new\s+Function\s*\(|child_process|os\.system\s*\(|shutil\.rmtree\s*\()\b/i;
+    const secretRe = /\b(?:AIza[0-9A-Za-z_-]{30,}|gsk_[0-9A-Za-z_-]{20,}|csk-[0-9A-Za-z_-]{20,}|sk-or-v1-[0-9A-Za-z_-]{20,})\b/;
+    if (secretRe.test(code)) reasons.push('Hardcoded secret pattern detected');
+    if (highRiskRe.test(code)) reasons.push('High-risk dynamic/destructive execution pattern');
+    if (audit.some(a => a.startsWith('REMOVED:')) && files.length > 3) reasons.push('Multi-file symbol removal (' + files.length + ' files)');
+    const tier = reasons.length > 0 ? 3 : ((files.length > 2 || lines > 220) ? 2 : 1);
+    return { tier, reasons };
   }
 
   async function callOpenAiCompat(url, key, model, promptText, extraHeaders) {
@@ -419,7 +437,7 @@
     }
   }
 
-  async function callGeminiDirect(promptText, snap) {
+  async function callGeminiDirect(promptText, snap, opts) {
     const core = window.HansIdeCore;
     const apiKey = String(cfg.apiKey || getDefaultHansApiKey()).trim();
     const parts = [{ text: promptText }];
@@ -442,7 +460,11 @@
       modelCooldownUntil.set(mId, Date.now() + ms);
       try { sessionStorage.setItem('rs_hans_model_cd_v1', JSON.stringify(Object.fromEntries(modelCooldownUntil))); } catch (e) {}
     };
-    const rawOrder = [...new Set([cfg.model || 'gemini-4-hydrogen', ...FREE_FALLBACK_ORDER, ...dynamicModels])];
+    const wantFastOnly = Boolean(opts && opts.fastOnly);
+    const baseOrder = wantFastOnly
+      ? [...new Set([...FREE_FALLBACK_ORDER, ...dynamicModels.filter(m => !/(?:pro|neon|carbon|ultra|thinking)/i.test(m))])]
+      : [...new Set([cfg.model || 'gemini-4-hydrogen', ...FREE_FALLBACK_ORDER, ...dynamicModels])];
+    const rawOrder = baseOrder.length ? baseOrder : FREE_FALLBACK_ORDER.slice();
     const modelOrder = rawOrder.filter(m => (modelCooldownUntil.get(m) || 0) <= now);
     const activeOrder = modelOrder.length
       ? modelOrder
@@ -451,7 +473,10 @@
     if (apiKey) {
       for (const mId of activeOrder) {
         const useTextOnly = /^gemma-/i.test(mId);
-        const reqTimeoutMs = /(?:pro|neon|carbon)/i.test(mId) ? 45000 : 24000;
+        const _customTimeout = Number(opts && opts.timeoutMs) || 0;
+        const reqTimeoutMs = _customTimeout > 0
+          ? _customTimeout
+          : (/(?:pro|neon|carbon)/i.test(mId) ? 28000 : 14000);
         try {
           const ctrl = new AbortController();
           const tid = setTimeout(() => ctrl.abort(), reqTimeoutMs);
@@ -523,7 +548,22 @@
         lastErr = '[openrouter:' + om + '] ' + oRes.error;
       }
     }
-    if (core && core.state && core.state.agyOnline) {
+    const cerebrasKey = String(cfg.cerebrasKey || '').trim();
+    if (cerebrasKey) {
+      for (const cm of ['llama-3.3-70b', 'qwen-3-32b']) {
+        const cRes = await callOpenAiCompat('https://api.cerebras.ai/v1/chat/completions', cerebrasKey, cm, promptText);
+        if (cRes.ok) return { ok: true, text: cRes.text, model: 'cerebras:' + cm };
+        lastErr = '[cerebras:' + cm + '] ' + cRes.error;
+      }
+    }
+    const ollamaUrl = String(cfg.ollamaUrl || '').trim().replace(/\/+$/, '');
+    if (ollamaUrl) {
+      const oMod = String(cfg.ollamaModel || 'qwen2.5-coder:7b').trim();
+      const olRes = await callOpenAiCompat(ollamaUrl + '/v1/chat/completions', 'ollama', oMod, promptText);
+      if (olRes.ok) return { ok: true, text: olRes.text, model: 'ollama:' + oMod };
+      lastErr = '[ollama:' + oMod + '] ' + olRes.error;
+    }
+    if (!wantFastOnly && core && core.state && core.state.agyOnline) {
       const askRes = await core.daemonCall('/ask', 'POST', {
         prompt: promptText,
         systemContext: 'You are Hans, RuneStone standalone Chrome Extension IDE co-dev. Answer concisely.'
@@ -548,6 +588,73 @@
     }
     const _rawTurnTxt = String((pl && pl.lastTurnText) || '').trim();
     const _turnSig = _rawTurnTxt.slice(0, 140) + '|' + _rawTurnTxt.slice(-80) + '|' + _rawTurnTxt.length + '|' + (Array.isArray(pl && pl.codeBlocks) ? pl.codeBlocks.length : 0);
+    const _wtRe = /^[ \t]*(?:\/\/|#)[ \t]*@watchdog-task\b[^\n]*\n?/i;
+    const _isPatchDirective = (t) => /^[ \t]*\/\/[ \t]*@(?:patch-block|file|raw-file|remove|delete-lines):[ \t]*\S/im.test(t);
+    const _wtBlocks = (Array.isArray(pl && pl.codeBlocks) ? pl.codeBlocks : [])
+      .map((b) => String((b && (b.code || b.text)) || b || '').trim())
+      .filter((t) => _wtRe.test(t) && !_isPatchDirective(t));
+    const _wtCore = window.HansIdeCore || null;
+    const _wtDirH = (_wtCore && _wtCore.state && _wtCore.state.dirHandle) || null;
+    const _wtCanDaemon = Boolean(_wtCore && typeof _wtCore.daemonCall === 'function');
+    if (_wtBlocks.length && (_wtDirH || _wtCanDaemon)) {
+      if (!(window.__rsWtDone instanceof Set)) window.__rsWtDone = new Set();
+      handleAutopilotTurn._wtDone = window.__rsWtDone;
+      if (window.__rsWtDone.has(_turnSig)) return { ok: true, action: 'none' };
+      {
+        window.__rsWtDone.add(_turnSig);
+        window.__rsLastHansActAt = Date.now();
+        const _wtMatch = _wtRe.exec(_wtBlocks[0]);
+        const _wtCmd = _wtMatch ? _wtBlocks[0].slice(_wtMatch.index + _wtMatch[0].length).trim() : '';
+        if (_wtCmd) {
+          const _wtId = 'wt_' + Date.now();
+          const _wtPayload = JSON.stringify([{ id: _wtId, cmd: _wtCmd }]);
+          try {
+            let _ipcDir = null;
+            if (_wtDirH) {
+              _ipcDir = await _wtDirH.getDirectoryHandle('.hans_ipc', { create: true });
+              const _qFh = await _ipcDir.getFileHandle('watchdog_tasks.json', { create: true });
+              const _w = await _qFh.createWritable();
+              await _w.write(_wtPayload);
+              await _w.close();
+            } else {
+              const _wRes = await _wtCore.daemonCall('/write', 'POST', { files: { '.hans_ipc/watchdog_tasks.json': _wtPayload } }, 15000);
+              if (!_wRes || !_wRes.ok) throw new Error((_wRes && _wRes.error) || 'daemon /write failed');
+            }
+            pushMsg({ who: 'hans', text: '⏳ Watchdog task queued: ' + _wtId + (_ipcDir ? '' : ' (via AGY)') });
+            let _wtRec = null;
+            for (let _i = 0; _i < 45; _i++) {
+              await new Promise((res) => setTimeout(res, 1000));
+              try {
+                let _rArr = null;
+                if (_ipcDir) {
+                  const _rFh = await _ipcDir.getFileHandle('watchdog_task_results.json', { create: false });
+                  const _rTxt = await (await _rFh.getFile()).text();
+                  _rArr = JSON.parse(_rTxt || '[]');
+                } else {
+                  const _rRes = await _wtCore.daemonCall('/read_binary?path=.hans_ipc%2Fwatchdog_task_results.json', 'GET', null, 8000);
+                  if (_rRes && _rRes.ok) _rArr = Array.isArray(_rRes.json) ? _rRes.json : JSON.parse(_rRes.text || '[]');
+                }
+                if (Array.isArray(_rArr)) { _wtRec = _rArr.find((x) => x && x.id === _wtId) || null; }
+              } catch (e) {}
+              if (_wtRec) break;
+            }
+            if (_wtRec) {
+              const _wtSummary = (_wtRec.ok ? '✅' : '❌') + ' Watchdog task ' + _wtId + ' (rc=' + _wtRec.rc + ')\n' + String(_wtRec.stdout || '').trim().slice(-1200) + (_wtRec.stderr ? '\nERR: ' + String(_wtRec.stderr).trim().slice(-500) : '');
+              pushMsg({ who: 'hans', text: _wtSummary });
+              return { ok: true, action: 'reply', message: '[WATCHDOG RESULT]\n' + _wtSummary };
+            } else {
+              const _wtTimeoutMsg = '⚠️ Watchdog task ' + _wtId + ' timed out waiting for result (is hans_runtime/hans_watchdog.py running?).';
+              pushMsg({ who: 'hans', text: _wtTimeoutMsg });
+              return { ok: true, action: 'reply', message: '[WATCHDOG RESULT]\n' + _wtTimeoutMsg };
+            }
+          } catch (e) {
+            const _wtErrMsg = '❌ Watchdog task dispatch failed: ' + String((e && e.message) || e);
+            pushMsg({ who: 'hans', text: _wtErrMsg });
+            return { ok: true, action: 'reply', message: '[WATCHDOG RESULT]\n' + _wtErrMsg };
+          }
+        }
+      }
+    }
     const _nowMs = Date.now();
     if (!(handleAutopilotTurn._cachedReplies instanceof Map)) handleAutopilotTurn._cachedReplies = new Map();
     for (const [ck, cv] of handleAutopilotTurn._cachedReplies.entries()) {
@@ -556,6 +663,9 @@
     const target0 = (pl && pl.target) || pointedChatTarget || null;
     const pendCached = _rawTurnTxt.length > 0 ? handleAutopilotTurn._cachedReplies.get(_turnSig) : null;
     if (pendCached && target0 && target0.tabId) {
+      if ((_nowMs - Number(pendCached.lastTryAt || 0)) < 12000) {
+        return { ok: true, action: 'none' };
+      }
       const retryMeta = await chrome.tabs.sendMessage(target0.tabId, { type: 'HANS_CHAT_READ_MESSAGES', containerSelector: target0.containerSelector || '' }, { frameId: 0 }).catch(() => null);
       if (retryMeta && retryMeta.lastUserWasHans && Number(retryMeta.userCount || 0) > pendCached.baseUserCount) {
         handleAutopilotTurn._cachedReplies.delete(_turnSig);
@@ -649,7 +759,8 @@
     lastGeminiTurnAt = Date.now();
     geminiThreadTurns = Math.max(geminiThreadTurns + 1, Number((liveChatMeta && liveChatMeta.modelCount) || 0));
     if (stallRecoveryAttempts > 0) {
-      recordHansKnowledge({ type: 'telemetry', tag: 'stall_recovery', files: [], text: 'Recovered Gemini stall after ' + stallRecoveryAttempts + ' attempt(s)' }).catch(() => {});
+      const isTrueStall = stallRecoveryAttempts >= 2;
+      recordHansKnowledge({ type: 'telemetry', tag: isTrueStall ? 'stall_recovery' : 'nudge_recovery', files: [], text: (isTrueStall ? 'Recovered Gemini stall after ' : 'Single nudge recovered reply after ') + stallRecoveryAttempts + ' attempt(s)' }).catch(() => {});
       pushMsg({ who: 'hans', text: '✅ Recovery worked — Gemini replied cleanly and our Master Plan loop is back in sync.' });
     }
     stallRecoveryAttempts = 0;
@@ -662,6 +773,10 @@
       if (fTxt && !isMetaResumePhrase(fTxt)) {
         lastActiveFocus = fTxt;
         try { localStorage.setItem(FOCUS_KEY, fTxt); } catch (e) {}
+        if (/\b(?:perpetual(?:ly)?|indefinite(?:ly)?|continuous(?:ly)?)\b|\bdon'?t\s+stop\b|\bwithout\s+stopping\b/i.test(fTxt) && !cfg.perpetualAutoDev) {
+          cfg.perpetualAutoDev = true;
+          saveCfg();
+        }
       }
     }
     await core.ensureFilesLoaded(false);
@@ -687,29 +802,52 @@
     const isMultiPassInProgress = /\b(?:pass|part|chunk|sub-step)\s+1\s+of\s+[2-9]\b|\bpass\s+2\s+(?:immediately\s+after|next|will\s+complete)\b/i.test(lastText);
     const plBlocks = Array.isArray(pl && pl.codeBlocks) ? pl.codeBlocks : [];
     const liveBlocks = (liveChatMeta && !liveChatMeta.streaming && Array.isArray(liveChatMeta.codeBlocks)) ? liveChatMeta.codeBlocks : [];
-    const blocks = (liveBlocks.length >= plBlocks.length ? liveBlocks : plBlocks).slice();
-    if (blocks.length === 0 && lastText) {
+    const blocks = [];
+    const seenBlockKeys = new Set();
+    const pushUniqueBlock = (b) => {
+      const c = String((b && b.code) || '').trim();
+      if (!c) return;
+      const k = c.length + ':' + c.slice(0, 80) + ':' + c.slice(-40);
+      if (seenBlockKeys.has(k)) return;
+      seenBlockKeys.add(k);
+      blocks.push({ lang: String((b && b.lang) || '').trim().toLowerCase(), code: c });
+    };
+    for (const b of liveBlocks) pushUniqueBlock(b);
+    for (const b of plBlocks) pushUniqueBlock(b);
+    const hasLinePatchHeader = (s) => /^[ \t]*\/\/[ \t]*@(?:file|patch-block|raw-file|remove|delete-lines):[ \t]*\S/im.test(String(s || ''));
+    const isExplicitPacketBlock = (b) => {
+      const c = String((b && b.code) || '').trim();
+      const lg = String((b && b.lang) || '').toLowerCase();
+      return (lg === 'text' || lg === 'plaintext' || lg === '') && /^[\s\u00a0]*(?:📦[\s\u00a0]*)?packet[\s\u00a0]*[:\r\n]/i.test(c) && !hasLinePatchHeader(c);
+    };
+    const hasPatchInBlocks = blocks.some(b => hasLinePatchHeader(b.code));
+    const hasExplicitPktInBlocks = blocks.some(isExplicitPacketBlock);
+    if ((!blocks.length || (!hasPatchInBlocks && !hasExplicitPktInBlocks)) && lastText) {
       const fenceRe = new RegExp('\x60\x60\x60([a-z0-9_+-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\x60\x60\x60', 'gi');
-      for (const fm of lastText.matchAll(fenceRe)) {
-        const fc = String(fm[2] || '').trim();
-        if (fc) blocks.push({ lang: String(fm[1] || '').trim().toLowerCase(), code: fc });
+      for (const fm of lastText.matchAll(fenceRe)) pushUniqueBlock({ lang: fm[1], code: fm[2] });
+      if (!blocks.some(b => hasLinePatchHeader(b.code)) && !blocks.some(isExplicitPacketBlock) && /^[ \t]*\/\/[ \t]*@patch-block:[ \t]*\S[^\r\n]*[\s\S]*?^[ \t]*\/\/[ \t]*>>>NEW[ \t]*$/im.test(lastText)) {
+        const rawPatch = lastText.match(/(^[ \t]*\/\/[ \t]*@patch-block:[ \t]*\S[^\r\n]*[\s\S]*?^[ \t]*\/\/[ \t]*>>>NEW[ \t]*$)/im);
+        if (rawPatch && rawPatch[1]) pushUniqueBlock({ lang: 'javascript', code: rawPatch[1] });
       }
       if (blocks.length === 0 && /📦\s*Packet\b/i.test(lastText)) {
         const afterPkt = lastText.split(/📦\s*Packet[ \t:]*\r?\n?/i).pop() || '';
         const cleanedPkt = afterPkt.replace(/^(?:plain\s*text|text|copy(?:\s*code)?)[ \t]*\r?\n/i, '').trim();
-        if (cleanedPkt) blocks.push({ lang: 'text', code: cleanedPkt });
+        if (cleanedPkt) pushUniqueBlock({ lang: 'text', code: cleanedPkt });
       }
     }
 
     const isPatchBlock = (b) => {
+      if (isExplicitPacketBlock(b)) return false;
       const c = String((b && b.code) || '');
-      if (/\/\/[ \t]*@(?:file|patch-block|raw-file|remove):/i.test(c)) return true;
+      if (hasLinePatchHeader(c)) return true;
       const lg = String((b && b.lang) || '').toLowerCase();
       return (lg === 'js' || lg === 'javascript') && /^[ \t]*(?:export[ \t]+)?(?:(?:async[ \t]+)?function|class)[ \t]+[a-zA-Z0-9_$]+/m.test(c);
     };
 
     const patchBlocks = blocks.filter(isPatchBlock);
     if (patchBlocks.length > 0) {
+      handleAutopilotTurn._nudgeSig = '';
+      handleAutopilotTurn._nudgeCount = 0;
       const patchCode = patchBlocks.map(b => b.code).join('\n\n');
       let dry = core.applyStepToVirtualWorkspace(patchCode, core.state.files);
       if (!dry.ok && /OLD SNIPPET NOT FOUND/i.test(dry.error || '')) {
@@ -733,6 +871,12 @@
       if (!dry.ok || !syn.ok) {
         const err = (!dry.ok ? dry.error : syn.error) || 'Patch validation failed.';
         if (dry && dry.alreadyApplied) {
+          const _aaNow = Date.now();
+          if (window.__rsLastAlreadyAppliedErr === err && (_aaNow - Number(window.__rsLastAlreadyAppliedAt || 0)) < 60000) {
+            return { ok: true, action: 'none' };
+          }
+          window.__rsLastAlreadyAppliedErr = err;
+          window.__rsLastAlreadyAppliedAt = _aaNow;
           pushMsg({ who: 'hans', text: 'ℹ️ ' + err });
           return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans Patcher Guard: ' + err });
         }
@@ -817,10 +961,10 @@
         }
       }
       const tierInfo = classifyPatchTier(dry, patchCode);
-      if (tierInfo.tier === 1 || cfg.perpetualAutoDev !== false || !cfg.confirmApplyGate) {
+      if (tierInfo.tier < 3 || cfg.perpetualAutoDev !== false || !cfg.confirmApplyGate) {
         const hasExt = dry.changedPaths.some(f => /^hans_extension\//i.test(f));
         const hardExt = core.needsHardExtReload ? core.needsHardExtReload(dry.changedPaths) : hasExt;
-        const gameTouched = dry.changedPaths.some(f => !/^(?:hans_extension\/|hans_agy_daemon\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
+        const gameTouched = dry.changedPaths.some(f => !/^(?:hans_extension\/|hans_runtime\/|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
         const visualTouched = dry.changedPaths.some(f => /^world_25d\/|^(?:ui_renderer\.js|index\.html)$/i.test(f));
         const lbl = tierInfo.tier === 1 ? 'Autopilot Tier-1 Fix' : 'Perpetual Auto-Dev Patch';
         const allowRm = new Set();
@@ -830,15 +974,26 @@
           if (toks.length) toks.forEach(x => allowRm.add(x.split('@')[0])); else allowAnyRm = true;
         }
         if (isStopped()) return { ok: true, action: 'none' };
+        const preAdv = await checkPreApplyAiAdvisors(dry.changedPaths, patchCode);
+        if (isStopped()) return { ok: true, action: 'none' };
+        if (preAdv.blocked) {
+          pushMsg({ who: 'hans', text: '🛡️ Pre-apply AI advisor (' + preAdv.provider + ') blocked patch on ' + dry.changedPaths.join(', ') + ' before disk write.' });
+          return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans Pre-Apply AI Advisor (' + preAdv.provider + ') flagged a concrete risk and HELD this patch before writing to disk:\n\n' + preAdv.text + '\n\nFix the issue and resend the corrected Smart Patcher block.' });
+        } else if (preAdv.provider) {
+          pushMsg({ who: 'hans', text: '✅ Pre-apply AI advisor (' + preAdv.provider + ') cleared ' + dry.changedPaths.join(', ') + '.' });
+        }
         const preFns = typeof diag.buildWorkspaceIndex === 'function' ? new Set(diag.buildWorkspaceIndex().symbols.filter(s => s.kind === 'function').map(s => s.name + '@' + s.file)) : null;
+        const beforeVisFrame = (visualTouched && typeof diag.captureGameCanvasFrame === 'function') ? await diag.captureGameCanvasFrame().catch(() => null) : null;
         let applyRes = await core.applySmartPatch(patchCode, { historyLabel: lbl, deferExtReload: hasExt });
+// @hans-lock-start: autopilot_agy_write_heal
         if ((!applyRes || !applyRes.ok) && !cfg.confirmApplyGate && /ipc_readonly_handle|daemon offline|mount|folder write failed|timeout|all_transports_failed/i.test(String((applyRes && applyRes.error) || ''))) {
           pushMsg({ who: 'hans', text: '⏳ Self-healing AGY/folder transport and retrying disk write...' });
-          for (let wTry = 0; wTry < 3; wTry++) {
-            if (wTry === 0 && typeof window._hansRestartAgy === 'function') {
-              await window._hansRestartAgy({ reason: 'autopilot_write_heal' }).catch(() => null);
+          for (let wTry = 0; wTry < 4; wTry++) {
+            if (typeof window._hansRestartAgy === 'function' && (wTry === 0 || wTry === 2)) {
+              const coldStart = wTry === 2;
+              await window._hansRestartAgy({ force: true, startAgy: coldStart, coldOnly: coldStart, reason: 'autopilot_write_heal_' + wTry }).catch(() => null);
             }
-            await new Promise(r => setTimeout(r, 1200));
+            await new Promise(r => setTimeout(r, wTry === 0 ? 1200 : 1800));
             if (typeof core.tryAutoRestoreSavedFolder === 'function') await core.tryAutoRestoreSavedFolder().catch(() => {});
             await core.daemonCall('/ping', 'GET', null, 3500);
             if (core.state && (core.state.agyOnline || core.state.dirHandle)) {
@@ -847,6 +1002,7 @@
             }
           }
         }
+// @hans-lock-end: autopilot_agy_write_heal
         if (applyRes && applyRes.ok) {
           const wantPostSnap = visualTouched && /\bREQUEST_SCREENSHOT\s*:\s*true\b|\[REQUEST_VISUAL\]/i.test(lastText);
           const wantPostQa = Boolean(visualTouched || wantPostSnap || /\bREQUEST_PLAYTEST\s*:\s*true\b|\[REQUEST_QA\]/i.test(lastText));
@@ -854,12 +1010,31 @@
           if (!vCheck.ok) {
             circuitBreakerCount++;
             pushMsg({ who: 'hans', text: '↩️ Auto-rolled back (' + vCheck.stage + ': ' + vCheck.reason + ').' });
-            if (circuitBreakerCount >= 3) { circuitBreakerCount = 0; pushMsg({ who: 'hans', text: '🛑 Circuit breaker tripped after 3 consecutive rollbacks — paused autopilot.' }); return { ok: true, action: 'await_patch_confirm' }; }
             const rbAdv = getFileKnowledgeAdvisory(dry.changedPaths);
+            if (circuitBreakerCount >= 3) {
+              circuitBreakerCount = 0;
+              retryCount = 0;
+              if (cfg.perpetualAutoDev !== false) {
+                pushMsg({ who: 'hans', text: '🔄 3 consecutive rollbacks (' + vCheck.stage + ') — forcing fresh Packet root-cause read instead of halting perpetual loop.' });
+                return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans circuit breaker hit 3 consecutive rollbacks (' + vCheck.stage + ': ' + vCheck.reason + ').\n' + (rbAdv ? (rbAdv + '\n\n') : '') + 'STOP patching this symptom blindly. Request a standalone 📦 Packet (upstream callers + full target function + selftest) before authoring a root-cause fix.' });
+              }
+              pushMsg({ who: 'hans', text: '🛑 Circuit breaker tripped after 3 consecutive rollbacks — paused autopilot.' });
+              return { ok: true, action: 'stop' };
+            }
             return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans Self-Guard auto-rolled back that patch (' + vCheck.stage + '):\n' + (vCheck.report || vCheck.reason) + (rbAdv ? ('\n\n' + rbAdv) : '') + '\n\nFix the root cause and resend.' });
           }
           retryCount = 0;
           let rec = vCheck.receipt, ptExtra = vCheck.ptExtra || '', ptImgs = Array.isArray(vCheck.ptImgs) ? vCheck.ptImgs.slice() : [];
+          if (beforeVisFrame && beforeVisFrame.ok && typeof diag.captureGameCanvasFrame === 'function' && typeof diag.computeVisualFrameDiff === 'function') {
+            const afterVisFrame = await diag.captureGameCanvasFrame().catch(() => null);
+            if (afterVisFrame && afterVisFrame.ok) {
+              const vDiff = await diag.computeVisualFrameDiff(beforeVisFrame.dataUrl, afterVisFrame.dataUrl).catch(() => null);
+              if (vDiff && vDiff.ok) {
+                const bStr = vDiff.bbox ? ('bbox=' + vDiff.bbox.xPct + '%,' + vDiff.bbox.yPct + '% ' + vDiff.bbox.wPct + '%x' + vDiff.bbox.hPct + '%') : 'bbox=none';
+                ptExtra += '\n[VISUAL DIFF] zone=' + (afterVisFrame.zone || 'unknown') + ' changed=' + vDiff.changedPct + '% (' + vDiff.changedPixels + '/' + vDiff.totalPixels + 'px) ' + bStr;
+              }
+            }
+          }
           const charSheetMode = dry.changedPaths.some(f => /world_25d_hair\.js$/i.test(f)) ? 'hair' : (dry.changedPaths.some(f => /world_25d_(?:rig|hero|face)\.js$/i.test(f)) ? 'outfit' : '');
           const geminiTabHidden = Boolean(liveChatMeta && liveChatMeta.tabHidden);
           if (charSheetMode && !geminiTabHidden && typeof diag.captureCharacterVisualSheet === 'function') {
@@ -890,7 +1065,20 @@
             }
             return { ok: true, action: 'none' };
           }
-          const msgBack = rec + ptExtra + '\n\nApplied & live-verified (' + applyRes.changedFiles.join(', ') + '). Continue to the next step!';
+          let passCycleNote = '';
+          const _hasManualWait = planState.all.some(ln => /\[(?:manual|verify_after_reboot|awaiting_user)\]/i.test(String(ln || '')));
+          if (cfg.perpetualAutoDev && !isMultiPassInProgress && !_hasManualWait && planState.all.length >= 2 && planState.pending.length === 0) {
+            const nextPassNum = Math.max(1, Number(planState.passNumber || 1)) + 1;
+            const cycled = planState.all.map((line, idx) => line.replace(/^(\s*-\s*)\[[xX]\]/, '$1[' + (idx === 0 ? '/' : ' ') + ']'));
+            await persistMasterPlanState({ all: cycled, passNumber: nextPassNum }).catch(() => {});
+            passCycleNote = '\n\n[PERPETUAL PASS #' + nextPassNum + ' ARMED] All steps in Pass #' + (nextPassNum - 1) + ' reached [x]. Stay strictly scoped to the Original Master Directive — request a fresh 📦 Packet (self_audit + target slices) and verify every claim against live code before patching. Emit [HANS_STANDBY] if the only remaining check requires a manual user action.';
+            pushMsg({ who: 'hans', text: '♾️ Completed Pass #' + (nextPassNum - 1) + ' — automatically armed Perpetual Strengthening Pass #' + nextPassNum + '.' });
+          }
+          const advFollowUp = drainPendingAdvisorCritiques();
+          const _origGoalTxt = (planState && planState.originalDirective && !isMetaResumePhrase(planState.originalDirective))
+            ? ('\n\n[ORIGINAL GOAL]\n' + String(planState.originalDirective).replace(/\s+/g, ' ').trim().slice(0, 800))
+            : '';
+          const msgBack = rec + ptExtra + advFollowUp + _origGoalTxt + '\n\nApplied & live-verified (' + applyRes.changedFiles.join(', ') + '). Continue to the next step!' + passCycleNote;
           pushMsg({ who: 'hans', text: '⚡ Auto-applied & verified (' + applyRes.changedFiles.join(', ') + ')' + (vCheck.playtest ? ' + QA' : '') + ' — Undo available.' });
           const atPatchStepBoundary = !isMultiPassInProgress && (stepJustCompleted || planState.all.length === 0 || Boolean(lenInfo.hardCeiling));
           if (!hasExt && !hardExt && target && target.tabId && lenInfo.tooLong && atPatchStepBoundary && !lenInfo.repeatedSignal && (planState.pending.length > 0 || cfg.perpetualAutoDev)) {
@@ -917,10 +1105,21 @@
             }
             if (!isStopped() && target && target.tabId) {
               const rSig = msgBack.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').slice(0, 180) + ':' + msgBack.length;
-              if (handleAutopilotTurn._lastResumeSig !== rSig || (Date.now() - (handleAutopilotTurn._lastResumeAt || 0)) > 60000) {
+              const _prevRSig = handleAutopilotTurn._lastResumeSig || window.__hansLastResumeSig || '';
+              const _prevRAt = Math.max(Number(handleAutopilotTurn._lastResumeAt || 0), Number(window.__hansLastResumeAt || 0));
+              if (_prevRSig !== rSig || (Date.now() - _prevRAt) > 60000) {
+                const _rNow = Date.now();
                 handleAutopilotTurn._lastResumeSig = rSig;
-                handleAutopilotTurn._lastResumeAt = Date.now();
-                _lastOutboundReply = { at: Date.now(), preHash: _lastCompletedTurnHash, message: msgBack, hadImages: Boolean(ptImgs && ptImgs.length) };
+                handleAutopilotTurn._lastResumeAt = _rNow;
+                window.__hansLastResumeSig = rSig;
+                window.__hansLastResumeAt = _rNow;
+                _lastOutboundReply = {
+                  at: Date.now(),
+                  preHash: _lastCompletedTurnHash,
+                  preUserCount: Number((liveChatMeta && liveChatMeta.userCount) || 0),
+                  message: msgBack,
+                  hadImages: Boolean(ptImgs && ptImgs.length)
+                };
                 scheduleAdaptiveSituationCheck('post_ext_reply_26s', 26000);
                 await chrome.runtime.sendMessage({
                   type: 'HANS_CHAT_AUTOPILOT_CMD',
@@ -938,6 +1137,9 @@
           return cacheTurnReply({ ok: true, action: 'reply', message: msgBack, images: ptImgs });
         }
         if (isStopped()) return { ok: true, action: 'none' };
+        if (applyRes && applyRes.alreadyApplied) {
+          return { ok: true, action: 'none' };
+        }
         if (applyRes && applyRes.blockedByFreeze) {
           pushMsg({ who: 'hans', text: '🔒 Blocked patch to frozen Hans files (' + dry.changedPaths.join(', ') + ').' });
           return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans: ' + applyRes.error + ' Stay on RuneStone game code while Hans is frozen.' });
@@ -945,7 +1147,7 @@
         const errMsg = (applyRes && applyRes.error) || 'Apply failed.';
         recHealth('writeErrors', errMsg);
         const writeTransportDown = /ipc_readonly_handle|daemon offline|mount|folder write failed|all_transports_failed/i.test(errMsg) || (typeof core.canReconnect === 'function' && core.canReconnect() && !(core.state && core.state.agyOnline));
-        const needsWriteGesture = Boolean(writeTransportDown);
+        const needsWriteGesture = Boolean(writeTransportDown && (cfg.confirmApplyGate || !cfg.perpetualAutoDev));
         if (needsWriteGesture) {
           const patchId = 'apatch_' + Date.now();
           pendingPatch = { id: patchId, patchCode, files: dry.changedPaths, diffAudit: dry.diffAudit, target };
@@ -955,25 +1157,39 @@
           });
           return { ok: true, action: 'await_patch_confirm', patchId };
         }
+        if (writeTransportDown) {
+          pushMsg({ who: 'hans', text: '⏳ AGY/folder transport offline (' + errMsg + ') — queuing auto-heal without pausing for Confirm & Apply.' });
+          return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans: Disk write transport is temporarily offline (' + errMsg + '). Do NOT ask for manual Confirm & Apply; wait for AGY/watchdog auto-heal or inspect non-write diagnostics via 📦 Packet.' });
+        }
         pushMsg({ who: 'hans', text: '⚠️ Auto-apply failed: ' + errMsg });
         return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans: Applying that patch failed:\n' + errMsg + '\n\nPlease fix and resend.' });
       }
 
       if (isStopped()) return { ok: true, action: 'none' };
+      const tierPreAdv = await checkPreApplyAiAdvisors(dry.changedPaths, patchCode);
+      if (isStopped()) return { ok: true, action: 'none' };
+      if (tierPreAdv.blocked) {
+        pushMsg({ who: 'hans', text: '🛡️ Pre-apply AI advisor (' + tierPreAdv.provider + ') blocked Tier-' + tierInfo.tier + ' patch on ' + dry.changedPaths.join(', ') + '.' });
+        return cacheTurnReply({ ok: true, action: 'reply', message: 'Hans Pre-Apply AI Advisor (' + tierPreAdv.provider + ') flagged a concrete risk and HELD this Tier-' + tierInfo.tier + ' patch before writing to disk:\n\n' + tierPreAdv.text + '\n\nFix the issue and resend the corrected Smart Patcher block.' });
+      }
       const patchId = 'apatch_' + Date.now();
       const prose = lastText.split('\n').map(s => s.trim()).filter(s => s && !/^```|^\/\/\s*@/.test(s)).slice(0, 2).join(' ').slice(0, 180);
       pendingPatch = { id: patchId, patchCode, files: dry.changedPaths, diffAudit: dry.diffAudit, target };
       pushMsg({
         who: 'hans', pendingPatchId: patchId, pendingPatchStatus: 'pending',
-        text: '🛡️ Tier-2 Approval Needed from ' + tabLabel + ' (' + patchCode.split('\n').length + 'L):\n• Gate: ' + tierInfo.reasons.join(' | ') + '\n• Files: ' + dry.changedPaths.join(', ') + '\n• Changes: ' + dry.diffAudit.slice(0, 5).join(' ; ') + (prose ? ('\n• Note: ' + prose) : '')
+        text: '🛡️ Tier-' + tierInfo.tier + ' Approval Needed from ' + tabLabel + ' (' + patchCode.split('\n').length + 'L):\n• AI Advisor: ' + (tierPreAdv.provider ? (tierPreAdv.provider + ' cleared') : 'unavailable') + '\n• Gate: ' + tierInfo.reasons.join(' | ') + '\n• Files: ' + dry.changedPaths.join(', ') + '\n• Changes: ' + dry.diffAudit.slice(0, 5).join(' ; ') + (prose ? ('\n• Note: ' + prose) : '')
       });
       return { ok: true, action: 'await_patch_confirm', patchId };
     }
 
     retryCount = 0;
-    const pktRe = /^(?:budget:|browser:|selftest\b|self_audit\b|opportunities\b|perf\b|knowledge\b|memory\b|audit\b|cleanup\b|balance\b|domain_audit\b|save_audit\b|econ_sim\b|test_suite\b|diff\b|deps:|playtest\b|snap\b|telemetry\b|trackers\b|files:?|outline:|callers:|catalog:|grep(?:\([^)]+\))?:|console(?::errors?)?|[a-z0-9_./-]+\.(?:js|mjs|html|py|json|css|md)(?::L?\d+)?|[a-zA-Z_$][a-zA-Z0-9_$]*@[a-z0-9_./-]+)/im;
-    const pktBlock = blocks.find(b => !isPatchBlock(b) && pktRe.test(String((b && b.code) || '')));
+    const pktRe = /^(?:budget:|browser:|ipc_diag\b|xray\b|ui_parity\b|ui_sweep\b|probe:|sim:|cloud:|smoke:|selftest\b|self_audit\b|opportunities\b|perf\b|knowledge\b|memory\b|audit\b|cleanup\b|balance\b|domain_audit\b|save_audit\b|econ_sim\b|test_suite\b|diff\b|deps:|playtest\b|snap\b|telemetry\b|trackers\b|files:?|outline:|callers:|catalog:|grep(?:\([^)]+\))?:|console(?::errors?)?|[a-z0-9_./-]+\.(?:js|mjs|html|py|json|css|md)(?::L?\d+)?|[a-zA-Z_$][a-zA-Z0-9_$]*@[a-z0-9_./-]+)/im;
+    const stripPktHdr = (s) => String(s || '').replace(/^[\s\u00a0]*(?:📦[\s\u00a0]*)?packet[\s\u00a0]*[:\r\n][\s\u00a0]*/i, '').trim();
+    const pktMatchBlock = blocks.find(b => !isPatchBlock(b) && pktRe.test(stripPktHdr(b && b.code)));
+    const pktBlock = pktMatchBlock ? { ...pktMatchBlock, code: stripPktHdr(pktMatchBlock.code) } : null;
     if (pktBlock) {
+      handleAutopilotTurn._nudgeSig = '';
+      handleAutopilotTurn._nudgeCount = 0;
       await loadHansKnowledge().catch(() => null);
       let ptSec = '', ptImgs = [];
       if (/(?:^|[|;\n])\s*(?:playtest|snap|telemetry|trackers)\b/i.test(pktBlock.code) && typeof diag.runLivePlaytest === 'function') {
@@ -1001,47 +1217,157 @@
       const wantClean = /(?:^|[|;\n])\s*cleanup\b/i.test(pktBlock.code) && typeof diag.buildCleanupPacket === 'function';
       const sharedRec = (wantAudit && wantClean && typeof diag.buildDiagnosticReceipt === 'function') ? await diag.buildDiagnosticReceipt() : undefined;
       if (wantAudit) {
-        const aud = await diag.buildAuditPacket(sharedRec);
-        ptSec = (ptSec ? (ptSec + '\n\n') : '') + aud;
+        const audTargets = [];
+        const seenAud = new Set();
+        for (const m of pktBlock.code.matchAll(/(?:^|[|;\n])\s*audit\s*:\s*([a-z_]+)/gi)) {
+          const key = String(m[1] || '').trim().toLowerCase();
+          if (key && !seenAud.has(key)) { seenAud.add(key); audTargets.push(key); }
+        }
+        const wantBareAudit = /(?:^|[|;\n])\s*audit(?!\s*:)\b/i.test(pktBlock.code);
+        if (audTargets.length && typeof diag.buildExtendedAudit === 'function') {
+          for (const key of audTargets) {
+            const extAud = await diag.buildExtendedAudit(key);
+            ptSec = (ptSec ? (ptSec + '\n\n') : '') + extAud;
+          }
+          if (wantBareAudit) {
+            const aud = await diag.buildAuditPacket(sharedRec);
+            ptSec = (ptSec ? (ptSec + '\n\n') : '') + aud;
+          }
+        } else {
+          const aud = await diag.buildAuditPacket(sharedRec);
+          ptSec = (ptSec ? (ptSec + '\n\n') : '') + aud;
+        }
       }
       if (wantClean) {
         const cln = await diag.buildCleanupPacket(sharedRec);
         ptSec = (ptSec ? (ptSec + '\n\n') : '') + cln;
       }
-      if (/(?:^|[|;\n])\s*balance\b/i.test(pktBlock.code) && typeof diag.buildGameBalanceAudit === 'function') {
-        const bal = await diag.buildGameBalanceAudit();
-        ptSec = (ptSec ? (ptSec + '\n\n') : '') + bal;
-      }
-      if (/(?:^|[|;\n])\s*perf\b/i.test(pktBlock.code) && typeof diag.formatPerfBaselines === 'function') {
-        const pf = await diag.formatPerfBaselines();
-        ptSec = (ptSec ? (ptSec + '\n\n') : '') + pf;
-      }
-      if (/(?:^|[|;\n])\s*test_suite\b/i.test(pktBlock.code) && typeof diag.buildFullTestSuite === 'function') {
-        const ts = await diag.buildFullTestSuite();
-        ptSec = (ptSec ? (ptSec + '\n\n') : '') + ts;
-      }
-      if (/(?:^|[|;\n])\s*browser\s*:/i.test(pktBlock.code) && typeof diag.runBrowserTabAction === 'function') {
-        const bLines = String(pktBlock.code || '').split(/\r?\n/).map(s => s.trim()).filter(s => /^browser\s*:/i.test(s));
-        for (const bl of bLines) {
-          const br = await diag.runBrowserTabAction(bl.replace(/^browser\s*:/i, '').trim());
-          ptSec = (ptSec ? (ptSec + '\n\n') : '') + ((br && br.formatted) || '[HANS BROWSER ACTION] No output.');
+      // @hans-config: single-source Packet directive registry
+      const appendPt = (s) => { if (s) ptSec = (ptSec ? (ptSec + '\n\n') : '') + s; };
+      const DIRECTIVE_REGISTRY = [
+        {
+          re: /(?:^|[|;\n])\s*ipc_diag\b/i, guard: () => Boolean(core && typeof core.readHansIpcDiagnostics === 'function'),
+          run: async () => {
+            const idg = await core.readHansIpcDiagnostics({ compact: false });
+            appendPt((idg && idg.formatted) || '[HANS IPC DIAGNOSTICS] Unavailable.');
+          }
+        },
+        { re: /(?:^|[|;\n])\s*balance\b/i, guard: () => typeof diag.buildGameBalanceAudit === 'function', run: async () => appendPt(await diag.buildGameBalanceAudit()) },
+        {
+          re: /(?:^|[|;\n])\s*perf\b/i, guard: () => typeof diag.formatPerfBaselines === 'function' || typeof diag.runPerfDeep === 'function',
+          run: async (code) => {
+            if (/perf\s*:\s*deep\b/i.test(code) && typeof diag.runPerfDeep === 'function') {
+              const pd = await diag.runPerfDeep();
+              appendPt((pd && pd.ok) ? pd.formatted : ('[HANS PERF DEEP WARNING]: ' + ((pd && pd.error) || 'perf: deep failed.')));
+            } else if (typeof diag.formatPerfBaselines === 'function') {
+              appendPt(await diag.formatPerfBaselines());
+            }
+          }
+        },
+        { re: /(?:^|[|;\n])\s*test_suite\b/i, guard: () => typeof diag.buildFullTestSuite === 'function', run: async () => appendPt(await diag.buildFullTestSuite()) },
+        {
+          re: /(?:^|[|;\n])\s*xray\b/i, guard: () => typeof diag.runXrayProbe === 'function',
+          run: async (code) => {
+            const xrM = /(?:^|[|;\n])\s*xray\s*:\s*([^\n;|]+)/i.exec(code);
+            const xrArg = xrM ? xrM[1].trim() : 'both';
+            const xrRes = /^tour\b/i.test(xrArg) && typeof diag.runXrayTour === 'function'
+              ? await diag.runXrayTour(xrArg.replace(/^tour\s*/i, '').trim())
+              : (/^full_scan\b/i.test(xrArg) && typeof diag.runXrayFullScan === 'function'
+                ? await diag.runXrayFullScan(xrArg.replace(/^full_scan\s*/i, '').trim())
+                : (/^map_3d\b/i.test(xrArg) && typeof diag.runXrayMap3d === 'function'
+                  ? await diag.runXrayMap3d(xrArg.replace(/^map_3d\s*/i, '').trim())
+                  : await diag.runXrayProbe(xrArg)));
+            const xrImgs = xrRes && Array.isArray(xrRes.images) ? xrRes.images : (xrRes && Array.isArray(xrRes.imgs) ? xrRes.imgs : null);
+            if (xrImgs && xrImgs.length) ptImgs.push(...xrImgs);
+            appendPt((xrRes && xrRes.ok) ? xrRes.formatted : ('[HANS X-RAY WARNING]: ' + ((xrRes && xrRes.error) || 'X-ray returned no data.')));
+          }
+        },
+        {
+          re: /(?:^|[|;\n])\s*ui_parity\b/i, guard: () => typeof diag.runUiParityCheck === 'function',
+          run: async () => {
+            const upRes = await diag.runUiParityCheck();
+            appendPt((upRes && upRes.ok) ? upRes.formatted : ('[HANS UI PARITY WARNING]: ' + ((upRes && upRes.error) || 'UI parity check failed.')));
+          }
+        },
+        {
+          re: /(?:^|[|;\n])\s*ui_sweep\b/i, guard: () => typeof diag.runUiSweep === 'function',
+          run: async (code) => {
+            const swM = /ui_sweep\s*:\s*([^\n;|]+)/i.exec(code);
+            const swRes = await diag.runUiSweep(swM ? swM[1].trim() : 'all');
+            appendPt((swRes && swRes.ok) ? swRes.formatted : ('[HANS UI SWEEP WARNING]: ' + ((swRes && swRes.error) || 'UI sweep failed.')));
+          }
+        },
+        {
+          re: /(?:^|[|;\n])\s*probe\s*:/i, guard: () => typeof diag.runActionProbe === 'function',
+          run: async (code) => {
+            for (const pl of String(code || '').split(/[|;\r\n]+/).map(s => s.trim()).filter(s => /^probe\s*:/i.test(s))) {
+              const pr = await diag.runActionProbe(pl.replace(/^probe\s*:/i, '').trim());
+              appendPt((pr && pr.ok) ? pr.formatted : ('[HANS PROBE WARNING]: ' + ((pr && pr.error) || 'Probe failed.')));
+            }
+          }
+        },
+        {
+          re: /(?:^|[|;\n])\s*(?:sim|cloud|smoke)\s*:/i, guard: () => typeof diag.runRuntimeTool === 'function',
+          run: async (code) => {
+            for (const rl of String(code || '').split(/[|;\r\n]+/).map(s => s.trim()).filter(s => /^(?:sim|cloud|smoke)\s*:/i.test(s))) {
+              const rm = /^(sim|cloud|smoke)\s*:\s*(.*)$/i.exec(rl);
+              if (!rm) continue;
+              const rr = await diag.runRuntimeTool(rm[1], rm[2]);
+              appendPt((rr && rr.formatted) ? rr.formatted : ('[HANS RUNTIME TOOL WARNING]: ' + ((rr && rr.error) || 'Runtime tool failed.')));
+            }
+          }
+        },
+        {
+          re: /(?:^|[|;\n])\s*browser\s*:/i, guard: () => typeof diag.runBrowserTabAction === 'function',
+          run: async (code) => {
+            for (const bl of String(code || '').split(/\r?\n/).map(s => s.trim()).filter(s => /^browser\s*:/i.test(s))) {
+              const br = await diag.runBrowserTabAction(bl.replace(/^browser\s*:/i, '').trim());
+              appendPt((br && br.formatted) || '[HANS BROWSER ACTION] No output.');
+            }
+          }
         }
+      ];
+      for (const entry of DIRECTIVE_REGISTRY) {
+        if (entry.re.test(pktBlock.code) && entry.guard()) await entry.run(pktBlock.code);
       }
       if (isStopped()) return { ok: true, action: 'none' };
       const built = diag.buildTargetedContextPacket(pktBlock.code, { playtestSection: ptSec });
-      pushMsg({ who: 'hans', text: '📦 Built requested Packet (' + built.included.length + ' items' + (ptImgs.length ? (', ' + ptImgs.length + ' snap(s)') : '') + ', ' + built.packet.length.toLocaleString() + ' chars) — dispatching to ' + tabLabel + '...' });
-      return cacheTurnReply({ ok: true, action: 'reply', message: built.packet, images: ptImgs });
+      const pktAdv = drainPendingAdvisorCritiques();
+      const _pktGoal = (planState && planState.originalDirective && !isMetaResumePhrase(planState.originalDirective))
+        ? ('\n\n[ORIGINAL GOAL]\n' + String(planState.originalDirective).replace(/\s+/g, ' ').trim().slice(0, 800))
+        : '';
+      let _pktMsg = String(built.packet || '') + pktAdv + _pktGoal;
+      const _PKT_COMPOSER_CAP = 18000;
+      if (_pktMsg.length > _PKT_COMPOSER_CAP) {
+        const _keepLen = Math.max(4000, _PKT_COMPOSER_CAP - _pktGoal.length - pktAdv.length - 160);
+        const _bodyRaw = String(built.packet || '');
+        const _cutAt = _bodyRaw.lastIndexOf('\n', _keepLen);
+        _pktMsg = _bodyRaw.slice(0, _cutAt > 2000 ? _cutAt : _keepLen) + '\n\n[HANS PACKET CAPPED at ' + _PKT_COMPOSER_CAP.toLocaleString() + ' chars (was ' + _bodyRaw.length.toLocaleString() + '). Request a smaller file:Lstart-Lend slice.]' + pktAdv + _pktGoal;
+      }
+      const _pktHash = _pktMsg.length + ':' + _pktMsg.slice(0, 120) + ':' + _pktMsg.slice(-80);
+      const _pktNow = Date.now();
+      const _pktAge = _pktNow - Number(handleAutopilotTurn._lastPktAt || 0);
+      const _outFailed = Boolean(_lastOutboundReply && _lastOutboundReply.delivered === false && (_pktNow - Number(_lastOutboundReply.at || 0)) > 8000);
+      if (!ptImgs.length && !_outFailed && handleAutopilotTurn._lastPktHash === _pktHash && _pktAge < 15000) {
+        return { ok: true, action: 'none' };
+      }
+      handleAutopilotTurn._lastPktHash = _pktHash;
+      handleAutopilotTurn._lastPktAt = _pktNow;
+      pushMsg({ who: 'hans', text: '📦 Built requested Packet (' + built.included.length + ' items' + (ptImgs.length ? (', ' + ptImgs.length + ' snap(s)') : '') + ', ' + _pktMsg.length.toLocaleString() + ' chars) — dispatching to ' + tabLabel + '...' });
+      return cacheTurnReply({ ok: true, action: 'reply', message: _pktMsg, images: ptImgs });
     }
-    if (/(?:^|\n)[ \t]*\[HANS_STANDBY\](?:[ \t]+|$)/i.test(lastText)) {
-      watchdogArmed = false;
-      if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
-      if (situationCheckTimer) { clearTimeout(situationCheckTimer); situationCheckTimer = null; }
-      pushMsg({ who: 'hans', text: '⏸️ Paused loop (standby directive received — waiting on Tyler).' });
-      return { ok: true, action: 'await_patch_confirm' };
+    const lastTextNoCode = String(lastText || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '').replace(/\x60[^\x60]*\x60/g, '');
+    const _standbyTail = lastTextNoCode.trim();
+    const _trailingStandby = /\[HANS_STANDBY\]\s*$/i.test(_standbyTail);
+    const _inlineStandby = /\[HANS_STANDBY\]/i.test(_standbyTail) && !/\b(?:emit|include|return|put|or|if|unless|when|never|only)\s+(?:a\s+|the\s+)?\[HANS_STANDBY\]/i.test(_standbyTail);
+    if (_trailingStandby || _inlineStandby) {
+      stopAll();
+      pushMsg({ who: 'hans', text: '⏸️ Stopped loop (standby directive received — waiting on Tyler).' });
+      return { ok: true, action: 'stop' };
     }
     if (isStopped() || (pl && pl.lastUserWasHans === false)) return { ok: true, action: 'none' };
     if (cfg.perpetualAutoDev === false && !(core.state && core.state.agyOnline) && typeof core.canReconnect === 'function' && core.canReconnect() && /\b(?:AGY|daemon|reconnect|disk write)\b/i.test(lastText)) {
-      pushMsg({ who: 'hans', text: '⏸️ Paused autopilot — AGY is offline and folder write permission needs a click. Click 📂 Reconnect or start python3 hans_agy_daemon.py.' });
+      pushMsg({ who: 'hans', text: '⏸️ Paused autopilot — AGY is offline (hans_watchdog.py auto-healing).' });
       return { ok: true, action: 'await_patch_confirm' };
     }
     const atProseStepBoundary = !isMultiPassInProgress && ((stepJustCompleted && lenInfo.tooLong) || (lenInfo.repeatedSignal && lenInfo.turns >= 10));
@@ -1067,13 +1393,52 @@
     const nextStep = planState.pending.length > 0
       ? planState.pending[0]
       : (planState.masterGoal || lastActiveFocus || String((pl && pl.instructions) || '').replace(/^Focus on:\s*/i, '').trim() || 'Continue Active Master Plan');
+    const _nudgeSig = String(nextStep || '').trim().slice(0, 140);
+    const _nudgeNow = Date.now();
+    const _replyTxt = String(lastText || '');
+    const _replySig = _replyTxt.length + ':' + _replyTxt.slice(0, 120) + ':' + _replyTxt.slice(-80);
+    if (!wantLiveVisual && handleAutopilotTurn._lastNudgedReplySig === _replySig && (_nudgeNow - Number(handleAutopilotTurn._nudgeAt || 0)) < 120000) {
+      return { ok: true, action: 'none' };
+    }
+    const _lastResumeTs = Math.max(Number(handleAutopilotTurn._lastResumeAt || 0), Number(window.__hansLastResumeAt || 0));
+    const _sinceLastResumeMs = _nudgeNow - _lastResumeTs;
+    if (!wantLiveVisual && _lastResumeTs > 0 && _sinceLastResumeMs < 90000) {
+      return { ok: true, action: 'none' };
+    }
+    if (!wantLiveVisual && _replyTxt.length < 400 && /\b(?:waiting|standing by|standby|awaiting|frozen|not applied|unapplied|hold on|paused)\b/i.test(_replyTxt)) {
+      return { ok: true, action: 'none' };
+    }
+    const _sinceLastNudgeMs = _nudgeNow - Number(handleAutopilotTurn._nudgeAt || 0);
+    const _sameRecentNudge = handleAutopilotTurn._nudgeSig === _nudgeSig && _sinceLastNudgeMs < 600000;
+    if (!wantLiveVisual && _sameRecentNudge && Number(handleAutopilotTurn._nudgeAt || 0) > 0 && _sinceLastNudgeMs < 30000) {
+      return { ok: true, action: 'none' };
+    }
+    const _nextNudgeCount = (!wantLiveVisual && _sameRecentNudge) ? (Number(handleAutopilotTurn._nudgeCount || 0) + 1) : 1;
+    if (_nextNudgeCount >= 2 && !wantLiveVisual && !cfg.perpetualAutoDev) {
+      pushMsg({ who: 'hans', text: '⏸️ Already nudged this step once — standing by instead of repeating the same message.' });
+      return { ok: true, action: 'stop' };
+    }
+    if (_nextNudgeCount >= 3 && !wantLiveVisual && cfg.perpetualAutoDev && target && target.tabId) {
+      handleAutopilotTurn._nudgeSig = '';
+      handleAutopilotTurn._nudgeCount = 0;
+      pushMsg({ who: 'hans', text: '🔄 3 consecutive prose-only replies on active step — rotating to a fresh conversation with our saved Master Plan.' });
+      const rotStall = await rotateGeminiToFreshTaskChat(target, { reason: 'consecutive_prose_stall' }).catch(() => ({ ok: false }));
+      if (rotStall && rotStall.ok) return { ok: true, action: 'none' };
+    }
+    handleAutopilotTurn._nudgeSig = _nudgeSig;
+    handleAutopilotTurn._nudgeAt = _nudgeNow;
+    handleAutopilotTurn._nudgeCount = _nextNudgeCount;
+    handleAutopilotTurn._lastNudgedReplySig = _replySig;
+    const detBody = _nextNudgeCount >= 2
+      ? ('Hans Deterministic Harness (Escalation #' + _nextNudgeCount + '): Two consecutive replies had no 📦 Packet and no Smart Patcher block. Anchor strictly to Original Master Directive & step (' + nextStep + '): emit a standalone 📦 Packet (e.g. self_audit, selftest, or target function slices) right now to keep advancing, or emit [HANS_STANDBY] only if blocked on Tyler.')
+      : ('Hans Deterministic Harness: Your last reply contained no Smart Patcher block and no 📦 Packet block. Stay strictly locked on our Active Master Plan step (' + nextStep + ') — emit the exact 📦 Packet query or surgical Smart Patcher block needed next, or include [HANS_STANDBY] if blocked on manual input from Tyler. Never switch to unrelated files.');
     const detPrompt = [
       recHint,
       (ptTour && ptTour.ok) ? ptTour.formatted : '',
-      'Hans Deterministic Harness: Your last reply contained no Smart Patcher block and no 📦 Packet block. Stay strictly locked on our Active Master Plan step (' + nextStep + ') — emit the exact 📦 Packet query or surgical Smart Patcher block needed next, or include [HANS_STANDBY] if blocked on manual input from Tyler. Never switch to unrelated files.'
+      detBody
     ].filter(Boolean).join('\n\n');
     if (isStopped()) return { ok: true, action: 'none' };
-    pushMsg({ who: 'hans', text: (ptTour ? '🧪 Sent live QA + deterministic plan nudge to ' : '🎯 Sent deterministic plan nudge to ') + tabLabel + '.' });
+    pushMsg({ who: 'hans', text: (ptTour ? '🧪 Sent live QA + plan check to ' : '👋 Sent single plan nudge to ') + tabLabel + '.' });
     return cacheTurnReply({ ok: true, action: 'reply', message: detPrompt, images: (ptTour && ptTour.images) ? ptTour.images.slice(0, 2) : [] });
     } finally { handleAutopilotTurn._inFlight = 0; }
   }
@@ -1091,8 +1456,12 @@
       const stChk = await chrome.storage.local.get('rs_hans_user_stopped_v1').catch(() => ({}));
       if (Number((stChk && stChk.rs_hans_user_stopped_v1) || 0) > 0) return;
       const out = fmt(msgText), rSig = out.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').slice(0, 180) + ':' + out.length;
-      if (handleAutopilotTurn._lastResumeSig === rSig && (Date.now() - (handleAutopilotTurn._lastResumeAt || 0)) < 60000) return;
-      handleAutopilotTurn._lastResumeSig = rSig; handleAutopilotTurn._lastResumeAt = Date.now();
+      const _resPrevSig = handleAutopilotTurn._lastResumeSig || window.__hansLastResumeSig || '';
+      const _resPrevAt = Math.max(Number(handleAutopilotTurn._lastResumeAt || 0), Number(window.__hansLastResumeAt || 0));
+      if (_resPrevSig === rSig && (Date.now() - _resPrevAt) < 60000) return;
+      const _resNow = Date.now();
+      handleAutopilotTurn._lastResumeSig = rSig; handleAutopilotTurn._lastResumeAt = _resNow;
+      window.__hansLastResumeSig = rSig; window.__hansLastResumeAt = _resNow;
       chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_CMD', payload: { action: 'resume_with_message', allowActivate: Boolean(allowActivate), tab_id: pend.target.tabId, target: pend.target, message: out } }).catch(() => {});
     };
     if (!approve) {
@@ -1113,10 +1482,18 @@
       const toks = (rm[1] || '').split(/[,\s;]+/).map(x => x.trim()).filter(Boolean);
       if (toks.length) toks.forEach(x => cAllowRm.add(x.split('@')[0])); else cAllowAnyRm = true;
     }
+    const cPreAdv = await checkPreApplyAiAdvisors(pend.files || [], pend.patchCode);
+    if (cPreAdv.blocked) {
+      pushMsg({ who: 'hans', text: '🛡️ Pre-apply AI advisor (' + cPreAdv.provider + ') blocked confirmed patch on ' + ((pend.files || []).join(', ') || 'workspace') + ' before disk write.' });
+      resume('Hans Pre-Apply AI Advisor (' + cPreAdv.provider + ') flagged a concrete risk and HELD this patch before writing to disk:\n\n' + cPreAdv.text + '\n\nFix the issue and resend the corrected Smart Patcher block.');
+      return { ok: false, blocked: true, stage: 'pre_apply_ai', error: cPreAdv.text };
+    } else if (cPreAdv.provider) {
+      pushMsg({ who: 'hans', text: '✅ Pre-apply AI advisor (' + cPreAdv.provider + ') cleared ' + ((pend.files || []).join(', ') || 'workspace') + '.' });
+    }
     const cPreFns = typeof diag.buildWorkspaceIndex === 'function' ? new Set(diag.buildWorkspaceIndex().symbols.filter(s => s.kind === 'function').map(s => s.name + '@' + s.file)) : null;
     let applyRes = await core.applySmartPatch(pend.patchCode, { historyLabel: 'Autopilot Confirmed Patch', deferExtReload: preHasExt });
     if ((!applyRes || !applyRes.ok) && /OLD SNIPPET NOT FOUND/i.test((applyRes && applyRes.error) || '')) {
-      const pbRe = /^[ \t]*\/\/[ \t]*@patch-block:[ \t]*([^\n]+)\n[ \t]*\/\/[ \t]*<<<OLD[ \t]*\n([\s\S]*?)\n[ \t]*\/\/[ \t]*===[ \t]*\n([\s\S]*?)\n[ \t]*\/\/[ \t]*>>>NEW[ \t]*$/gm;
+      const pbRe = /^[ \t]*\/\/[ \t]*@patch-block:[ \t]*([^\n]+)\n(?:[ \t]*\n)*[ \t]*\/\/[ \t]*<<<OLD[ \t]*\n([\s\S]*?)\n[ \t]*\/\/[ \t]*===[ \t]*\n([\s\S]*?)\n[ \t]*\/\/[ \t]*>>>NEW[ \t]*$/gm;
       let m, seen = 0, alreadyAll = true;
       const normP = String(pend.patchCode || '').replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '').replace(/\r\n/g, '\n');
       while ((m = pbRe.exec(normP)) !== null) {
@@ -1219,17 +1596,21 @@
     if (focus) {
       lastActiveFocus = focus;
       try { localStorage.setItem(FOCUS_KEY, focus); } catch (e) {}
-      if (/\bperpetual(?:ly)?\b|\bdon'?t\s+stop\b|\bwithout\s+stopping\b/i.test(rawFocus || focus) && !cfg.perpetualAutoDev) { cfg.perpetualAutoDev = true; saveCfg(); }
+      if (/\b(?:perpetual(?:ly)?|indefinite(?:ly)?|continuous(?:ly)?)\b|\bdon'?t\s+stop\b|\bwithout\s+stopping\b/i.test(rawFocus || focus) && !cfg.perpetualAutoDev) { cfg.perpetualAutoDev = true; saveCfg(); }
     }
     if (isNewExplicitTask) {
       handleAutopilotTurn._lastTurnSig = '';
       handleAutopilotTurn._lastResumeSig = '';
+      handleAutopilotTurn._nudgeSig = '';
+      handleAutopilotTurn._nudgeCount = 0;
       if (handleAutopilotTurn._cachedReplies instanceof Map) handleAutopilotTurn._cachedReplies.clear();
       _lastOutboundReply = null;
+      const flatFocus = focus.replace(/\s+/g, ' ').trim();
+      const seedStep = flatFocus.length > 1600 ? (flatFocus.slice(0, 1597).replace(/\s+\S*$/, '').trim() + '...') : flatFocus;
       await persistMasterPlanState({
         originalDirective: focus.slice(0, 4000),
         masterGoal: focus.slice(0, 1600),
-        all: ['- [/] ' + focus.replace(/\s+/g, ' ').trim().slice(0, 600)],
+        all: ['- [/] ' + seedStep],
         activeFiles: [],
         activeBlockers: [],
         passNumber: 1,
@@ -1254,23 +1635,36 @@
       await extractAndSaveActivePlan(preTab.latestPlanBlock || preTab.lastTurnText, preTab.latestPlanGoal || '').catch(() => false);
     }
     let kickModeNote = '';
-    const forceAgentSwitch = Boolean(startGeminiDevSession._forceAgentTab);
+    const explicitNormalChat = /\b(?:normal\s+chats?|standard\s+chats?|regular\s+chats?|don'?t\s+(?:use|switch\s+to)\s+agent|stay\s+(?:in|on)\s+(?:normal|standard|app))\b/i.test(rawFocus);
+    const explicitAgentAsk = Boolean(startGeminiDevSession._forceAgentTab) || (!explicitNormalChat && /\b(?:use\s+(?:gemini\s+)?agent|start(?:ing)?\s+(?:the\s+)?chat\s+with\s+agent|switch\s+to\s+agent|open\s+agent|agent\s+(?:tab|mode|feature))\b/i.test(rawFocus));
     startGeminiDevSession._forceAgentTab = false;
-    const onAgentUrl = /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?agents?\b/i.test(String((preTab && preTab.url) || t.url || ''));
-    if (onAgentUrl && !forceAgentSwitch) {
+    const liveUrlStr = String((preTab && preTab.url) || t.url || '');
+    const onAgentUrl = /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?agents?\b/i.test(liveUrlStr);
+    const onExistingAppConversation = !onAgentUrl && Boolean(
+      (preTab && (Number(preTab.modelCount || 0) > 0 || Number(preTab.userCount || 0) > 0)) ||
+      /\/app\/[a-z0-9_-]{6,}/i.test(liveUrlStr)
+    );
+    const wantAgentStartup = !explicitNormalChat && explicitAgentAsk;
+    if (onAgentUrl && !explicitNormalChat) {
       kickModeNote = ' [ComposerMode: AGENT_TAB_VERIFIED [AgentTab]]';
-    } else if (!preTab || Number(preTab.modelCount || 0) === 0 || forceAgentSwitch) {
+    } else if (!preTab || !onExistingAppConversation || wantAgentStartup) {
       let prepTask = await chrome.tabs.sendMessage(t.tabId, {
         type: 'HANS_GEMINI_PREPARE_FRESH_CHAT',
         clickNewChat: false,
-        selectTaskFeature: false,
-        preferAgentTab: false,
-        switchToAgentTab: Boolean(forceAgentSwitch && !onAgentUrl)
+        selectTaskFeature: Boolean(wantAgentStartup),
+        preferAgentTab: Boolean(wantAgentStartup),
+        switchToAgentTab: Boolean(wantAgentStartup && !onAgentUrl)
       }, { frameId: 0 }).catch(() => null);
       if (!prepTask) {
         await waitForTabLoad(t.tabId, 8000);
         await healTabBridgeAndProbe(t.tabId, t.containerSelector || '');
-        prepTask = await chrome.tabs.sendMessage(t.tabId, { type: 'HANS_GEMINI_PREPARE_FRESH_CHAT', clickNewChat: false, selectTaskFeature: false, preferAgentTab: false }, { frameId: 0 }).catch(() => null);
+        prepTask = await chrome.tabs.sendMessage(t.tabId, {
+          type: 'HANS_GEMINI_PREPARE_FRESH_CHAT',
+          clickNewChat: false,
+          selectTaskFeature: Boolean(wantAgentStartup),
+          preferAgentTab: Boolean(wantAgentStartup),
+          switchToAgentTab: Boolean(wantAgentStartup && !onAgentUrl)
+        }, { frameId: 0 }).catch(() => null);
       }
       if (prepTask) {
         if (prepTask.inputSelector) t.inputSelector = prepTask.inputSelector;
@@ -1281,9 +1675,21 @@
           ? 'AGENT_TAB_VERIFIED'
           : ((prepTask.agentModeActive || String(prepTask.activeMode || '').toUpperCase().includes('AGENT'))
             ? 'AGENT_MODE_VERIFIED'
-            : (prepTask.taskModeActive ? 'TASK_MODE_VERIFIED' : 'MODE_AUTO_DETECTED'));
+            : (prepTask.taskModeActive ? 'TASK_MODE_VERIFIED' : 'STANDARD_CHAT_VERIFIED'));
         const dList = Array.isArray(prepTask.detectedModes) && prepTask.detectedModes.length ? (' [' + prepTask.detectedModes.join(', ') + ']') : '';
-        kickModeNote = ' [ComposerMode: ' + mTag + dList + ']';
+        let uiDeltaNote = '';
+        if (prepTask.uiSignature) {
+          try {
+            const prevSig = localStorage.getItem('rs_hans_gemini_ui_sig_v1') || '';
+            if (prevSig && prevSig !== prepTask.uiSignature) {
+              uiDeltaNote = ' [GeminiUiDelta: ' + prevSig + ' -> ' + prepTask.uiSignature + ']';
+              recordHansKnowledge({ type: 'finding', tag: 'ui_delta', files: ['hans_extension/content_bridge.js'], text: 'GEMINI_UI_DELTA: ' + prevSig + ' -> ' + prepTask.uiSignature }).catch(() => {});
+              pushMsg({ who: 'hans', text: '🔍 Detected Gemini UI update (' + prepTask.uiSignature + ') — logged delta for adaptive routing.' });
+            }
+            localStorage.setItem('rs_hans_gemini_ui_sig_v1', prepTask.uiSignature);
+          } catch (e) {}
+        }
+        kickModeNote = ' [ComposerMode: ' + mTag + dList + ']' + uiDeltaNote;
       }
     }
     const isSug = mode === 'suggestions' || !focus;
@@ -1303,15 +1709,18 @@
       if (res && res.ok) await chrome.runtime.sendMessage({ type: 'HANS_CHAT_AUTOPILOT_CMD', payload: { action: 'stop_autopilot' } }).catch(() => {});
       return { ok: false, error: 'stopped_by_user' };
     }
-    if (res && res.ok) { watchdogArmed = true; ensureStallWatchdog(); }
+    const kickDeferred = Boolean(res && (res.skippedStreaming || res.deferredBackground || res.deferredUserTyping || res.skippedDuplicate || res.skippedCooldown));
+    const kickOk = Boolean(res && res.ok && !kickDeferred);
+    if (kickOk) { watchdogArmed = true; ensureStallWatchdog(); }
     else { watchdogArmed = false; clearKickLock(); }
+    const kickErr = (res && (res.error || res.reason)) || (kickDeferred ? 'Send deferred (streaming/cooldown/typing).' : 'Reload Gemini tab once.');
     pushMsg({
       who: 'hans',
-      text: (res && res.ok)
+      text: kickOk
         ? ('🚀 Sent kickoff to Google Gemini (' + (isSug ? 'asking for suggestions' : ('focus: ' + focus.slice(0, 80))) + ').')
-        : ('⚠️ Could not reach Gemini tab: ' + ((res && res.error) || 'Reload Gemini tab once.'))
+        : (kickDeferred ? ('⏳ Kickoff not sent yet: ' + kickErr) : ('⚠️ Could not reach Gemini tab: ' + kickErr))
     });
-    return { ok: Boolean(res && res.ok) };
+    return kickOk ? { ok: true } : { ok: false, deferred: kickDeferred, error: kickDeferred ? kickErr : ('Gemini tab send failed: ' + kickErr) };
   }
 
   async function sendUserChat(text, opts) {
@@ -1336,6 +1745,20 @@
       cfg.openrouterKey = txt.replace(/^openrouter\s*:/i, '').trim();
       saveCfg();
       pushMsg({ who: 'hans', text: '🌐 OpenRouter backup API key saved (auto-failover if Gemini/Gemma quotas exhaust).' });
+      return { ok: true };
+    }
+    if (/^cerebras\s*:/i.test(txt)) {
+      cfg.cerebrasKey = txt.replace(/^cerebras\s*:/i, '').trim();
+      saveCfg();
+      pushMsg({ who: 'hans', text: '⚡ Cerebras backup API key saved (parallel background audit + fast failover).' });
+      return { ok: true };
+    }
+    if (/^ollama\s*:/i.test(txt)) {
+      const parts = txt.replace(/^ollama\s*:/i, '').trim().split(/\s+/).filter(Boolean);
+      cfg.ollamaUrl = parts[0] || '';
+      if (parts[1]) cfg.ollamaModel = parts[1];
+      saveCfg();
+      pushMsg({ who: 'hans', text: cfg.ollamaUrl ? ('🖥️ Local Ollama configured: ' + cfg.ollamaUrl + ' (' + (cfg.ollamaModel || 'qwen2.5-coder:7b') + ').') : '🖥️ Local Ollama cleared.' });
       return { ok: true };
     }
     if (/^(?:worker\s*:|\/worker-sync\b)/i.test(txt)) {
@@ -1409,6 +1832,22 @@
       const kOut = getCachedKnowledgeSummary();
       pushMsg({ who: 'hans', text: kOut });
       return { ok: true, text: kOut };
+    }
+    if (/^\/desktop(?:\s|$)/i.test(txt)) {
+      pushMsg({ who: 'you', text: txt });
+      const arg = txt.replace(/^\/desktop\s*/i, '').trim();
+      const core = window.HansIdeCore || {};
+      let dRes;
+      if (!arg || /^status$/i.test(arg)) {
+        dRes = typeof core.getDesktopStatus === 'function' ? await core.getDesktopStatus() : { ok: false, error: 'desktop_bridge_unavailable' };
+      } else {
+        let payload = null;
+        try { payload = JSON.parse(arg); } catch (e) { dRes = { ok: false, error: 'invalid_json: use /desktop {"action":"click","x":100,"y":100}' }; }
+        if (payload) dRes = typeof core.runDesktopAction === 'function' ? await core.runDesktopAction(payload) : { ok: false, error: 'desktop_bridge_unavailable' };
+      }
+      const dOut = '🖥️ DESKTOP AGENT: ' + JSON.stringify(dRes && dRes.imageBase64 ? Object.assign({}, dRes, { imageBase64: '[png:' + (dRes.bytes || 0) + 'B]' }) : dRes);
+      pushMsg({ who: 'hans', text: dOut });
+      return { ok: Boolean(dRes && dRes.ok), text: dOut };
     }
     if (/^\/agent(?:\s|$)/i.test(txt)) {
       pushMsg({ who: 'you', text: txt });
@@ -1541,13 +1980,17 @@
       for (const [m, until] of modelCooldownUntil.entries()) {
         if (until > now) cds.push(m + ' (' + Math.ceil((until - now) / 1000) + 's)');
       }
+      const ipcDiagRes = (!st.agyOnline && core && typeof core.readHansIpcDiagnostics === 'function')
+        ? await core.readHansIpcDiagnostics({ compact: true }).catch(() => null)
+        : null;
       const hRep = [
         '🩺 Hans Self-Health:',
         '• Bridges: AGY=' + (st.agyOnline ? 'ON' : 'OFF') + ' | Handle=' + handleMode + ' | Perpetual=' + (cfg.perpetualAutoDev ? 'ON' : 'OFF') + ' | Confirm=' + (cfg.confirmApplyGate ? 'ON' : 'OFF'),
         '• Counters: agyFlaps=' + (h.agyFlaps || 0) + ', ipcRetries=' + (h.ipcRetries || 0) + ', writeErrors=' + (h.writeErrors || 0) + ', patchFails=' + (h.patchFails || 0) + ', rollbacks=' + (h.rollbacks || 0),
         '• Last Error: ' + (h.lastError || 'none'),
+        ipcDiagRes && ipcDiagRes.compactSummary ? ('• IPC State: ' + ipcDiagRes.compactSummary) : '',
         '• Model Cooldowns: ' + (cds.length ? cds.join(', ') : 'none')
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       pushMsg({ who: 'hans', text: hRep });
       return { ok: true, text: hRep };
     }
@@ -1834,7 +2277,7 @@
         '• /design-hair <prompt> — sculpt & live-apply 3D Growstone/Borderlands hair',
         '• /design-char <prompt> — generate 50/50 Growstone character & live hair blueprint',
         '• /clear-hair — revert custom sculpted hair back to built-in styles',
-        '• /selftest | /knowledge | /handoff [auto] — invariants, compounding memory & fresh-chat handoff',
+        '• /selftest | /knowledge | /desktop [status|{json}] | /handoff [auto] — invariants, memory, desktop bridge & handoff',
         '• /backup-hans [status] | /restore-hans — update or restore RuneStone/hans_backup/',
         '• /git-setup <url> [branch] | /push [msg] — init git remote & push to GitHub (requires ☁️ GitHub ON)',
         '• /diff | /spec | /memory | /remember <note>',
@@ -1896,8 +2339,9 @@
         return r;
       } finally { busy = false; saveHistory(); }
     }
-    const wantsStopAutopilot = (/^\s*(?:stop|pause|halt|cancel|shut\s*up)\b/i.test(txt) ||
-      /\b(?:stop\s+(?:autopilot|sending|double|messaging|now|it|everything)|pause\s+autopilot|turn\s+off\s+autopilot)\b/i.test(txt)) &&
+    const _stopCmdOnly = /^\s*(?:\/?(?:stop|pause|halt|cancel|shut\s*up)(?:\s*[,;:]?\s*(?:please|now|right\s+now|it|all|thanks?))?\s*[.!?]*$|\/(?:stop|pause|halt|cancel)\b)/i.test(txt);
+    const _explicitStopPhrase = txt.length <= 48 && /^\s*(?:please\s+|hey\s*,?\s*)?(?:(?:stop|pause|halt|cancel)\s+(?:autopilot|the\s+loop|loop|everything|hans)|turn\s+off\s+autopilot|shut\s*up(?:\s+hans)?)(?:\s*[,;:]?\s*(?:please|now|right\s+now|thanks?))?\s*[.!?]*$/i.test(txt);
+    const wantsStopAutopilot = (_stopCmdOnly || (!geminiFocusPending && _explicitStopPhrase)) &&
       !/\b(?:stop\s+stopping|don'?t\s+stop)\b/i.test(txt);
     if (wantsStopAutopilot) {
       geminiFocusPending = false;
@@ -1925,16 +2369,19 @@
     pushMsg({ who: 'you', text: txt });
     busy = true;
     const myGen = watchdogStopGen;
-    const isDirectChatAsk = !o.pickedTarget && !o.snap && txt.length < 240 && !/\b(?:patch|edit|fix|change|update|file|line|function|code|bug|playtest|forge|hair|char|git|push|commit|backup|restore|tab|click|scroll|navigate|gemini|agent|audit|balance|perf|test)\b/i.test(txt);
+    const _looksLikeQuestion = /\?\s*$/.test(txt) || /^(?:what|why|how|who|when|where|which|can\s+you|do\s+you|does|did|is|are|explain|tell\s+me|summarize|list)\b/i.test(txt);
+    const _needsActionTool = /\b(?:patch|edit|apply|open|click|scroll|navigate|playtest|forge|git\s+(?:push|commit|pull)|backup|restore|run\s+(?:audit|test|playtest))\b/i.test(txt);
+    const isDirectChatAsk = !o.pickedTarget && !o.snap && txt.length < 400 && !_needsActionTool && (_looksLikeQuestion || txt.length < 180);
     const maxSteps = isDirectChatAsk ? 1 : 6;
-    const turnDeadlineMs = Date.now() + (isDirectChatAsk ? 22000 : 55000);
+    const turnDeadlineMs = Date.now() + (isDirectChatAsk ? 18000 : 55000);
     const executedTools = [];
     let lastObs = '', lastImgs = o.snap || null;
     const statusIdx = chatHistory.length;
     pushMsg({ who: 'hans', text: '⏳ Hans is thinking...' });
     const setStatusMsg = (sText) => {
+      const _c = window.HansIdeCore;
       if (statusIdx >= 0 && statusIdx < chatHistory.length && chatHistory[statusIdx]) {
-        chatHistory[statusIdx].text = core && typeof core.scrubSecrets === 'function' ? core.scrubSecrets(sText) : String(sText || '');
+        chatHistory[statusIdx].text = _c && typeof _c.scrubSecrets === 'function' ? _c.scrubSecrets(sText) : String(sText || '');
         saveHistory();
       }
     };
@@ -1953,7 +2400,7 @@
         'HARD RULES:',
         '1) NEVER pretend to do work or say "I am inspecting/checking...". ACTUALLY CALL A TOOL below to read files, edit files, control browser tabs, run playtests/audits, or sync git.',
         '2) NEVER invent code, line numbers, or DOM state you did not observe in a tool output. NEVER apologize or lecture on tone.',
-        '3) Local chat is READ-ONLY (do NOT emit Smart Patcher blocks; file edits belong to Gemini autopilot or /dev-apply). To call a tool, respond with ONLY ONE fenced ```json``` block. When finished, reply in concise plain text with NO tool block.',
+        '3) When the user explicitly asks to fix or edit Hans/game code (and physical freezeHans is unlocked), dispatch immediately via START_GEMINI_DEV (or tell them to use /dev-apply when no Gemini tab is linked) instead of refusing as read-only; do NOT emit raw Smart Patcher blocks in local chat. To call a tool, respond with ONLY ONE fenced ```json``` block. When finished, reply in concise plain text with NO tool block.',
         'AVAILABLE TOOLS (emit exact JSON in ```json```):',
         '- {"tool":"READ_CODE","query":"budget: 50k\\n<files, fn@file, grep(file): pat, outline: file, callers: fn, audit, cleanup, balance, save_audit, domain_audit, econ_sim, test_suite, diff>"}',
         '- {"tool":"PLAYTEST","spec":"current qa | tour | calderon explore | creator race:nord"}',
@@ -1979,25 +2426,32 @@
           setStatusMsg(fallbackOut);
           return { ok: Boolean(lastObs), text: fallbackOut, steps: executedTools };
         }
-        const stepLabel = step === 1 ? 'Planning step' : ('Reasoning after ' + executedTools[executedTools.length - 1]);
+        const stepLabel = isDirectChatAsk ? 'Answering directly' : (step === 1 ? 'Planning step' : ('Reasoning after ' + executedTools[executedTools.length - 1]));
         setProgress(step, maxSteps, stepLabel);
-        setStatusMsg('⏳ Step ' + step + '/' + maxSteps + ': ' + stepLabel + '...');
-        const recentHist = chatHistory.slice(-7, -1).map(m => (m.who === 'you' ? 'User: ' : 'Hans: ') + String(m.text || '').slice(0, 420)).join('\n');
-        const prompt = [
-          toolManual,
-          rec ? ('Current Receipt:\n' + rec.split('\n').slice(0, 6).join('\n')) : '',
-          forgeSummary ? ('Forge State: ' + forgeSummary) : '',
-          pointedChatTarget && pointedChatTarget.tabId ? ('Linked Gemini Tab: ACTIVE (' + (pointedChatTarget.title || pointedChatTarget.tabId) + ')') : 'Linked Gemini Tab: NONE',
-          knowBrief ? ('Compounding Knowledge:\n' + knowBrief.slice(0, 1200)) : '',
-          o.sidePanelUi || '',
-          o.pickedTarget ? ('Picked Game UI: ' + JSON.stringify(o.pickedTarget) + '\n' + pickCtx.slice(0, 12000)) : '',
-          recentHist ? ('Recent Chat History:\n' + recentHist) : '',
-          'User Request: ' + txt,
-          executedTools.length ? ('Completed Steps (' + executedTools.length + '): ' + executedTools.join(' -> ')) : '',
-          step === maxSteps ? 'FINAL STEP: Do NOT emit another tool call. Give your complete, concise final answer now based on observed tool outputs.' : '',
-          lastObs ? ('[LATEST TOOL OUTPUT]\n' + String(lastObs).slice(0, 48000)) : ''
-        ].filter(Boolean).join('\n\n');
-        const gRes = await callGeminiDirect(prompt, lastImgs);
+        setStatusMsg(isDirectChatAsk ? '⏳ Thinking...' : ('⏳ Step ' + step + '/' + maxSteps + ': ' + stepLabel + '...'));
+        const recentHist = chatHistory.slice(isDirectChatAsk ? -4 : -7, -1).map(m => (m.who === 'you' ? 'User: ' : 'Hans: ') + String(m.text || '').slice(0, isDirectChatAsk ? 260 : 420)).join('\n');
+        const prompt = isDirectChatAsk
+          ? [
+              'You are Hans, a concise, direct coding assistant inside Chrome. Answer the user question directly in plain text with zero fluff, zero tool JSON, and no multi-step plan.',
+              pointedChatTarget && pointedChatTarget.tabId ? ('Linked Gemini Tab: ACTIVE (' + (pointedChatTarget.title || pointedChatTarget.tabId) + ')') : 'Linked Gemini Tab: NONE',
+              recentHist ? ('Recent Chat:\n' + recentHist) : '',
+              'User: ' + txt
+            ].filter(Boolean).join('\n\n')
+          : [
+              toolManual,
+              rec ? ('Current Receipt:\n' + rec.split('\n').slice(0, 6).join('\n')) : '',
+              forgeSummary ? ('Forge State: ' + forgeSummary) : '',
+              pointedChatTarget && pointedChatTarget.tabId ? ('Linked Gemini Tab: ACTIVE (' + (pointedChatTarget.title || pointedChatTarget.tabId) + ')') : 'Linked Gemini Tab: NONE',
+              knowBrief ? ('Compounding Knowledge:\n' + knowBrief.slice(0, 1200)) : '',
+              o.sidePanelUi || '',
+              o.pickedTarget ? ('Picked Game UI: ' + JSON.stringify(o.pickedTarget) + '\n' + pickCtx.slice(0, 12000)) : '',
+              recentHist ? ('Recent Chat History:\n' + recentHist) : '',
+              'User Request: ' + txt,
+              executedTools.length ? ('Completed Steps (' + executedTools.length + '): ' + executedTools.join(' -> ')) : '',
+              step === maxSteps ? 'FINAL STEP: Do NOT emit another tool call. Give your complete, concise final answer now based on observed tool outputs.' : '',
+              lastObs ? ('[LATEST TOOL OUTPUT]\n' + String(lastObs).slice(0, 48000)) : ''
+            ].filter(Boolean).join('\n\n');
+        const gRes = await callGeminiDirect(prompt, lastImgs, { timeoutMs: isDirectChatAsk ? 10000 : 45000 });
         if (myGen !== watchdogStopGen) { setStatusMsg('🛑 Task aborted by user.'); return { ok: false, error: 'stopped_by_user' }; }
         if (!gRes.ok) { setStatusMsg('⚠️ ' + gRes.error); return gRes; }
         const out = String(gRes.text || '').trim();
@@ -2203,7 +2657,7 @@
       const isGameTab = t => t && t.id && /index\.html/i.test(String(t.url || '')) && /^(?:file:\/\/|https?:\/\/(?:127\.0\.0\.1|localhost|penguin\.linux\.test))/i.test(String(t.url || ''));
       const gameTab = tabs.find(t => isGameTab(t) && t.active && !t.discarded) || tabs.find(t => isGameTab(t) && !t.discarded) || tabs.find(isGameTab);
       if (!gameTab) return { ok: false, error: 'No open live RuneStone index.html tab found.' };
-      const res = await chrome.scripting.executeScript({
+      const res = await raceTabOp(chrome.scripting.executeScript({
         target: { tabId: gameTab.id },
         world: 'MAIN',
         args: [bp],
@@ -2213,8 +2667,8 @@
           window.RS25D_HAIR_STUDIO.setCustomBlueprint(blueprint);
           return { ok: true, name: blueprint.name || 'Custom' };
         }
-      });
-      return (res && res[0] && res[0].result) || { ok: false, error: 'Script injection returned no result.' };
+      }), 3000, null);
+      return (res && res[0] && res[0].result) || { ok: false, error: 'Script injection timed out or returned no result.' };
     } catch (e) {
       return { ok: false, error: String(e && e.message || e) };
     }
@@ -2354,12 +2808,19 @@
     const impact = typeof diag.analyzePatchImpact === 'function' ? diag.analyzePatchImpact(patchCode) : null;
     if (o.dryRunOnly) return { ok: true, dryRunOnly: true, changedFiles: dry.changedPaths, diffAudit: dry.diffAudit, impact };
     const hasExt = dry.changedPaths.some(f => /^hans_extension\//i.test(f));
-    const gameTouched = dry.changedPaths.some(f => !/^(?:hans_extension\/|hans_agy_daemon\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
+    const gameTouched = dry.changedPaths.some(f => !/^(?:hans_extension\/|hans_runtime\/|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
     const allowRm = new Set();
     let allowAnyRm = false;
     for (const rm of String(patchCode || '').matchAll(/^[ \t]*\/\/[ \t]*@allow-remove(?::[ \t]*([^\n]*))?[ \t]*$/gim)) {
       const toks = (rm[1] || '').split(/[,\s;]+/).map(x => x.trim()).filter(Boolean);
       if (toks.length) toks.forEach(x => allowRm.add(x.split('@')[0])); else allowAnyRm = true;
+    }
+    const preAdv = await checkPreApplyAiAdvisors(dry.changedPaths, patchCode);
+    if (preAdv.blocked) {
+      pushMsg({ who: 'hans', text: '🛡️ Pre-apply AI advisor (' + preAdv.provider + ') blocked patch on ' + dry.changedPaths.join(', ') + ' before disk write.' });
+      return { ok: false, blocked: true, stage: 'pre_apply_ai', error: 'Pre-apply AI advisor (' + preAdv.provider + ') flagged a risk:\n' + preAdv.text, impact };
+    } else if (preAdv.provider) {
+      pushMsg({ who: 'hans', text: '✅ Pre-apply AI advisor (' + preAdv.provider + ') cleared ' + dry.changedPaths.join(', ') + '.' });
     }
     const preFns = typeof diag.buildWorkspaceIndex === 'function' ? new Set(diag.buildWorkspaceIndex().symbols.filter(s => s.kind === 'function').map(s => s.name + '@' + s.file)) : null;
     const applyRes = await core.applySmartPatch(patchCode, { historyLabel: o.historyLabel || 'Hans Verified Patch', deferExtReload: hasExt });
@@ -2393,7 +2854,9 @@
     return { ok: true, changedFiles: applyRes.changedFiles, diffAudit: applyRes.diffAudit, impact, receipt, playtest: ptRes };
   }
 
-  let _cachedKnowledge = { version: 2, updated_at: 0, lessons: [], hotspots: {}, milestones: [], pendingFailures: {}, activePlan: [] };
+  let _cachedKnowledge = (window._rsHansCachedKnowledge && typeof window._rsHansCachedKnowledge === 'object')
+    ? window._rsHansCachedKnowledge
+    : (window._rsHansCachedKnowledge = { version: 2, updated_at: 0, lessons: [], hotspots: {}, milestones: [], pendingFailures: {}, activePlan: [] });
 
   function mergeKnowledgeObjects(localK, remoteK) {
     const locPsTs = Number(localK?.planState?.updatedAt || 0);
@@ -2433,6 +2896,7 @@
         dryrunRejects: mergeEffNum('dryrunRejects'),
         rollbacks: mergeEffNum('rollbacks'),
         stallRecoveries: mergeEffNum('stallRecoveries'),
+        nudgeRecoveries: mergeEffNum('nudgeRecoveries'),
         rollovers: mergeEffNum('rollovers'),
         rejectCauses: mergedCauses
       },
@@ -2444,9 +2908,10 @@
       const c = Math.max(Number(hLoc[f] || 0), Number(hRem[f] || 0));
       if (c > 0) base.hotspots[f] = c;
     }
+    const isOkAuditNoiseEntry = (l) => l && l.tag === 'bg_ai_audit' && !/\b(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\s*:/i.test(String(l.text || '')) && /(?:\]|\))\s*OK\s*:|^\[bg_ai_audit\][^\n]*\bOK:/i.test(String(l.text || ''));
     const lMap = new Map();
     for (const l of [...(Array.isArray(remoteK?.lessons) ? remoteK.lessons : []), ...(Array.isArray(localK?.lessons) ? localK.lessons : [])]) {
-      if (!l || !l.text) continue;
+      if (!l || !l.text || isOkAuditNoiseEntry(l)) continue;
       const key = String(l.tag || 'note') + '|' + String(l.text).trim();
       const prev = lMap.get(key);
       lMap.set(key, prev ? Object.assign({}, prev, l, { count: Math.max(Number(prev.count || 1), Number(l.count || 1)) }) : Object.assign({ count: 1 }, l));
@@ -2623,9 +3088,8 @@
         }
       }
       const wasOnAgentUrl = /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?agents?\b/i.test(String((livePre && livePre.url) || t.url || ''));
-      if (wasOnAgentUrl && !isManualHandoff) {
-        geminiThreadTurns = 0;
-        _recentModelFingerprints = [];
+      const _forceAgentRotate = Boolean(o.force || /dead_thread|persistent_error|black_or_blank|toxic_renderer|consecutive_prose_stall|hard_ceiling/i.test(String(o.reason || '')));
+      if (wasOnAgentUrl && !isManualHandoff && !_forceAgentRotate) {
         return { ok: false, skippedAgentContinuous: true, error: 'Agent tab uses a single continuous thread; continuing in-place.' };
       }
       if (livePre && livePre.ok && !livePre.domBlank && !livePre.errorBanner && Number(livePre.modelCount || 0) === 0 && Number(livePre.userCount || 0) <= 1 && !isManualHandoff) {
@@ -2747,7 +3211,7 @@
     if (!s || s.length > 64) return false;
     if (/\b[a-z0-9_]+\.(?:js|html|py|mjs)\b/i.test(s)) return false;
     if (/\b(?:fix|add|make|build|patch|change|update|remove|why|stop|don'?t|never|focus|directive)\b/i.test(s)) return false;
-    return /^(?:(?:ok(?:ay)?|hey|please|yo)[,\s]+)*(?:i\s+(?:had\s+to|forgot\s+to|just)\s+(?:restart|reload|refresh)(?:\s+(?:hans|him|it))?|restart(?:ed)?(?:\s+hans)?|reload(?:ed)?|refresh(?:ed)?|request\s+(?:the\s+)?packets?\s+again|continue|resume|keep\s+going|go\s+ahead|try\s+again|retry|proceed)[.!?]*$/i.test(s);
+    return /^(?:(?:ok(?:ay)?|hey|please|yo)[,\s]+)*(?:i\s+(?:had\s+to|forgot\s+to|just)\s+(?:restart|reload|refresh)(?:\s+(?:hans|him|it))?|restart(?:ed)?(?:\s+hans)?|reload(?:ed)?|refresh(?:ed)?|request\s+(?:the\s+)?packets?\s+again|continue|resume|keep\s+going|keep\s+at\s+it|keep\s+working|carry\s+on|go\s+ahead|go|start|begin|run(?:\s+it)?|do\s+it|apply(?:\s+it)?|ship\s+it|next(?:\s+step)?|yes|yep|yeah|ok(?:ay)?|try\s+again|retry|proceed)[.!?]*$/i.test(s);
   }
 
   async function extractAndSaveActivePlan(turnText, goalOverride) {
@@ -2781,7 +3245,7 @@
       || (!isNoiseGoal(hdrGoal) && hdrGoal)
       || keepCurGoal
       || items[0].replace(/^-\s*\[[ xX\/]\]\s*/, '');
-    const rawTouched = [...new Set([...String(turnText || '').matchAll(/\b((?:world_25d\/|hans_extension\/)?[a-z0-9_]+\.(?:js|html|py|mjs))\b/gi)].map(m => m[1]))];
+    const rawTouched = [...new Set([...String(turnText || '').matchAll(/\b((?:world_25d\/|hans_extension\/|hans_runtime\/|cloudflare_worker\/|discord_bot\/)?[a-z0-9_]+\.(?:js|html|py|mjs|json))\b/gi)].map(m => m[1]))];
     const touchedBases = new Set(rawTouched.filter(f => f.includes('/')).map(f => f.split('/').pop().toLowerCase()));
     const touchedFiles = rawTouched.filter(f => f.includes('/') || !touchedBases.has(f.toLowerCase())).slice(0, 12);
     const proseOnly = String(turnText || '').replace(/\x60{3}[\s\S]*?\x60{3}/g, '');
@@ -2812,10 +3276,13 @@
     const core = window.HansIdeCore;
     const postToDaemon = (tType, tTag, tFiles, tText) => {
       if (core && typeof core.daemonCall === 'function' && core.state && core.state.agyOnline) {
-        core.daemonCall('/knowledge', 'POST', { type: tType, tag: tTag, files: tFiles, text: tText }, 2200).catch(() => {});
+        core.daemonCall('/knowledge', 'POST', {
+          type: tType, tag: tTag, files: tFiles, text: tText,
+          efficiency: k.efficiency, pendingFailures: k.pendingFailures, opportunities: k.opportunities
+        }, 2200).catch(() => {});
       }
     };
-    k.efficiency = Object.assign({ patchAttempts: 0, firstTryPasses: 0, dryrunRejects: 0, rollbacks: 0, stallRecoveries: 0, rollovers: 0, rejectCauses: {} }, k.efficiency || {});
+    k.efficiency = Object.assign({ patchAttempts: 0, firstTryPasses: 0, dryrunRejects: 0, rollbacks: 0, stallRecoveries: 0, nudgeRecoveries: 0, rollovers: 0, rejectCauses: {} }, k.efficiency || {});
     k.efficiency.rejectCauses = Object.assign({}, k.efficiency.rejectCauses || {});
     const trimClean = (s, maxLen) => {
       const str = String(s || '').replace(/\s+/g, ' ').trim();
@@ -2846,6 +3313,7 @@
       }
     } else if (ktype === 'telemetry') {
       if (tag === 'stall_recovery') k.efficiency.stallRecoveries++;
+      else if (tag === 'nudge_recovery') k.efficiency.nudgeRecoveries++;
       else if (tag === 'rollover') k.efficiency.rollovers++;
     } else {
       const hitIdx = (k.lessons || []).findIndex(l => l && String(l.tag || '') === tag && String(l.text || '') === text);
@@ -2891,12 +3359,13 @@
     const opps = [];
     const add = (id, priority, summary) => { if (!opps.some(o => o.id === id)) opps.push({ id, priority, summary, ts: new Date().toISOString().slice(0, 16) }); };
     const anchorHits = Number(causes.anchor_miss || 0) + lessons.filter(l => l && /OLD SNIPPET NOT FOUND/i.test(l.text || '')).reduce((a, l) => a + Number(l.count || 1), 0);
-    if (anchorHits >= 2) add('opp_anchor_precision', Number(causes.anchor_miss || 0) > 0 ? 'HIGH' : 'MONITORING', 'Anchor-miss friction (' + anchorHits + 'x): always fetch exact function or line slices via Packet before patching high-churn files.');
+    const hasUnreadGuard = Boolean(window.HansIdeCore && (typeof window.HansIdeCore.markSessionRead === 'function' || typeof window.HansIdeCore.getSessionReadFiles === 'function'));
+    if (anchorHits >= 2) add('opp_anchor_precision', (Number(causes.anchor_miss || 0) > 0 && !hasUnreadGuard) ? 'HIGH' : 'MONITORING', 'Anchor-miss history (' + anchorHits + 'x): Unread-File Guard active; always fetch exact line slices via Packet before patching high-churn files.');
     const malHits = Number(causes.malformed_hunk || 0) + lessons.filter(l => l && /MALFORMED @patch-block/i.test(l.text || '')).reduce((a, l) => a + Number(l.count || 1), 0);
-    if (malHits >= 2) add('opp_hunk_format', Number(causes.malformed_hunk || 0) > 0 ? 'HIGH' : 'MONITORING', 'Malformed @patch-block friction (' + malHits + 'x): enforce strict one-hunk-per-header // <<<OLD // === // >>>NEW verification.');
+    if (malHits >= 2) add('opp_hunk_format', (Number(causes.malformed_hunk || 0) > 0 && Number(eff.dryrunRejects || 0) === 0) ? 'HIGH' : 'MONITORING', 'Malformed @patch-block history (' + malHits + 'x): strict one-hunk-per-header // <<<OLD // === // >>>NEW guard active.');
     const hangHits = Number(causes.game_tab_hang || 0) + lessons.filter(l => l && /GAME_TAB_CRASH_OR_HANG/i.test(l.text || '')).reduce((a, l) => a + Number(l.count || 1), 0);
     const hasLiveReadyGuard = Boolean((window.HansIdeDiag && typeof window.HansIdeDiag.waitForLiveGameReady === 'function') || /probe_unresponsive|waitforlivegameready/i.test(findingsTxt));
-    if (hangHits >= 2) add('opp_game_probe_resilience', (Number(causes.game_tab_hang || 0) > 0 || !hasLiveReadyGuard) ? 'MED' : 'MONITORING', 'Game-tab probe hangs (' + hangHits + 'x): audit heavy init paths in top hotspot files and verify live tab readiness before rollback.');
+    if (hangHits >= 2) add('opp_game_probe_resilience', !hasLiveReadyGuard ? 'MED' : 'MONITORING', 'Game-tab probe hangs (' + hangHits + 'x): verify live tab readiness and keep edits tightly scoped in heavy init paths.');
     if (hotspots.length && Number(hotspots[0][1]) >= 4) {
       const topBase = String(hotspots[0][0] || '').split('/').pop().toLowerCase();
       const hotspotGuarded = Boolean(topBase && findingsTxt.includes(topBase) && /guard|invariant|rig_core/i.test(findingsTxt));
@@ -2907,7 +3376,7 @@
     }
     const core = window.HansIdeCore;
     if (core && core.state && !core.state.agyOnline) {
-      add('opp_agy_offline', 'LOW', 'AGY daemon offline: start python3 hans_agy_daemon.py (or native host) to enable CPython /validate_py and .hans_ipc disk sync.');
+      add('opp_agy_offline', 'LOW', 'AGY daemon offline: hans_watchdog.py auto-healing CPython /validate_py and .hans_ipc disk sync.');
     }
     if (!/agent[_\s]mode|task[_\s]mode|ui[_\s]delta|mode_auto_detected|composer|capability/i.test(findingsTxt) && Number(eff.stallRecoveries || 0) >= 1) {
       add('opp_ui_mode_adaptation', 'MED', 'Gemini UI/mode adaptation: inspect active composer/mode controls (Chat/Task/Agent), log UI/capability deltas via [HANS_FINDING: ...], and ask concise clarifying questions when intent is ambiguous.');
@@ -2925,7 +3394,7 @@
     const causes = Object.entries((eff.rejectCauses && typeof eff.rejectCauses === 'object') ? eff.rejectCauses : {}).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 5);
     const out = [
       '[HANS SELF-AUDIT & OPPORTUNITY INTELLIGENCE]',
-      'Efficiency: firstTry=' + rate + ' | dryrunRejects=' + Number(eff.dryrunRejects || 0) + ' | rollbacks=' + Number(eff.rollbacks || 0) + ' | stallRecoveries=' + Number(eff.stallRecoveries || 0) + ' | rollovers=' + Number(eff.rollovers || 0) + ' | pass=#' + Math.max(1, Number(planSt.passNumber || 1))
+      'Efficiency: firstTry=' + rate + ' | dryrunRejects=' + Number(eff.dryrunRejects || 0) + ' | rollbacks=' + Number(eff.rollbacks || 0) + ' | stallRecoveries=' + Number(eff.stallRecoveries || 0) + ' | nudgeRecoveries=' + Number(eff.nudgeRecoveries || 0) + ' | rollovers=' + Number(eff.rollovers || 0) + ' | pass=#' + Math.max(1, Number(planSt.passNumber || 1))
     ];
     if (causes.length) out.push('Recurring Failure Causes: ' + causes.map(([c, n]) => c + '(' + n + 'x)').join(', '));
     if (opps.length) out.push('Recognized Improvement Opportunities:\n' + opps.map(o => '- [' + o.priority + '] ' + o.summary).join('\n'));
@@ -2947,8 +3416,28 @@
     const k = _cachedKnowledge || {};
     const fSet = new Set(fList);
     const hot = fList.filter(f => Number((k.hotspots || {})[f] || 0) >= 2).map(f => f + ' (' + k.hotspots[f] + 'x)');
-    const relevant = (Array.isArray(k.lessons) ? k.lessons : []).filter(l => l && Array.isArray(l.files) && l.files.some(f => fSet.has(f)))
-      .sort((a, b) => ((b.tag === 'rule' ? 10 : (b.tag === 'rollback' ? 5 : 1)) - (a.tag === 'rule' ? 10 : (a.tag === 'rollback' ? 5 : 1))))
+    const isOkAuditNoise = (l) => l && l.tag === 'bg_ai_audit' && !/\b(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\s*:/i.test(String(l.text || '')) && /\]\s*OK\s*:/i.test(String(l.text || ''));
+    const advisoryWeight = (l) => {
+      if (!l) return 0;
+      const t = String(l.tag || '');
+      const freq = Math.min(4, Math.max(0, Number(l.count || 1) - 1));
+      if (t === 'rule') return 12 + freq;
+      if (t === 'rollback' || t === 'pre_apply_block' || t === 'static_gate') return 8 + freq;
+      if (t === 'bg_ai_audit' && /\b(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\s*:/i.test(String(l.text || ''))) return 6 + freq;
+      return 2 + freq;
+    };
+    const _coreH = window.HansIdeCore;
+    const _liveHashes = (_coreH && _coreH.state && _coreH.state.hashes) ? _coreH.state.hashes : {};
+    const isStaleBgAudit = (l) => {
+      if (!l || l.tag !== 'bg_ai_audit' || !l.fileHashes || typeof l.fileHashes !== 'object') return false;
+      for (const [hf, hh] of Object.entries(l.fileHashes)) {
+        if (hh && _liveHashes[hf] && _liveHashes[hf] !== hh) return true;
+      }
+      return false;
+    };
+    const relevant = (Array.isArray(k.lessons) ? k.lessons : [])
+      .filter(l => l && Array.isArray(l.files) && l.files.some(f => fSet.has(f)) && !isOkAuditNoise(l) && !isStaleBgAudit(l))
+      .sort((a, b) => advisoryWeight(b) - advisoryWeight(a))
       .slice(0, 5);
     if (!hot.length && !relevant.length) return '';
     const lines = ['[HANS COMPOUNDING FILE MEMORY & GUARDRAILS]'];
@@ -2959,7 +3448,7 @@
 
   function getCachedKnowledgeSummary() {
     const k = _cachedKnowledge || {};
-    const lessons = Array.isArray(k.lessons) ? k.lessons : [];
+    const lessons = (Array.isArray(k.lessons) ? k.lessons : []).filter(l => !(l && l.tag === 'bg_ai_audit' && !/\b(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\s*:/i.test(String(l.text || ''))));
     const milestones = Array.isArray(k.milestones) ? k.milestones : [];
     const hotspots = Object.entries(k.hotspots || {}).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 8);
     const plan = Array.isArray(k.activePlan) ? k.activePlan : [];
@@ -2980,15 +3469,21 @@
     const plan = planSt.pending;
     if (!lessons.length && !milestones.length && !hotspots.length && !planSt.all.length) return '';
     const toks = String(focusText || '').toLowerCase().split(/[^a-z0-9_./-]+/).filter(w => w.length >= 4);
-    const scored = lessons.map((l, idx) => {
+    const isOkAuditNoise = (l) => l && l.tag === 'bg_ai_audit' && !/\b(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\s*:/i.test(String(l.text || '')) && /\]\s*OK\s*:/i.test(String(l.text || ''));
+    const scored = lessons.filter(l => !isOkAuditNoise(l)).map((l, idx) => {
       const hay = (String(l.text || '') + ' ' + (Array.isArray(l.files) ? l.files.join(' ') : '')).toLowerCase();
-      let score = idx * 0.05 + (l.tag === 'rule' ? 4 : (l.tag === 'rollback' ? 2 : 0));
-      for (const t of toks) { if (hay.includes(t)) score += 3; }
+      const t = String(l.tag || '');
+      let score = idx * 0.05 + (t === 'rule' ? 6 : (t === 'rollback' || t === 'pre_apply_block' || t === 'static_gate' ? 4 : (t === 'bg_ai_audit' ? 3 : 0)));
+      for (const tok of toks) { if (hay.includes(tok)) score += 3; }
       return { l, score };
     }).sort((a, b) => b.score - a.score).slice(0, maxLessons).map(x => x.l);
     const eff = (k && typeof k.efficiency === 'object') ? k.efficiency : {};
     const opps = analyzeHansOpportunities(k).slice(0, 3);
     const out = ['[HANS COMPOUNDING KNOWLEDGE]'];
+    if (planSt.originalDirective) {
+      const cleanOrig = planSt.originalDirective.replace(/\s+/g, ' ').trim();
+      out.push('Original Master Directive:\n' + (cleanOrig.length > 1600 ? (cleanOrig.slice(0, 1597).replace(/\s+\S*$/, '').trim() + '...') : cleanOrig));
+    }
     if (plan.length) out.push('Next Active Steps:\n' + plan.slice(0, 4).join('\n'));
     if (planSt.all.length) out.push('Active Master Plan Checklist (Pass #' + Math.max(1, Number(planSt.passNumber || 1)) + '):\n' + planSt.all.slice(0, 20).join('\n'));
     if (Array.isArray(planSt.verifiedFindings) && planSt.verifiedFindings.length) out.push('Verified Cross-Chat Findings:\n' + planSt.verifiedFindings.slice(-6).map(f => '- ' + f).join('\n'));
@@ -3089,7 +3584,7 @@
       }
       const jsM = /```(?:javascript|js)\s*\n([\s\S]*?)```/i.exec(out);
       if (jsM) {
-        if (!/\/\/[ \t]*@(?:file|patch-block|raw-file|remove):/i.test(jsM[1])) {
+        if (!/\/\/[ \t]*@(?:file|patch-block|raw-file|remove|delete-lines):/i.test(jsM[1])) {
           stepRec.outcome = 'PATCH_FORMAT_ERR';
           lastImgs = null;
           lastObs = 'PATCH FORMAT ERROR (Step ' + step + '): JavaScript block is missing a Smart Patcher header (// @patch-block: <path>). Emit a valid patch block, a 📦 Packet query, or [TASK_DONE].';
@@ -3212,7 +3707,7 @@ async function runUnifiedPostApplyVerification(changedPaths, opts) {
       return { ok: false, stage: stGate.stage || 'static_gates', reason: stGate.reason, report: stGate.report || stGate.reason };
     }
   }
-  const gameTouched = files.some(f => !/^(?:hans_extension\/|hans_agy_daemon\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
+  const gameTouched = files.some(f => !/^(?:hans_extension\/|hans_runtime\/|hans_agy_daemon\.py$|hans_native_host\.py$|install_hans_native_host\.py$|runestone_ide\.html$|discord_bot\/|cloudflare_worker\/)/i.test(f));
   let pt = null, ptExtra = '', ptImgs = [], tele = null, hadOpenGameTab = false;
   if (gameTouched) {
     const rlRes = await chrome.runtime.sendMessage({ type: 'HANS_RELOAD_GAME_TAB', waitMs: 2200 }).catch(() => null);
@@ -3232,7 +3727,7 @@ async function runUnifiedPostApplyVerification(changedPaths, opts) {
       if (o.runQa !== false && typeof diag.runLivePlaytest === 'function') {
         const ptSpec = o.wantPostSnap ? 'current qa' : 'current qa no_snap';
         pt = await raceTimeout(diag.runLivePlaytest(ptSpec), 45000, { ok: false, error: 'playtest_timeout_45s' });
-        if (pt && !pt.ok && /playtest_timeout/i.test(String(pt.error || ''))) {
+        if (pt && !pt.ok && /playtest[_ ]tim(?:eout|ed\s+out)/i.test(String(pt.error || ''))) {
           const quickProbe = await diag.probeLiveGameTab(2200).catch(() => null);
           if (quickProbe && quickProbe.ok && (!quickProbe.errors || !quickProbe.errors.length)) {
             const ptRetry = await raceTimeout(diag.runLivePlaytest('current qa no_snap'), 30000, null);
@@ -3246,9 +3741,15 @@ async function runUnifiedPostApplyVerification(changedPaths, opts) {
         }
         if (pt && pt.ok) { ptExtra = '\n\n' + pt.formatted; ptImgs = Array.isArray(pt.images) ? pt.images : []; }
       }
-      tele = (await diag.probeLiveGameTab(4000)) || readyInfo.tele;
-      const ptTimedOutButTabHealthy = Boolean(pt && !pt.ok && /playtest_timeout/i.test(String(pt.error || '')) && tele && tele.ok && !(tele.errors && tele.errors.length) && !(tele.nanLeaks && tele.nanLeaks.length));
-      const hung = Boolean((readyInfo.hungOrCrashed && !(tele && tele.ok)) || !tele || !tele.ok || (pt && !pt.ok && !ptTimedOutButTabHealthy && !/No open RuneStone/i.test(String(pt.error || ''))));
+      let postProbe = await diag.probeLiveGameTab(4200);
+      if (!postProbe || !postProbe.ok) {
+        await new Promise(r => setTimeout(r, 1100));
+        postProbe = await diag.probeLiveGameTab(5200);
+      }
+      tele = (postProbe && postProbe.ok) ? postProbe : ((!pt || pt.ok) && readyInfo.tele && readyInfo.tele.ok ? readyInfo.tele : postProbe);
+      const ptTimedOutButTabHealthy = Boolean(pt && !pt.ok && /playtest[_ ]tim(?:eout|ed\s+out)/i.test(String(pt.error || '')) && tele && tele.ok && !(tele.errors && tele.errors.length) && !(tele.nanLeaks && tele.nanLeaks.length));
+      const noGameTabErr = Boolean(!readyInfo.hungOrCrashed && pt && !pt.ok && /No open RuneStone/i.test(String(pt.error || '')));
+      const hung = Boolean(!noGameTabErr && ((readyInfo.hungOrCrashed && !(tele && tele.ok)) || !tele || !tele.ok || (pt && !pt.ok && !ptTimedOutButTabHealthy)));
       const errs = (tele && Array.isArray(tele.errors)) ? tele.errors : [];
       const nans = (tele && Array.isArray(tele.nanLeaks)) ? tele.nanLeaks : [];
       const qaFailLine = (pt && pt.ok && /Interactive QA[^\n]*FAIL/i.test(pt.formatted || ''))
@@ -3270,7 +3771,7 @@ async function runUnifiedPostApplyVerification(changedPaths, opts) {
       }
     }
   }
-  const rec = await diag.buildDiagnosticReceipt(tele || undefined);
+  const rec = await diag.buildDiagnosticReceipt(tele || undefined, { allowRm: o.allowRm, allowAnyRm: Boolean(o.allowAnyRm) });
   if (/STATUS:FAIL/i.test(rec) && !/HANS_AGY_DROPPED/i.test(rec)) {
     if (o.autoRollback !== false) {
       await core.undo();
@@ -3279,6 +3780,75 @@ async function runUnifiedPostApplyVerification(changedPaths, opts) {
     const urg = (rec.match(/URGENT:[^\n]+/) || ['STATUS:FAIL'])[0];
     await recRollback('rollback', urg);
     return { ok: false, stage: 'receipt_verify', reason: urg, report: urg, receipt: rec };
+  }
+  if (files.length && typeof runBackgroundAiAudit === 'function') {
+    const _bgNow = Date.now();
+    if ((_bgNow - Number(runUnifiedPostApplyVerification._lastBgAuditAt || 0)) >= 10000) {
+      runUnifiedPostApplyVerification._lastBgAuditAt = _bgNow;
+      let _diffExcerpt = '';
+      try {
+        const lastUndo = (core && core.state && Array.isArray(core.state.undoStack) && core.state.undoStack.length)
+          ? core.state.undoStack[core.state.undoStack.length - 1]
+          : null;
+        if (lastUndo && lastUndo.next && typeof lastUndo.next === 'object') {
+          const dParts = [];
+          for (const f of files.slice(0, 4)) {
+            const prevLines = String((lastUndo.prev && lastUndo.prev[f]) || '').split(/\r?\n/);
+            const nextLines = String(lastUndo.next[f] || '').split(/\r?\n/);
+            let pHead = 0;
+            while (pHead < prevLines.length && pHead < nextLines.length && prevLines[pHead] === nextLines[pHead]) pHead++;
+            let pTail = 0;
+            while (pTail < (prevLines.length - pHead) && pTail < (nextLines.length - pHead) && prevLines[prevLines.length - 1 - pTail] === nextLines[nextLines.length - 1 - pTail]) pTail++;
+            const changed = [];
+            const pEnd = prevLines.length - pTail, nEnd = nextLines.length - pTail;
+            const prevCnt = new Map(), nextCnt = new Map();
+            for (let i = pHead; i < pEnd; i++) { const ln = prevLines[i]; prevCnt.set(ln, (prevCnt.get(ln) || 0) + 1); }
+            for (let i = pHead; i < nEnd; i++) { const ln = nextLines[i]; nextCnt.set(ln, (nextCnt.get(ln) || 0) + 1); }
+            const remSkip = new Map(nextCnt), addSkip = new Map(prevCnt);
+            let remCnt = 0, addCnt = 0;
+            for (let i = pHead; i < pEnd && remCnt < 20; i++) {
+              const ln = prevLines[i], sk = remSkip.get(ln) || 0;
+              if (sk > 0) { remSkip.set(ln, sk - 1); continue; }
+              changed.push('-L' + (i + 1) + ': ' + (ln.length > 240 ? (ln.slice(0, 240) + '...') : ln));
+              remCnt++;
+            }
+            for (let i = pHead; i < nEnd && addCnt < 25; i++) {
+              const ln = nextLines[i], sk = addSkip.get(ln) || 0;
+              if (sk > 0) { addSkip.set(ln, sk - 1); continue; }
+              changed.push('+L' + (i + 1) + ': ' + (ln.length > 240 ? (ln.slice(0, 240) + '...') : ln));
+              addCnt++;
+            }
+            if (changed.length) dParts.push('--- ' + f + ' ---\n' + changed.join('\n'));
+          }
+          const _rawDiff = dParts.join('\n');
+          _diffExcerpt = _rawDiff.length > 7500 ? _rawDiff.slice(0, _rawDiff.lastIndexOf('\n', 7500) > 0 ? _rawDiff.lastIndexOf('\n', 7500) : 7500) : _rawDiff;
+          if (core && typeof core.scrubSecrets === 'function') _diffExcerpt = core.scrubSecrets(_diffExcerpt);
+        }
+      } catch (e) {}
+      if (_diffExcerpt) {
+        const bgPayload = [
+          'Verified files: ' + files.join(', '),
+          'Audit scope: post-apply defect, security, race-condition, band-aid/symptom-only fix, swallowed-error, and runtime regression check (inline diff attached).',
+          'Applied Diff Excerpt:\n' + _diffExcerpt,
+          String(rec || '').split('\n').slice(0, 6).join('\n'),
+          ptExtra ? String(ptExtra).slice(0, 1200) : ''
+        ].filter(Boolean).join('\n');
+        Promise.resolve(runBackgroundAiAudit('post_apply:' + files.join(','), bgPayload, { fastOnly: true }))
+          .then((ar) => {
+            if (ar && ar.ok && (ar.hasRisk || /^RISK\b/i.test(String(ar.text || '').trim()))) {
+              const cleanRisk = String(ar.text || '').trim().slice(0, 560);
+              const flagHdr = '🛡️ Background AI (' + (ar.provider || 'free') + (ar.risksCount > 1 ? (', ' + ar.risksCount + ' flags') : '') + ') flagged risk on ' + files.join(', ') + ':';
+              pushMsg({ who: 'hans', text: flagHdr + '\n' + cleanRisk.slice(0, 420) });
+              const qItem = '• [' + files.join(', ') + '] (' + (ar.provider || 'advisor') + '): ' + cleanRisk.replace(/^RISK:\s*/i, '');
+              if (!_pendingAdvisorCritiques.includes(qItem)) {
+                _pendingAdvisorCritiques.push(qItem);
+                if (_pendingAdvisorCritiques.length > 6) _pendingAdvisorCritiques.splice(0, _pendingAdvisorCritiques.length - 6);
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    }
   }
   return { ok: true, receipt: rec, playtest: pt, ptExtra, ptImgs };
 }
@@ -3298,6 +3868,26 @@ function narrateHansSituation(key, text, minGapMs = 9000) {
 async function inspectTabVisualPixels(tab, opts) {
   if (!tab || !tab.id || typeof chrome === 'undefined' || !chrome.tabs) return { status: 'unknown', visualBlack: false, visualBlank: false, detail: '' };
   if (tab.discarded) return { status: 'discarded', visualBlack: true, visualBlank: false, detail: 'Chrome discarded tab [' + tab.id + '] to free memory' };
+  const _loadMap = inspectTabVisualPixels._loadingSince || (inspectTabVisualPixels._loadingSince = new Map());
+  if (tab.status === 'loading') {
+    const _lNow = Date.now();
+    if (_loadMap.size > 32) {
+      for (const [k, ts] of _loadMap.entries()) {
+        if ((_lNow - Number(ts || 0)) > 600000) _loadMap.delete(k);
+      }
+    }
+    const _lStart = Number(_loadMap.get(tab.id) || _lNow);
+    if (!_loadMap.has(tab.id)) _loadMap.set(tab.id, _lStart);
+    if (!(opts && opts.skipReloadGrace) && (_lNow - _lStart) < 20000) {
+      return { status: 'loading_grace', visualBlack: false, visualBlank: false, detail: 'tab still loading (black check skipped)' };
+    }
+  } else {
+    _loadMap.delete(tab.id);
+  }
+  const _lastReloadMs = (typeof _lastHardReloadByTab !== 'undefined' && _lastHardReloadByTab && _lastHardReloadByTab.get) ? Number(_lastHardReloadByTab.get(tab.id) || 0) : 0;
+  if (_lastReloadMs && (Date.now() - _lastReloadMs) < 12000 && !(opts && opts.skipReloadGrace)) {
+    return { status: 'post_reload_grace', visualBlack: false, visualBlank: false, detail: 'post-reload render grace window active' };
+  }
   if (!tab.active || !tab.windowId || !chrome.tabs.captureVisibleTab) return { status: 'background_tab', visualBlack: false, visualBlank: false, detail: 'tab is in the background' };
   if (chrome.windows && chrome.windows.get) {
     const win = await raceTabOp(chrome.windows.get(tab.windowId), 1500, null);
@@ -3308,6 +3898,9 @@ async function inspectTabVisualPixels(tab, opts) {
     let capErr = '';
     const dataUrl = await raceTabOp(chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 36 }).catch((e) => { capErr = String(e?.message || e || ''); return ''; }), 2800, '');
     if (!dataUrl) {
+      if (/MAX_CAPTURE_VISIBLE_TAB|quota/i.test(capErr)) {
+        return { status: 'rate_limited', visualBlack: false, visualBlank: false, captureFailedRepeatedly: false, detail: 'capture rate-limited (skipped)' };
+      }
       const cf = (failMap.get(tab.id) || 0) + 1;
       failMap.set(tab.id, cf);
       return { status: 'capture_unavailable', visualBlack: false, visualBlank: false, captureFailedRepeatedly: cf >= 2, detail: capErr ? ('capture failed: ' + capErr.slice(0, 80)) : 'capture timed out/empty' };
@@ -3370,7 +3963,7 @@ async function inspectTabVisualPixels(tab, opts) {
     const activeZones = zMax.reduce((acc, mx, i) => acc + ((zCnt[i] > 0 && (mx - zMin[i]) > 18) ? 1 : 0), 0);
     const contentActiveZones = cMax.reduce((acc, mx, i) => acc + ((cCnt[i] > 0 && (mx - cMin[i]) > 20) ? 1 : 0), 0);
     const frameHash = zSum.map((s, i) => Math.round(s / Math.max(1, zCnt[i]) / 8).toString(36)).join('');
-    const visualBlack = Boolean((pDarkRatio >= 0.91 && pUiRatio < 0.016 && pContrastRatio < 0.022) || (pFlatDarkRatio >= 0.97 && pUiRatio < 0.009 && contentActiveZones === 0) || (pAvgL <= 28 && pContrastRatio < 0.006 && contentActiveZones === 0));
+    const visualBlack = Boolean(activeZones === 0 && maxL <= 36 && ((pDarkRatio >= 0.91 && pUiRatio < 0.016 && pContrastRatio < 0.022) || (pFlatDarkRatio >= 0.97 && pUiRatio < 0.009 && contentActiveZones === 0) || (pAvgL <= 28 && pContrastRatio < 0.006 && contentActiveZones === 0)));
     const visualBlank = Boolean(!visualBlack && ((pAvgL >= 232 && pContrastRatio < 0.005 && contentActiveZones === 0) || (pContrastRatio < 0.003 && contentActiveZones === 0)));
     if (visualBlack) return { status: 'black_screen', visualBlack: true, visualBlank: false, maxLum: maxL, pDarkRatio, pContrastRatio, activeZones, contentActiveZones, frameHash, detail: 'black/unrendered viewport (paneDark=' + Math.round(pDarkRatio * 100) + '%, contrast=' + (pContrastRatio * 100).toFixed(2) + '%, avgLum=' + pAvgL + ')' };
     if (visualBlank) return { status: 'blank_white', visualBlack: false, visualBlank: true, maxLum: maxL, pDarkRatio, pContrastRatio, activeZones, contentActiveZones, frameHash, detail: 'flat blank viewport (avgLum=' + pAvgL + ', contrast=' + (pContrastRatio * 100).toFixed(2) + '%)' };
@@ -3379,8 +3972,9 @@ async function inspectTabVisualPixels(tab, opts) {
   try {
     const first = await sampleOnce();
     if ((first.visualBlack || first.visualBlank) && (!opts || opts.confirmBlack !== false)) {
-      await new Promise(r => setTimeout(r, 350));
+      await new Promise(r => setTimeout(r, 750));
       const second = await sampleOnce();
+      if (second.status === 'rate_limited') return { status: 'healthy_visual', visualBlack: false, visualBlank: false, detail: 'confirm capture rate-limited (assumed transient)' };
       return (second.visualBlack || second.visualBlank) ? second : { status: 'healthy_visual', visualBlack: false, visualBlank: false, detail: second.detail || 'transient frame cleared' };
     }
     return first;
@@ -3431,11 +4025,11 @@ async function checkAndHealOpenBrowserTabs() {
   for (const t of allTabs) {
     if (!t || !t.id || t.id === gemId || /^(?:chrome|edge|about|devtools|chrome-extension):/i.test(String(t.url || ''))) continue;
     const isRs = /(?:runestone|index\.html|127\.0\.0\.1:18991|127\.0\.0\.1:8085|127\.0\.0\.1:8888|penguin\.linux\.test)/i.test(String(t.url || '') + ' ' + String(t.title || '')) && !/runestone_ide\.html/i.test(String(t.url || ''));
-    if (!isRs && !t.active && !t.discarded) continue;
+    if (!isRs) continue;
     if ((now - Number(_otherTabHealAt.get(t.id) || 0)) < 12000) continue;
     let needsHeal = '', useSurfaceReset = false;
     if (t.discarded) {
-      needsHeal = 'Chrome discarded ' + (isRs ? 'RuneStone tab' : ('active tab "' + (t.title || t.id) + '"'));
+      needsHeal = 'Chrome discarded RuneStone tab';
     } else if (t.active) {
       const tv = await inspectTabVisualPixels(t, { confirmBlack: true });
       if (tv.visualBlack || tv.captureFailedRepeatedly) {
@@ -3500,26 +4094,57 @@ async function executeVerifiedGeminiTabRecovery(target, why, opts) {
   const slugRe = /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?(?:app|agents?)\/[a-z0-9_-]{6,}/i, appRe = /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?(?:app|agents?)\b/i;
   const convUrl = [liveU, ptU, targU].find(u => slugRe.test(u)) || [liveU, ptU, targU].find(u => appRe.test(u)) || 'https://gemini.google.com/app';
   pointedChatTarget = Object.assign({}, t, { tabId: liveTab.id, url: convUrl });
+  if (!o.forceSurfaceReset && chrome.scripting && chrome.scripting.executeScript) {
+    try {
+      const draftCheck = await raceTabOp(chrome.scripting.executeScript({
+        target: { tabId: liveTab.id },
+        func: () => {
+          const ae = document.activeElement;
+          const isEd = (el) => !!(el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text')));
+          const focused = isEd(ae) || !!(ae && ae.closest && ae.closest('.ql-editor, [contenteditable="true"], rich-textarea'));
+          const ed = document.querySelector('rich-textarea .ql-editor, .ql-editor[contenteditable="true"], [contenteditable="true"][role="textbox"], textarea');
+          const txt = ed ? String(ed.tagName === 'TEXTAREA' ? ed.value : (ed.innerText || ed.textContent || '')).replace(/\u200b/g, '').trim() : '';
+          const isHansDraft = /^(?:\s*@?runestone\b|\s*\[RS (?:RECEIPT|CONTEXT|AUDIT|CLEANUP|FULL REGRESSION)|\s*Hans(?: Self-Guard| Deterministic Harness| Pre-Apply)|\s*Continue from the message\/Packet\b|[\s\S]{0,40}📦\s*Packet)/i.test(txt);
+          return { focused, isHansDraft, hasText: txt.length > 0 && !isHansDraft, len: txt.length };
+        }
+      }), 1200, null);
+      const st = draftCheck && draftCheck[0] && draftCheck[0].result;
+      if (st && (st.hasText || (st.focused && !st.isHansDraft))) {
+        narrateHansSituation('reload_deferred_typing', '⏸️ Skipping Gemini tab refresh — composer active' + (st.hasText ? (' (' + st.len + ' chars typed).') : '.'), 60000);
+        return { ok: false, deferred: 'user_typing', tabId: liveTab.id };
+      }
+    } catch (e) {}
+  }
+  if (!o.forceSurfaceReset && handleAutopilotTurn._inFlight && (Date.now() - Number(handleAutopilotTurn._inFlight || 0)) < 90000) {
+    narrateHansSituation('reload_deferred_inflight', '⏸️ Skipping Gemini tab refresh — paste/send is currently in flight.', 30000);
+    return { ok: false, deferred: 'send_in_flight', tabId: liveTab.id };
+  }
   const lastTabReload = Number(_lastHardReloadByTab.get(liveTab.id) || 0);
-  if (!o.forceSurfaceReset && (Date.now() - lastTabReload) > 18000) {
+  if (!o.forceSurfaceReset) {
+    if ((Date.now() - lastTabReload) <= 120000) {
+      narrateHansSituation('reload_cooldown_skip', '⏸️ Skipping repeat Gemini tab refresh (cooldown active after recent reload).', 30000);
+      return { ok: false, deferred: 'reload_cooldown', tabId: liveTab.id };
+    }
     _lastHardReloadByTab.set(liveTab.id, Date.now());
     _lastAutoTabReloadAt = Date.now();
     narrateHansSituation('black_reload_once', '🖤 Screen/bridge monitor caught ' + why + ' — running a hard cache-bypass refresh on the Gemini tab and verifying pixel + DOM recovery right now.', 5000);
-    const reloadWait = waitForTabLoad(liveTab.id, 11000);
+    const reloadWait = waitForTabLoad(liveTab.id, 14000);
     await raceTabOp(chrome.tabs.reload(liveTab.id, { bypassCache: true }), 3500, null);
     await reloadWait;
     let p1 = null, v1 = null;
-    for (const waitMs of [1200, 1500, 1900]) {
+    for (const waitMs of [3500, 4000, 4500, 5000]) {
       await new Promise(r => setTimeout(r, waitMs));
-      p1 = await healTabBridgeAndProbe(liveTab.id, t.containerSelector || '', 2600);
-      v1 = await inspectGeminiTabVisualHealth(liveTab.id, { confirmBlack: false });
-      if (v1 && (v1.visualBlack || v1.visualBlank)) break;
-      if (p1 && p1.ok && !p1.domBlank && v1 && v1.status !== 'discarded') break;
+      p1 = await healTabBridgeAndProbe(liveTab.id, t.containerSelector || '', 3000);
+      v1 = await inspectGeminiTabVisualHealth(liveTab.id, { confirmBlack: true });
+      if (p1 && p1.ok && !p1.domBlank && v1 && !v1.visualBlack && !v1.visualBlank && v1.status !== 'discarded' && v1.status !== 'loading_grace') break;
     }
-    if (p1 && p1.ok && !p1.domBlank && v1 && !v1.visualBlack && !v1.visualBlank && v1.status !== 'discarded') {
+    if (p1 && p1.ok && !p1.domBlank && v1 && !v1.visualBlack && !v1.visualBlank && v1.status !== 'discarded' && v1.status !== 'loading_grace') {
       narrateHansSituation('hard_reload_ok', '✅ Hard refresh healed the Gemini tab surface (' + (v1.detail || 'DOM + pixels verified') + ') — resuming from exact chat state.', 5000);
       await inspectAndResumeHydratedTab(liveTab.id, 'verified_hard_reload', { fromRecovery: true }).catch(() => {});
       return { ok: true, stage: 'hard_reload', tabId: liveTab.id };
+    }
+    if (p1 && p1.ok && !p1.domBlank) {
+      return { ok: false, deferred: 'post_reload_hydrating', tabId: liveTab.id };
     }
     why = (v1 && (v1.visualBlack || v1.visualBlank)) ? ('tab stayed black/blank after hard reload: ' + v1.detail) : (!p1 || !p1.ok ? 'tab bridge stayed unresponsive after hard reload' : 'DOM stayed unmounted after hard reload');
   }
@@ -3565,7 +4190,10 @@ async function dispatchUnappliedHydratedTurn(target, p) {
     lastTurnText: p.lastTurnText || '',
     codeBlocks: p.codeBlocks || [],
     messages: p.messages || []
-  }).catch(() => null);
+  }).catch((e) => {
+    pushMsg({ who: 'hans', text: '❌ dispatchUnappliedHydratedTurn error: ' + String((e && (e.stack || e.message)) || e).slice(0, 300) });
+    return null;
+  });
   if (myGen !== watchdogStopGen || !watchdogArmed || Boolean(Number(localStorage.getItem('rs_hans_user_stopped_at') || 0))) return { ok: false, error: 'stopped_by_user' };
   if (tRes && tRes.ok && tRes.action === 'reply' && tRes.message) {
     await chrome.runtime.sendMessage({
@@ -3595,12 +4223,12 @@ async function inspectAndResumeHydratedTab(tabId, triggerLabel, opts) {
       if (p && p.ok && !p.domBlank && p.composerReady && i >= 1 && !/\/(?:app|agents?)\/[a-z0-9_-]{6,}/i.test(String(p.url || ''))) break;
     }
     if (isHydStopped()) return;
-    const vis = await inspectGeminiTabVisualHealth(tabId);
+    const vis = await inspectGeminiTabVisualHealth(tabId, { confirmBlack: true });
     if (isHydStopped()) return;
     const domAlive = Boolean(p && p.ok && !p.domBlank && (p.composerReady || p.modelCount > 0 || p.userCount > 0));
     if (!p || !p.ok || p.domBlank || !domAlive || vis.visualBlack || vis.visualBlank) {
       if (!fromRec) {
-        await executeVerifiedGeminiTabRecovery(pointedChatTarget, vis.detail || 'post-refresh black/unmounted surface', { forceSurfaceReset: true });
+        await executeVerifiedGeminiTabRecovery(pointedChatTarget, vis.detail || 'post-refresh black/unmounted surface');
         return;
       }
       narrateHansSituation('refresh_still_black', '🖤 Gemini tab remained black/empty even after cross-origin GPU surface reset (' + (vis.detail || 'DOM failed to mount') + '). Rotating to a fresh Task-mode chat with our saved Master Plan Checklist.', 8000);
@@ -3608,7 +4236,7 @@ async function inspectAndResumeHydratedTab(tabId, triggerLabel, opts) {
       return;
     }
     if (p.modelCount === 0 && p.userCount === 0 && p.composerReady) {
-      const freshPrep = await chrome.tabs.sendMessage(tabId, { type: 'HANS_GEMINI_PREPARE_FRESH_CHAT', clickNewChat: false, selectTaskFeature: true }, { frameId: 0 }).catch(() => null);
+      const freshPrep = await chrome.tabs.sendMessage(tabId, { type: 'HANS_GEMINI_PREPARE_FRESH_CHAT', clickNewChat: false, selectTaskFeature: false }, { frameId: 0 }).catch(() => null);
       if (freshPrep && freshPrep.inputSelector && pointedChatTarget && pointedChatTarget.tabId === tabId) {
         pointedChatTarget = Object.assign({}, pointedChatTarget, { inputSelector: freshPrep.inputSelector });
       }
@@ -3647,6 +4275,22 @@ async function inspectAndResumeHydratedTab(tabId, triggerLabel, opts) {
       return;
     }
     if (p.unansweredUserTail && !p.remoteActive) {
+      const oHash = String(p.hash || ''), oNow = Date.now(), oIdleMs = Math.max(Number(p.domIdleMs || 0), 0);
+      const oLastAct = Math.max(Number(lastGeminiTurnAt || 0), Number((_lastOutboundReply && _lastOutboundReply.at) || 0), Number(window.__rsLastHansActAt || 0));
+      const oSinceLastActMs = oLastAct > 0 ? (oNow - oLastAct) : 0;
+      const lastOrphanAt = Math.max(Number(handleAutopilotTurn._lastOrphanNudgeAt || 0), Number(window.__rsLastOrphanNudgeAt || 0));
+      const sameOrphan = Boolean(oHash && (handleAutopilotTurn._lastOrphanNudgeHash === oHash || window.__rsLastOrphanNudgeHash === oHash));
+      if (!oLastAct) window.__rsLastHansActAt = oNow;
+      if ((lastOrphanAt > 0 && (oNow - lastOrphanAt) < 90000) || (sameOrphan && (oNow - lastOrphanAt) < 180000) || oIdleMs < 45000 || oSinceLastActMs < 60000 || (handleAutopilotTurn._inFlight && (oNow - handleAutopilotTurn._inFlight) < 120000)) {
+        narrateHansSituation('refresh_orphan_wait', '⏳ Refreshed tab shows my last Packet at the bottom — holding off on a duplicate continue prompt while Gemini settles.', 12000);
+        scheduleAdaptiveSituationCheck('post_refresh_orphan_wait', 22000);
+        return;
+      }
+      handleAutopilotTurn._lastOrphanNudgeHash = oHash;
+      handleAutopilotTurn._lastOrphanNudgeAt = oNow;
+      window.__rsLastOrphanNudgeHash = oHash;
+      window.__rsLastOrphanNudgeAt = oNow;
+      window.__rsLastHansActAt = oNow;
       narrateHansSituation('refresh_orphan_tail', '🧠 I inspected the refreshed chat: my last message/Packet is sitting at the bottom unanswered and Gemini is completely idle. Sending a short continue prompt now so Gemini answers it and resumes our Master Plan.', 6000);
       await sendAdaptiveRecoveryMessage(pointedChatTarget, 'Continue from the message/Packet right above and carry the updated Active Master Plan Checklist (' + new Date().toISOString().slice(11, 19) + ').', 'post_orphan_nudge');
       return;
@@ -3658,7 +4302,13 @@ async function inspectAndResumeHydratedTab(tabId, triggerLabel, opts) {
         return;
       }
       if (_lastOutboundReply && (Date.now() - _lastOutboundReply.at) < 300000) {
-        const resendTag = '\n\n[Hans Post-Refresh Re-send' + (_lastOutboundReply.hadImages ? ' — screenshots omitted for renderer stability' : '') + ' | rev ' + (Date.now() % 100000) + ']';
+        const rNow = Date.now(), lastOutRetryAt = Number(handleAutopilotTurn._lastOutboundRetryAt || 0);
+        if ((lastOutRetryAt > 0 && (rNow - lastOutRetryAt) < 45000) || (handleAutopilotTurn._inFlight && (rNow - handleAutopilotTurn._inFlight) < 90000)) {
+          scheduleAdaptiveSituationCheck('post_refresh_resend_dedup', 22000);
+          return;
+        }
+        handleAutopilotTurn._lastOutboundRetryAt = rNow;
+        const resendTag = '\n\n[Hans Post-Refresh Re-send' + (_lastOutboundReply.hadImages ? ' — screenshots omitted for renderer stability' : '') + ' | rev ' + (rNow % 100000) + ']';
         narrateHansSituation('refresh_resend_lost', '🧠 Refresh finished — Gemini\'s previous reply is at the bottom, which means the Packet/Receipt I sent right before the black screen or reload was not saved. Re-sending my cached reply now' + (_lastOutboundReply.hadImages ? ' (without heavy screenshots so the tab stays stable)' : '') + '!', 5000);
         await sendAdaptiveRecoveryMessage(pointedChatTarget, _lastOutboundReply.message + resendTag, 'post_resend_lost');
         return;
@@ -3674,10 +4324,12 @@ async function inspectAndResumeHydratedTab(tabId, triggerLabel, opts) {
 function scheduleAdaptiveSituationCheck(reason, delayMs = 24000) {
   if (!watchdogArmed || pendingPatch || Boolean(Number(localStorage.getItem('rs_hans_user_stopped_at') || 0))) return;
   const now = Date.now(), scheduledGen = watchdogStopGen;
-  const isUrgent = /^(?:turn_black_screen_caught|tab_activated|window_focus_wake|boot_hydrated_active)$/.test(String(reason || ''));
+  const reasonStr = String(reason || '');
+  const isUrgent = /^(?:turn_black_screen_caught|tab_activated|window_focus_wake|boot_hydrated_active)$/.test(reasonStr);
+  const isPostActionDelay = /^(?:post_|still_streaming|inflight_wait|busy_recheck|auth_recheck|rate_limit_backoff)/.test(reasonStr);
   const rawDelay = Math.max(350, Number(delayMs) || 24000);
   const sinceLastDiag = now - Number(scheduleAdaptiveSituationCheck._lastDiagAt || 0);
-  const effDelay = (!isUrgent && rawDelay > 4500 && scheduleAdaptiveSituationCheck._lastDiagAt && sinceLastDiag >= 16000 && reason !== 'rate_limit_backoff') ? 2000 : rawDelay;
+  const effDelay = (!isUrgent && !isPostActionDelay && rawDelay > 4500 && scheduleAdaptiveSituationCheck._lastDiagAt && sinceLastDiag >= 24000) ? 3000 : rawDelay;
   const nextDue = now + effDelay;
   if (situationCheckTimer && Number(scheduleAdaptiveSituationCheck._dueAt || 0) > now && nextDue >= Number(scheduleAdaptiveSituationCheck._dueAt || 0) && reason !== 'rate_limit_backoff') {
     return;
@@ -3735,7 +4387,7 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
     if (pointedChatTarget && pointedChatTarget.tabId === target.tabId) pointedChatTarget.url = p.url;
   }
   const domAlive = Boolean(p && p.ok && !p.domBlank && (p.composerReady || p.modelCount > 0 || p.userCount > 0));
-  const visualDead = Boolean(vis.visualBlack || vis.visualBlank || vis.captureFailedRepeatedly);
+  const visualDead = Boolean(vis.visualBlack || vis.visualBlank);
   const rendererBroken = vis.status === 'discarded' || visualDead || !p || !p.ok || p.domBlank || !domAlive;
   if (rendererBroken) {
     if (isDiagStopped()) return;
@@ -3773,15 +4425,17 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
   if (!p.remoteActive && anom.blockingOverlay && Number(p.domIdleMs || 0) >= 8000) {
     await raceTabOp(chrome.tabs.sendMessage(target.tabId, { type: 'HANS_CHAT_RECOVER_UI_ANOMALY', action: 'dismiss_overlay' }, { frameId: 0 }), 2200, null);
   }
-  if (!p.remoteActive && Number(anom.composerDraftLen || 0) > 0 && Number(p.domIdleMs || 0) >= 12000) {
+  const _userActiveInComposer = Boolean(anom.userTyping || anom.composerFocused);
+  if (!_userActiveInComposer && !p.remoteActive && Number(anom.composerDraftLen || 0) > 0 && Number(p.domIdleMs || 0) >= 45000) {
     const fl = await raceTabOp(chrome.tabs.sendMessage(target.tabId, { type: 'HANS_CHAT_RECOVER_UI_ANOMALY', action: 'flush_or_clear_draft' }, { frameId: 0 }), 2500, null);
     if (fl && fl.ok && fl.action === 'flushed_draft') {
-      narrateHansSituation('flushed_stuck_draft', '📨 Screen check: spotted an unsent reply sitting in Gemini\'s composer — clicked Send to flush it.', 8000);
+      narrateHansSituation('flushed_stuck_draft', '📨 Screen check: spotted an unsent Hans reply sitting in Gemini\'s composer — clicked Send to flush it.', 8000);
       scheduleAdaptiveSituationCheck('post_draft_flush', 22000);
       return;
     }
   }
-  const staleRemoteWithNewReply = Boolean(!p.unansweredUserTail && p.modelCount > 0 && p.hash && p.hash !== _lastCompletedTurnHash && Number(p.domIdleMs || 0) >= 14000);
+  const _staleIdleMs = Number(p.domIdleMs || 0);
+  const staleRemoteWithNewReply = Boolean(!p.unansweredUserTail && p.modelCount > 0 && p.hash && p.hash !== _lastCompletedTurnHash && ((!p.remoteActive && _staleIdleMs >= 25000) || (p.remoteActive && !p.streaming && _staleIdleMs >= 90000)));
   if ((p.streaming || p.remoteActive) && !staleRemoteWithNewReply) {
     const nowMs = Date.now();
     const quietSec = Math.round((nowMs - lastGeminiTurnAt) / 1000);
@@ -3793,7 +4447,7 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
       diagnoseAndAdaptGeminiSituation._lastActAt = nowMs;
     }
     const contentIdleSec = Math.round((nowMs - (diagnoseAndAdaptGeminiSituation._lastActAt || lastGeminiTurnAt)) / 1000);
-    const frozenRemoteStall = Boolean((vis.status === 'capture_unavailable' && domIdleSec >= 60 && quietSec >= 60) || (contentIdleSec >= 240 && domIdleSec >= 150));
+    const frozenRemoteStall = Boolean(contentIdleSec >= 210 && domIdleSec >= 150 && quietSec >= 150);
     if (frozenRemoteStall) {
       const stallWhy = 'zero reply growth for ' + contentIdleSec + 's while stuck in ' + (p.streamingReason || 'remoteActive') + ' (domIdle=' + domIdleSec + 's)';
       watchdogRecovering = true;
@@ -3815,14 +4469,22 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
     return;
   }
   const withinKickoffGrace = (Date.now() - Number(startGeminiDevSession._lastAt || 0)) < 14000;
-  if (!withinKickoffGrace && !p.unansweredUserTail && p.modelCount > 0 && p.hash && p.hash !== _lastCompletedTurnHash && !anom.emptyLastModelTurn) {
+  const _pickupNow = Date.now();
+  const _pickupBusy = Boolean(handleAutopilotTurn._inFlight && (_pickupNow - handleAutopilotTurn._inFlight) < 90000);
+  const _recentOutboundAt = Math.max(Number((_lastOutboundReply && _lastOutboundReply.at) || 0), Number(handleAutopilotTurn._lastPktAt || 0), Number(window.__rsLastHansActAt || 0));
+  const _recentOutboundGrace = _recentOutboundAt > 0 && (_pickupNow - _recentOutboundAt) < 45000;
+  const _sameAsOutboundPreHash = Boolean(_lastOutboundReply && _lastOutboundReply.preHash && p.hash === _lastOutboundReply.preHash && (_pickupNow - Number(_lastOutboundReply.at || 0)) < 180000);
+  const recentlyPickedSame = Boolean(diagnoseAndAdaptGeminiSituation._lastPickedHash === p.hash && (_pickupNow - Number(diagnoseAndAdaptGeminiSituation._lastPickedAt || 0)) < 60000);
+  if (!_pickupBusy && !withinKickoffGrace && !_recentOutboundGrace && !_sameAsOutboundPreHash && !recentlyPickedSame && !p.remoteActive && !p.unansweredUserTail && p.modelCount > 0 && p.hash && p.hash !== _lastCompletedTurnHash && !anom.emptyLastModelTurn) {
     _lastCompletedTurnHash = p.hash;
+    diagnoseAndAdaptGeminiSituation._lastPickedHash = p.hash;
+    diagnoseAndAdaptGeminiSituation._lastPickedAt = Date.now();
     narrateHansSituation('missed_turn_pickup', '🧠 I checked the Gemini tab after a quiet stretch and spotted a completed reply that did not trigger a DOM wakeup. Picking it up and processing it right now!', 8000);
     watchdogRecovering = true;
     try { await dispatchUnappliedHydratedTurn(target, p); } finally { watchdogRecovering = false; }
     return;
   }
-  if (!p.remoteActive && (anom.retryBtnAvailable || anom.emptyLastModelTurn) && Number(p.domIdleMs || 0) >= 10000) {
+  if (!_userActiveInComposer && !p.remoteActive && (anom.retryBtnAvailable || anom.emptyLastModelTurn) && Number(p.domIdleMs || 0) >= 15000) {
     const cr = await raceTabOp(chrome.tabs.sendMessage(target.tabId, { type: 'HANS_CHAT_RECOVER_UI_ANOMALY', action: 'click_retry' }, { frameId: 0 }), 2500, null);
     if (cr && cr.ok) {
       narrateHansSituation('clicked_screen_retry', '🔁 Screen check: spotted an interrupted Gemini turn with a Retry button — clicked Retry automatically.', 8000);
@@ -3839,16 +4501,47 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
     }
   }
   const outboundAgeMs = _lastOutboundReply ? (Date.now() - Number(_lastOutboundReply.at || 0)) : Infinity;
-  const normHead = (s) => String(s || '').replace(/^@?runestone\s+/i, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>').replace(/\s+/g, ' ').trim().slice(0, 96);
+  const scrubTurnCmp = (s) => String(s || '')
+    .replace(/^[\s\S]{0,160}?(?=@runestone\b|\[RS\s+(?:RECEIPT\s+v2|CONTEXT\s+PACKET\s+v1|AUDIT\s+PACKET\s+v1|CLEANUP\s+PACKET\s+v1)\]|Hans\s+(?:Deterministic\s+Harness|Self-Guard|Dry-run|Pre-Apply|Patcher|Unread-File|circuit\s+breaker)|\[WATCHDOG\s+RESULT\])/i, '')
+    .replace(/^(?:you\s+said|prompt)\s*[:\n]?\s*/i, '')
+    .replace(/^@?runestone\s+/i, '')
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, '<TS>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const outNorm = _lastOutboundReply ? scrubTurnCmp(_lastOutboundReply.message) : '';
+  const domUserNorm = p.lastUserText ? scrubTurnCmp(p.lastUserText) : '';
   const outboundAlreadyLanded = Boolean(_lastOutboundReply && (
     (typeof _lastOutboundReply.preUserCount === 'number' && Number(p.userCount || 0) > _lastOutboundReply.preUserCount) ||
-    (p.lastUserText && normHead(p.lastUserText) === normHead(_lastOutboundReply.message))
+    Boolean(outNorm && domUserNorm && (() => {
+      const stripTag = (s) => String(s || '').replace(/(?:\s*\[Hans Undelivered-Reply Re-send #\d+[^\]]*\])+$/gi, '').trimEnd();
+      const du = stripTag(domUserNorm), ob = stripTag(outNorm);
+      if (du.slice(0, 80) === ob.slice(0, 80) && du.slice(-64) === ob.slice(-64)) return true;
+      return du.length >= 160 && ob.length > du.length && du.slice(0, 160) === ob.slice(0, 160);
+    })())
   ));
-  if (outboundAlreadyLanded && _lastOutboundReply) _lastOutboundReply.delivered = true;
-  const outboundUndelivered = Boolean(!p.tabHidden && _lastOutboundReply && !_lastOutboundReply.delivered && !outboundAlreadyLanded && !p.unansweredUserTail && outboundAgeMs >= 35000 && outboundAgeMs < 180000 && (!p.hash || p.hash === _lastOutboundReply.preHash));
+  if (outboundAlreadyLanded && _lastOutboundReply) {
+    _lastOutboundReply.delivered = true;
+    if (handleAutopilotTurn._cachedReplies instanceof Map) {
+      for (const cv of handleAutopilotTurn._cachedReplies.values()) {
+        if (cv && cv.res && cv.res.message === _lastOutboundReply.message) cv.delivered = true;
+      }
+    }
+  }
+  const outMinAgeMs = p.tabHidden ? 90000 : 35000;
+  const stallIdleReqMs = p.tabHidden ? 120000 : 60000;
+  const _cacheNow = Date.now();
+  const hasDeferredBgCache = Boolean(p.tabHidden && (handleAutopilotTurn._cachedReplies instanceof Map) && [...handleAutopilotTurn._cachedReplies.values()].some(v => {
+    if (!v || v.delivered) return false;
+    const _vAt = Number(v.createdAt || v.lastTryAt || v.at || v.ts || 0);
+    if (!_vAt || (_cacheNow - _vAt) >= 90000) return false;
+    return Boolean(v.notified || (v.res && v.res.action === 'reply'));
+  }));
+  const outboundUndelivered = Boolean(!hasDeferredBgCache && _lastOutboundReply && !_lastOutboundReply.delivered && !outboundAlreadyLanded && !p.unansweredUserTail && !p.streaming && !p.remoteActive && outboundAgeMs >= outMinAgeMs && outboundAgeMs < 1800000 && Number(p.domIdleMs || 0) >= 45000 && (!p.hash || p.hash === _lastOutboundReply.preHash));
   const orphanIdleMs = Math.max(Number(p.domIdleMs || 0), 0);
-  const sinceLastActMs = Date.now() - Math.max(Number(lastGeminiTurnAt || 0), Number((_lastOutboundReply && _lastOutboundReply.at) || 0));
-  if (!p.tabHidden && (p.errorBanner || anom.emptyLastModelTurn || (p.unansweredUserTail && orphanIdleMs >= 60000 && sinceLastActMs >= 60000) || outboundUndelivered)) {
+  const _stallNow = Date.now();
+  const sinceLastActMs = _stallNow - Math.max(Number(lastGeminiTurnAt || 0), Number((_lastOutboundReply && _lastOutboundReply.at) || 0), Number(handleAutopilotTurn._lastPktAt || 0), Number(window.__rsLastHansActAt || 0));
+  const _inFlightBusy = Boolean(handleAutopilotTurn._inFlight && (_stallNow - handleAutopilotTurn._inFlight) < 90000);
+  if (!_inFlightBusy && (p.errorBanner || anom.emptyLastModelTurn || (p.unansweredUserTail && orphanIdleMs >= stallIdleReqMs && sinceLastActMs >= stallIdleReqMs) || outboundUndelivered)) {
     stallRecoveryAttempts++;
     const shouldReloadForHardFault = Boolean(p.errorBanner || anom.emptyLastModelTurn);
     if ((stallRecoveryAttempts === 3 && shouldReloadForHardFault) || (stallRecoveryAttempts === 4 && !shouldReloadForHardFault)) {
@@ -3862,7 +4555,15 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
       return;
     }
     if (stallRecoveryAttempts >= 5) {
+      const _rotNow = Date.now();
+      const _lastRot = Number(handleAutopilotTurn._lastStallRotateAt || 0);
+      if (_lastRot > 0 && (_rotNow - _lastRot) < 90000) {
+        scheduleAdaptiveSituationCheck('post_stall_rotate_cooldown', 30000);
+        return;
+      }
+      handleAutopilotTurn._lastStallRotateAt = _rotNow;
       stallRecoveryAttempts = 0;
+      _lastOutboundReply = null;
       narrateHansSituation('stall_rotate', '🔄 This Gemini thread stayed completely unresponsive across nudges and a full surface reload' + (p.errorBanner ? (' ("' + p.errorBanner + '")') : '') + '. Rotating to a fresh Task-mode conversation with our saved Master Plan Checklist.', 8000);
       await rotateGeminiToFreshTaskChat(target, { reason: 'dead_thread_after_reload_and_retries' }).catch(() => {});
       return;
@@ -3870,11 +4571,47 @@ async function diagnoseAndAdaptGeminiSituation(reason) {
     const clue = p.errorBanner
       ? ('Gemini displayed "' + p.errorBanner + '"')
       : (anom.emptyLastModelTurn ? 'Gemini left an empty interrupted response bubble' : (p.unansweredUserTail ? 'my last message/Packet has been sitting unanswered for 45s+ while Gemini is idle' : 'my last Packet/reply did not land in the chat'));
-    narrateHansSituation('stall_nudge_' + stallRecoveryAttempts, '🤔 Screen check caught an idle stall (' + clue + ') — sending recovery prompt #' + stallRecoveryAttempts + ' in-place.', 8000);
-    if (outboundUndelivered && _lastOutboundReply && (Date.now() - _lastOutboundReply.at) < 300000) {
-      const retryTag = '\n\n[Hans Undelivered-Reply Re-send #' + stallRecoveryAttempts + (_lastOutboundReply.hadImages ? ' — screenshots omitted' : '') + ' | rev ' + (Date.now() % 100000) + ']';
-      await sendAdaptiveRecoveryMessage(target, _lastOutboundReply.message + retryTag, 'retry_outbound_' + stallRecoveryAttempts);
+    if (outboundUndelivered && _lastOutboundReply && (Date.now() - _lastOutboundReply.at) < 1800000) {
+      const oNow = Date.now(), lastOutRetryAt = Math.max(Number(handleAutopilotTurn._lastOutboundRetryAt || 0), Number(window.__rsLastOutboundRetryAt || 0));
+      if ((lastOutRetryAt > 0 && (oNow - lastOutRetryAt) < 45000) || (handleAutopilotTurn._inFlight && (oNow - handleAutopilotTurn._inFlight) < 90000)) {
+        stallRecoveryAttempts = Math.max(0, stallRecoveryAttempts - 1);
+        scheduleAdaptiveSituationCheck('post_retry_outbound_dedup', 22000);
+        return;
+      }
+      handleAutopilotTurn._lastOutboundRetryAt = oNow;
+      window.__rsLastOutboundRetryAt = oNow;
+      window.__rsLastHansActAt = oNow;
+      narrateHansSituation('stall_nudge_' + stallRecoveryAttempts, '🤔 Screen check caught an idle stall (' + clue + ') — re-submitting pending Packet/reply #' + stallRecoveryAttempts + ' in-place.', 8000);
+      const cleanBase = String(_lastOutboundReply.message || '').replace(/(?:\s*\[Hans Undelivered-Reply Re-send #\d+[^\]]*\])+$/gi, '').trimEnd();
+      await sendAdaptiveRecoveryMessage(target, cleanBase, 'retry_outbound_' + stallRecoveryAttempts);
     } else {
+      const rHash = String(p.hash || ''), rNow = Date.now();
+      const rLastAct = Math.max(Number(lastGeminiTurnAt || 0), Number((_lastOutboundReply && _lastOutboundReply.at) || 0), Number(window.__rsLastHansActAt || 0));
+      const rSinceLastActMs = rLastAct > 0 ? (rNow - rLastAct) : 0;
+      const sameNudge = Boolean(rHash && (handleAutopilotTurn._lastOrphanNudgeHash === rHash || window.__rsLastOrphanNudgeHash === rHash));
+      const lastNudgeAt = Math.max(Number(handleAutopilotTurn._lastOrphanNudgeAt || 0), Number(window.__rsLastOrphanNudgeAt || 0));
+      const recentNudge = lastNudgeAt > 0 && (rNow - lastNudgeAt) < 180000;
+      const rIdleMs = Number(p.domIdleMs || 0);
+      if (!rLastAct) window.__rsLastHansActAt = rNow;
+      if ((lastNudgeAt > 0 && (rNow - lastNudgeAt) < 90000) || (sameNudge && recentNudge) || rIdleMs < 45000 || rSinceLastActMs < 60000 || (handleAutopilotTurn._inFlight && (rNow - handleAutopilotTurn._inFlight) < 120000)) {
+        stallRecoveryAttempts = Math.max(0, stallRecoveryAttempts - 1);
+        scheduleAdaptiveSituationCheck('post_retry_nudge_dedup', 22000);
+        return;
+      }
+      const nudgeMap = handleAutopilotTurn._nudgeCountByHash || (handleAutopilotTurn._nudgeCountByHash = Object.create(null));
+      const sameHashCount = rHash ? Number(nudgeMap[rHash] || 0) : 0;
+      if (rHash && sameHashCount >= 2) {
+        narrateHansSituation('stall_loop_breaker_' + rHash.slice(0, 12), '🛑 Loop breaker stopped repeat nudges on unchanged chat hash (' + sameHashCount + ' sent). Waiting for a new Gemini reply or manual resume.', 15000);
+        scheduleAdaptiveSituationCheck('post_loop_breaker', 60000);
+        return;
+      }
+      if (rHash) nudgeMap[rHash] = sameHashCount + 1;
+      handleAutopilotTurn._lastOrphanNudgeHash = rHash;
+      handleAutopilotTurn._lastOrphanNudgeAt = rNow;
+      window.__rsLastOrphanNudgeHash = rHash;
+      window.__rsLastOrphanNudgeAt = rNow;
+      window.__rsLastHansActAt = rNow;
+      narrateHansSituation('stall_nudge_' + stallRecoveryAttempts, '🤔 Screen check caught an idle stall (' + clue + ') — sending recovery prompt #' + stallRecoveryAttempts + ' in-place.', 8000);
       await sendAdaptiveRecoveryMessage(target, 'Continue from the message/Packet right above and carry the updated Active Master Plan Checklist (' + new Date().toISOString().slice(11, 19) + ').', 'retry_nudge_' + stallRecoveryAttempts);
     }
     return;
@@ -3926,9 +4663,10 @@ function ensureStallWatchdog() {
     if (!watchdogArmed || !pointedChatTarget || tabId !== pointedChatTarget.tabId || rotateGeminiToFreshTaskChat._busy || Boolean(Number(localStorage.getItem('rs_hans_user_stopped_at') || 0))) return;
     if (info && /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?(?:app|agents?)(?:\/[a-z0-9_-]{6,}|\b)/i.test(String(info.url || ''))) pointedChatTarget.url = info.url;
     if (info && info.status === 'loading') {
-      if (!info.url || /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?(?:app|agents?)/i.test(String(info.url || ''))) {
+      const _justStartedOrRotated = (Date.now() - Number(startGeminiDevSession._lastAt || 0)) < 15000 || (Date.now() - Number(rotateGeminiToFreshTaskChat._lastAt || 0)) < 15000;
+      if (!_justStartedOrRotated && (!info.url || /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?(?:app|agents?)/i.test(String(info.url || '')))) {
         hardReloadingTabId = tabId;
-        narrateHansSituation('tab_refresh_loading', '🔄 I noticed the Gemini tab is refreshing — waiting for the conversation history to finish loading so I can inspect where we left off...', 6000);
+        narrateHansSituation('tab_refresh_loading', '🔄 I noticed the Gemini tab is refreshing — waiting for the conversation history to finish loading so I can inspect where we left off...', 25000);
       }
       return;
     }
@@ -3992,8 +4730,251 @@ function ensureStallWatchdog() {
   };
 }
   ensureStallWatchdog();
+  loadHansKnowledge().catch(() => null);
+
+  function buildAdvisorPatchContext(files, patchCode) {
+    const core = window.HansIdeCore, diag = window.HansIdeDiag;
+    const rawPatch = String(patchCode || '');
+    const wsFiles = (core && core.state && core.state.files) || {};
+    const sections = [];
+    const planSt = typeof getActiveMasterPlanState === 'function' ? getActiveMasterPlanState() : null;
+    if (planSt && (planSt.masterGoal || (planSt.pending && planSt.pending.length))) {
+      sections.push('ACTIVE GOAL & STEP: ' + String(planSt.pending && planSt.pending[0] ? planSt.pending[0] : planSt.masterGoal).slice(0, 320));
+    }
+    const fAdv = typeof getFileKnowledgeAdvisory === 'function' ? getFileKnowledgeAdvisory(files) : '';
+    if (fAdv) sections.push(fAdv.slice(0, 900));
+    let imp = null;
+    if (diag && typeof diag.analyzePatchImpact === 'function') {
+      try {
+        imp = diag.analyzePatchImpact(rawPatch);
+        const callerPairs = Object.entries((imp && imp.callers) || {}).map(([fn, refs]) => fn + '<-[' + refs.join(',') + ']');
+        if ((imp && imp.touchedFns && imp.touchedFns.length) || callerPairs.length) {
+          sections.push('IMPACT & CALLERS: touched=' + ((imp.touchedFns || []).slice(0, 10).join(', ') || 'top-level') + (callerPairs.length ? (' | externalCallers=' + callerPairs.slice(0, 6).join('; ')) : ''));
+        }
+      } catch (e) {}
+    }
+    const newChunks = [];
+    const hunkRe = /\/\/[ \t]*@patch-block:[ \t]*([^\s]+)[ \t]*\r?\n[ \t]*\/\/[ \t]*<<<OLD[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*\/\/[ \t]*===[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*\/\/[ \t]*>>>NEW/gi;
+    const enclosingSnips = [];
+    let hm;
+    while ((hm = hunkRe.exec(rawPatch)) !== null) {
+      const fp = String(hm[1] || '').trim().replace(/^[./\\]+/, '').replace(/\\/g, '/');
+      const oldPart = hm[2] || '', newPart = hm[3] || '';
+      newChunks.push(newPart);
+      const src = String(wsFiles[fp] || '');
+      if (src && oldPart && enclosingSnips.length < 4) {
+        const idx = src.indexOf(oldPart);
+        if (idx >= 0) {
+          const preLines = src.slice(0, idx).split(/\r?\n/);
+          const startLine = Math.max(1, preLines.length - 10);
+          const oldLineCnt = oldPart.split(/\r?\n/).length;
+          const allLines = src.split(/\r?\n/);
+          const endLine = Math.min(allLines.length, preLines.length + oldLineCnt + 10);
+          const sliceTxt = allLines.slice(startLine - 1, endLine).map((ln, i) => 'L' + (startLine + i) + ': ' + ln).join('\n');
+          enclosingSnips.push('--- LIVE ENCLOSING CONTEXT ' + fp + ':L' + startLine + '-L' + endLine + ' ---\n' + sliceTxt.slice(0, 1150));
+        }
+      }
+    }
+    if (enclosingSnips.length === 0 && diag && typeof diag.buildWorkspaceIndex === 'function' && imp && Array.isArray(imp.touchedFns) && imp.touchedFns.length) {
+      try {
+        const wsIdx = diag.buildWorkspaceIndex();
+        for (const fnName of imp.touchedFns.slice(0, 3)) {
+          if (enclosingSnips.length >= 3) break;
+          const hit = ((wsIdx.byName && wsIdx.byName.get(fnName)) || []).find(e => (files || []).includes(e.file));
+          if (hit && wsFiles[hit.file]) {
+            const curDef = String(wsFiles[hit.file]).slice(hit.start, Math.min(hit.end, hit.start + 1100));
+            enclosingSnips.push('--- LIVE EXISTING SYMBOL ' + fnName + '@' + hit.file + ':L' + hit.lineStart + ' ---\n' + curDef);
+          }
+        }
+      } catch (e) {}
+    }
+    const addedBody = newChunks.length ? newChunks.join('\n') : rawPatch;
+    const smells = [];
+    if (/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(addedBody) && /\b(?:writeFilesToDisk|applySmartPatch|undo|rollback)\b/.test(addedBody)) smells.push('silent_catch_around_critical_write_or_rollback');
+    if (/\bsetInterval\s*\(/.test(addedBody) && (files || []).some(f => /^hans_extension\//i.test(f))) smells.push('new_polling_setInterval_in_extension');
+    if (/\bPromise\.any\s*\([^)]*POST/i.test(addedBody)) smells.push('multi_endpoint_promise_any_on_mutating_POST');
+    if (/\bawait_patch_confirm\b/.test(addedBody) && !/\bpendingPatch\s*=/.test(addedBody)) smells.push('await_patch_confirm_without_pendingPatch_assignment');
+    if (/\b(?:TODO|FIXME|HACK|TEMP_BAND_AID|band-aid)\b/i.test(addedBody)) smells.push('explicit_debt_or_bandaid_marker');
+    if (imp && imp.callers) {
+      const countReqArgs = (plist) => String(plist || '').split(',').map(s => s.trim()).filter(s => s && !s.includes('=') && !s.startsWith('...')).length;
+      for (const m of addedBody.matchAll(/\b(?:function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)|def\s+([a-zA-Z_][a-zA-Z0-9_]*))\s*\(([^)]*)\)/g)) {
+        const fn = m[1] || m[2], newReq = countReqArgs(m[3]);
+        if (!fn || !imp.callers[fn]) continue;
+        const fnEsc = fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        for (const tf of (files || [])) {
+          const oldM = new RegExp('\\b(?:function\\s+' + fnEsc + '|def\\s+' + fnEsc + ')\\s*\\(([^)]*)\\)').exec(String(wsFiles[tf] || ''));
+          if (oldM && newReq > countReqArgs(oldM[1])) {
+            smells.push('required_param_added_on_' + fn + '_with_external_callers[' + imp.callers[fn].join(',') + ']');
+          }
+        }
+      }
+    }
+    if (smells.length) sections.push('DETERMINISTIC ANTI-PARASITIC SMELL SIGNALS (inspect closely): ' + smells.join(', '));
+    if (enclosingSnips.length) sections.push(enclosingSnips.join('\n'));
+    return sections.join('\n\n').slice(0, 5000);
+  }
+
+  async function checkPreApplyAiAdvisors(files, patchCode) {
+    const fList = Array.isArray(files) ? files.filter(Boolean) : [];
+    const core = window.HansIdeCore;
+    const rawPatch = String(patchCode || '');
+    const mO = '<' + '<<OLD', mM = '=' + '==', mN = '>' + '>>NEW';
+    const hunkRe = new RegExp('\\/\\/[ \\t]*' + mO + '[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\\/\\/[ \\t]*' + mM + '[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\\/\\/[ \\t]*' + mN, 'g');
+    const emptyCatchRe = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\s*)*\}/g;
+    let hm;
+    while ((hm = hunkRe.exec(rawPatch)) !== null) {
+      const oldB = String(hm[1] || ''), newB = String(hm[2] || '');
+      if (oldB.replace(/\s+/g, ' ').trim() === newB.replace(/\s+/g, ' ').trim()) {
+        recordHansKnowledge({ type: 'lesson', tag: 'pre_apply_block', files: fList, text: 'Blocked no-op/whitespace-only hunk on ' + (fList.join(',') || 'workspace') }).catch(e => console.debug('[anti_churn]', e));
+        return { ok: false, blocked: true, provider: 'anti_churn', text: 'ZERO_BEHAVIORAL_DIFF: hunk changes only whitespace/formatting.' };
+      }
+      const oldEC = (oldB.match(emptyCatchRe) || []).length;
+      const newEC = (newB.match(emptyCatchRe) || []).length;
+      if (newEC > oldEC) {
+        recordHansKnowledge({ type: 'lesson', tag: 'pre_apply_block', files: fList, text: 'Blocked new empty catch block on ' + (fList.join(',') || 'workspace') }).catch(e => console.debug('[anti_churn]', e));
+        return { ok: false, blocked: true, provider: 'anti_churn', text: 'NEW_EMPTY_CATCH: patch introduces silent error swallowing (+' + (newEC - oldEC) + ' empty catch block(s)). Log, surface, or return explicit state instead.' };
+      }
+    }
+    if (cfg.preApplyAiAudit === false || typeof runBackgroundAiAudit !== 'function') return { ok: true, blocked: false, skipped: true };
+    const scrubFn = (core && typeof core.scrubSecrets === 'function') ? core.scrubSecrets : (s) => s;
+    const liveCtx = buildAdvisorPatchContext(fList, patchCode);
+    const prePayload = [
+      'PRE-APPLY DIFF & ANTI-PARASITIC ARCHITECTURE REVIEW (patch NOT yet written to disk).',
+      'Files: ' + (fList.join(', ') || 'workspace'),
+      'Reject with RISK: ONLY for concrete bugs, broken callers/signatures, unguarded null/DOM derefs, partial/incomplete edits, infinite loops, secret leaks, race conditions, unbounded retries, swallowed critical errors, heuristic input hijacking, or parasitic symptom-only band-aids that mask a bug or add dead restrictions instead of fixing the root cause.',
+      ' verify claims against the LIVE ENCLOSING CONTEXT below before flagging; do NOT invent hypothetical issues or stylistic preferences.',
+      liveCtx ? ('\n' + scrubFn(liveCtx)) : '',
+      '\nPROPOSED SMART PATCHER BLOCK:\n' + scrubFn(String(patchCode || '').slice(0, 8200))
+    ].filter(Boolean).join('\n');
+      const preRes = await runBackgroundAiAudit('pre_apply:' + (fList.join(',') || 'manual'), prePayload, { timeoutMs: 9500, fastOnly: true }).catch(() => null);
+      if (!preRes || !preRes.ok) return { ok: true, blocked: false, timedOut: !preRes || Boolean(preRes.timedOut) };
+      if (preRes.hasRisk) {
+        const preText = String(preRes.text || '');
+        const hasSmellMatch = Boolean(liveCtx && liveCtx.includes('DETERMINISTIC ANTI-PARASITIC SMELL SIGNALS'));
+        const criticalRiskRe = /\b(?:secret|credential|api[_ ]?key|eval\(|new Function|sql injection|xss|infinite loop|syntax error|referenceerror|typeerror|unclosed|null deref|race condition|deadlock)\b/i;
+        const broadRiskRe = /\b(?:breaks|partial|incomplete|band[- ]?aid|symptom[- ]?only|parasitic|unbounded|hijack|regress|duplicate|swallow|unreachable)\b/i;
+        const strongRisk = preRes.risksCount >= 2 || criticalRiskRe.test(preText) || (hasSmellMatch && broadRiskRe.test(preText));
+        if (strongRisk) {
+        if (core && typeof core.recordHealth === 'function') core.recordHealth('patchFails', 'pre_apply_ai_risk');
+        else if (core && core.state && core.state.health) { core.state.health.patchFails = (core.state.health.patchFails || 0) + 1; core.state.health.lastError = 'pre_apply_ai_risk'; }
+        recordHansKnowledge({ type: 'lesson', tag: 'pre_apply_block', files: fList, text: 'Blocked pre-apply (' + preRes.provider + '): ' + String(preRes.text || '').slice(0, 220) }).catch(() => {});
+        return { ok: false, blocked: true, provider: preRes.provider, text: String(preRes.text || '').slice(0, 1200) };
+      }
+    }
+    return { ok: true, blocked: false, provider: preRes.provider };
+  }
+
+  async function runBackgroundAiAudit(label, payloadText, opts) {
+    const body = String(payloadText || '').trim().slice(0, 14000);
+    if (!body) return { ok: false, error: 'Empty audit payload.' };
+    const options = (opts && typeof opts === 'object') ? opts : {};
+    const deadlineMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0;
+    const fastOnly = Boolean(options.fastOnly);
+    const auditPrompt = [
+      'You are Hans\'s background security, architecture & regression verifier.',
+      'Target: ' + String(label || 'workspace_change').slice(0, 120),
+      'Check ONLY for real defects: bugs, security risks, secret leaks, infinite loops, unguarded DOM/null derefs, race conditions, unbounded retries, symptom-only band-aids that ignore upstream triggers, heuristic input hijacking, redundant/dead code, or brittle regexes.',
+      'Skip stylistic nitpicks. Reply in <=5 crisp lines starting with OK or RISK:.',
+      '',
+      body
+    ].join('\n');
+    const jobs = [];
+    const groqKey = String(cfg.groqKey || '').trim();
+    if (groqKey) jobs.push(callOpenAiCompat('https://api.groq.com/openai/v1/chat/completions', groqKey, 'llama-3.3-70b-versatile', auditPrompt).then(r => ({ provider: 'groq', ok: r.ok, text: r.text || '' })));
+    const orKey = String(cfg.openrouterKey || '').trim();
+    if (orKey) jobs.push(callOpenAiCompat('https://openrouter.ai/api/v1/chat/completions', orKey, 'openrouter/free', auditPrompt, { 'HTTP-Referer': 'https://runestone.local', 'X-Title': 'Hans Background Auditor' }).then(r => ({ provider: 'openrouter', ok: r.ok, text: r.text || '' })));
+    const cerebrasKey = String(cfg.cerebrasKey || '').trim();
+    if (cerebrasKey) jobs.push(callOpenAiCompat('https://api.cerebras.ai/v1/chat/completions', cerebrasKey, 'llama-3.3-70b', auditPrompt).then(r => ({ provider: 'cerebras', ok: r.ok, text: r.text || '' })));
+    const ollamaUrl = String(cfg.ollamaUrl || '').trim().replace(/\/+$/, '');
+    if (ollamaUrl) {
+      const oMod = String(cfg.ollamaModel || 'qwen2.5-coder:7b').trim();
+      jobs.push(callOpenAiCompat(ollamaUrl + '/v1/chat/completions', 'ollama', oMod, auditPrompt).then(r => ({ provider: 'ollama:' + oMod, ok: r.ok, text: r.text || '' })));
+    }
+    if (typeof callGeminiDirect === 'function') {
+      jobs.push(callGeminiDirect(auditPrompt, null, { timeoutMs: deadlineMs ? Math.min(9500, deadlineMs) : 9500, fastOnly: true }).then(r => ({ provider: (r && r.model) || 'gemini-lite', ok: Boolean(r && r.ok && r.text), text: String((r && r.text) || '') })).catch(() => ({ provider: 'gemini-lite', ok: false, text: '' })));
+    }
+    const core = window.HansIdeCore;
+    const auditFiles = [...new Set((String(label || '').match(/[a-zA-Z0-9_/-]+\.(?:js|mjs|py|html|css|json)\b/g) || []).slice(0, 6))];
+    const isUnverifiableText = (t) => /(?:cannot\s+verify|unable\s+to\s+verify|unverifiable|verification\s+cannot\s+be\s+completed)\b[\s\S]{0,160}(?:no\s+(?:source\s+code|diff)|not\s+provided|neither\s+the\s+contents|without\s+the\s+diff)/i.test(String(t || ''));
+    const isRiskText = (t) => {
+      const s = String(t || '').trim();
+      if (!/(?:^|\n)\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:RISK|BUG|FAIL|BLOCK|CRITICAL)\b\s*[:\-]?/i.test(s)) return false;
+      if (isUnverifiableText(s)) return false;
+      return true;
+    };
+    if (jobs.length) {
+      const partialResults = [];
+      const wrapped = jobs.map(j => Promise.resolve(j).then(v => { partialResults.push(v); return v; }).catch(() => null));
+      let timedOut = false;
+      if (deadlineMs > 0) {
+        let timerId = null;
+        await Promise.race([
+          Promise.allSettled(wrapped).then(() => { if (timerId) clearTimeout(timerId); }),
+          new Promise(r => { timerId = setTimeout(() => { timedOut = true; r(null); }, deadlineMs); })
+        ]);
+      } else {
+        await Promise.allSettled(wrapped);
+      }
+      const hits = partialResults.filter(v => v && v.ok && v.text && !isUnverifiableText(v.text));
+      if (hits.length) {
+        const risks = hits.filter(h => isRiskText(h.text));
+        const provList = [...new Set(hits.map(h => h.provider))].join('+');
+        const chosen = risks.length ? risks : hits;
+        const seenRiskNorm = new Set();
+        const dedupChosen = chosen.filter(h => {
+          const norm = String(h.text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 96);
+          if (!norm || seenRiskNorm.has(norm)) return false;
+          seenRiskNorm.add(norm);
+          return true;
+        });
+        const summary = (dedupChosen.length ? dedupChosen : chosen).map(h => '[' + h.provider + '] ' + String(h.text || '').trim().slice(0, 220)).join('\n');
+        if (risks.length) {
+          const _auditFileHashes = {};
+          auditFiles.forEach(f => {
+            const h = (core && core.state && core.state.hashes && core.state.hashes[f]) || (core && core.fnv1aHash && core.state && core.state.files && core.state.files[f] != null ? core.fnv1aHash(core.state.files[f]) : '');
+            if (h) _auditFileHashes[f] = h;
+          });
+          recordHansKnowledge({ type: 'finding', tag: 'bg_ai_audit', files: auditFiles, fileHashes: _auditFileHashes, text: '[' + label + '] (' + provList + ') ' + summary.slice(0, 320) }).catch(() => {});
+        }
+        return { ok: true, provider: provList, providerCount: hits.length, risksCount: risks.length, hasRisk: risks.length > 0, timedOut, text: risks.length ? ('RISK:\n' + summary) : summary };
+      }
+      if (timedOut) return { ok: false, timedOut: true, error: 'Background AI audit timed out before any provider responded.' };
+    }
+    if (!fastOnly && core && core.state && core.state.agyOnline) {
+      const agyTimeoutMs = deadlineMs ? Math.min(55000, Math.max(4000, deadlineMs)) : 55000;
+      const agyRes = await core.daemonCall('/ask', 'POST', { prompt: auditPrompt, systemContext: 'Concise security/bug verifier.' }, agyTimeoutMs).catch(() => null);
+      const agyText = String((agyRes && agyRes.answer) || '').trim();
+      if (agyRes && agyRes.ok && agyText && !isUnverifiableText(agyText)) {
+        const hasRisk = isRiskText(agyText);
+        const summary = '[agy-daemon] ' + agyText.slice(0, 220);
+        if (hasRisk) {
+          const _auditFileHashes = {};
+          auditFiles.forEach(f => {
+            const h = (core && core.state && core.state.hashes && core.state.hashes[f]) || (core && core.fnv1aHash && core.state && core.state.files && core.state.files[f] != null ? core.fnv1aHash(core.state.files[f]) : '');
+            if (h) _auditFileHashes[f] = h;
+          });
+          recordHansKnowledge({ type: 'finding', tag: 'bg_ai_audit', files: auditFiles, fileHashes: _auditFileHashes, text: '[' + label + '] (agy-daemon) ' + summary.slice(0, 320) }).catch(() => {});
+        }
+        return { ok: true, provider: 'agy-daemon', providerCount: 1, risksCount: hasRisk ? 1 : 0, hasRisk, timedOut: false, text: hasRisk ? ('RISK:\n' + summary) : summary };
+      }
+    }
+    return { ok: false, error: 'No background AI provider responded.' };
+  }
 
   window.HansIdeAutopilot = {
+    runBackgroundAiAudit,
+    nudgeHans: async () => {
+      const diag = window.HansIdeDiag;
+      const rec = (diag && typeof diag.buildDiagnosticReceipt === 'function') ? await diag.buildDiagnosticReceipt().catch(() => '') : '';
+      const selfAud = (typeof buildSelfAuditReport === 'function') ? await buildSelfAuditReport().catch(() => '') : '';
+      const summary = [
+        '👋 Nudged Hans — live inspection complete.',
+        String(rec || '').split('\n').slice(0, 5).join('\n'),
+        selfAud ? String(selfAud).split('\n').slice(0, 5).join('\n') : ''
+      ].filter(Boolean).join('\n');
+      pushMsg({ who: 'hans', text: summary });
+      return { ok: true, receipt: rec };
+    },
     getConfig: () => Object.assign({}, cfg, { models: [...new Set([...DEFAULT_MODELS, ...dynamicModels])] }),
     setModel: (m) => { cfg.model = m; saveCfg(); saveHistory(); },
     setThinking: (t) => { cfg.thinkMode = t; saveCfg(); saveHistory(); },
@@ -4025,7 +5006,7 @@ function ensureStallWatchdog() {
         (Array.isArray(planSt.verifiedFindings) && planSt.verifiedFindings.length) ? ('Verified Cross-Chat Findings:\n- ' + planSt.verifiedFindings.slice(-6).join('\n- ')) : '',
         planSt.activeBlockers.length ? ('Active Blockers / Watchpoints:\n- ' + planSt.activeBlockers.join('\n- ')) : ''
       ].filter(Boolean).join('\n');
-      return '@runestone Fresh chat handoff for RuneStone (Hans Standalone Extension IDE — Pass #' + Math.max(1, planSt.passNumber || 1) + ').\nOriginal User Directive (Verbatim — Do NOT Deviate):\n' + origDir + '\n\nMaster Goal: ' + goal + planSec + (metaSec ? ('\n\n' + metaSec) : '') + '\n\nLive receipt:\n\n' + rec + (kBrief ? ('\n\n' + kBrief) : '') + '\n\nContinue the Active Master Plan without redoing [x] steps (and when all steps reach [x], start a fresh strengthening pass over the same Master Plan). Carry the updated Active Master Plan Checklist in every message and request a fresh 📦 Packet for the next [/] or [ ] step first.';
+      return '@runestone Fresh chat handoff for RuneStone (Hans Standalone Extension IDE — Pass #' + Math.max(1, planSt.passNumber || 1) + ').\nOriginal User Directive (Verbatim — Do NOT Deviate):\n' + origDir + '\n\nMaster Goal: ' + goal + planSec + (metaSec ? ('\n\n' + metaSec) : '') + '\n\nLive receipt:\n\n' + rec + (kBrief ? ('\n\n' + kBrief) : '') + '\n\nGoal Contract: Keep every edit strictly inside the Original User Directive scope. Separate code_patched from live_verified — never treat syntax-green alone as complete, and pause with [HANS_STANDBY] if the remaining verification step requires a manual user action (e.g. reboot or physical click). Carry the updated Active Master Plan Checklist in every message and request a fresh 📦 Packet for the next [/] or [ ] step first.';
     },
     setApiKey: (k) => { cfg.apiKey = String(k || '').trim(); saveCfg(); saveHistory(); },
     getHistory: () => chatHistory,
@@ -4065,10 +5046,24 @@ function ensureStallWatchdog() {
       if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
       if (situationCheckTimer) { clearTimeout(situationCheckTimer); situationCheckTimer = null; }
       if (_screenListenersCleanup) _screenListenersCleanup();
-      return { pointedChatTarget, watchdogArmed, lastGeminiTurnAt, geminiThreadTurns, lastActiveFocus, onStateChangeCb, _lastCompletedTurnHash, _lastOutboundReply, _lastTurnSig: handleAutopilotTurn._lastTurnSig || '', _lastTurnAt: handleAutopilotTurn._lastTurnAt || 0 };
+      return {
+        pointedChatTarget, watchdogArmed, lastGeminiTurnAt, geminiThreadTurns, lastActiveFocus, onStateChangeCb,
+        _lastCompletedTurnHash, _lastOutboundReply, pendingPatch, retryCount, circuitBreakerCount, stallRecoveryAttempts,
+        _cachedKnowledge: (_cachedKnowledge && typeof _cachedKnowledge === 'object') ? _cachedKnowledge : null,
+        _pendingAdvisorCritiques: Array.isArray(_pendingAdvisorCritiques) ? _pendingAdvisorCritiques.slice() : [],
+        _cachedRepliesEntries: (handleAutopilotTurn._cachedReplies instanceof Map) ? [...handleAutopilotTurn._cachedReplies.entries()] : [],
+        _lastTurnSig: handleAutopilotTurn._lastTurnSig || '', _lastTurnAt: handleAutopilotTurn._lastTurnAt || 0,
+        _lastResumeSig: handleAutopilotTurn._lastResumeSig || '', _lastResumeAt: handleAutopilotTurn._lastResumeAt || 0,
+        _nudgeSig: handleAutopilotTurn._nudgeSig || '', _nudgeAt: handleAutopilotTurn._nudgeAt || 0, _nudgeCount: handleAutopilotTurn._nudgeCount || 0
+      };
     },
     _importHmrState: (s) => {
       if (!s) return;
+      if (s._cachedKnowledge && typeof s._cachedKnowledge === 'object') {
+        _cachedKnowledge = mergeKnowledgeObjects(_cachedKnowledge || {}, s._cachedKnowledge);
+      } else {
+        loadHansKnowledge().catch(() => null);
+      }
       if (s.pointedChatTarget) pointedChatTarget = s.pointedChatTarget;
       if (s.lastActiveFocus) lastActiveFocus = s.lastActiveFocus;
       if (s.onStateChangeCb) onStateChangeCb = s.onStateChangeCb;
@@ -4076,7 +5071,19 @@ function ensureStallWatchdog() {
       if (typeof s.geminiThreadTurns === 'number') geminiThreadTurns = s.geminiThreadTurns;
       if (s._lastCompletedTurnHash) _lastCompletedTurnHash = s._lastCompletedTurnHash;
       if (s._lastOutboundReply) _lastOutboundReply = s._lastOutboundReply;
+      if (s.pendingPatch) pendingPatch = s.pendingPatch;
+      if (typeof s.retryCount === 'number') retryCount = s.retryCount;
+      if (typeof s.circuitBreakerCount === 'number') circuitBreakerCount = s.circuitBreakerCount;
+      if (typeof s.stallRecoveryAttempts === 'number') stallRecoveryAttempts = s.stallRecoveryAttempts;
+      if (Array.isArray(s._pendingAdvisorCritiques) && s._pendingAdvisorCritiques.length) {
+        _pendingAdvisorCritiques = [...new Set([..._pendingAdvisorCritiques, ...s._pendingAdvisorCritiques])].slice(-6);
+      }
+      if (Array.isArray(s._cachedRepliesEntries) && s._cachedRepliesEntries.length) {
+        handleAutopilotTurn._cachedReplies = new Map(s._cachedRepliesEntries);
+      }
       if (s._lastTurnSig) { handleAutopilotTurn._lastTurnSig = s._lastTurnSig; handleAutopilotTurn._lastTurnAt = Number(s._lastTurnAt || 0); }
+      if (s._lastResumeSig) { handleAutopilotTurn._lastResumeSig = s._lastResumeSig; handleAutopilotTurn._lastResumeAt = Number(s._lastResumeAt || 0); }
+      if (s._nudgeSig) { handleAutopilotTurn._nudgeSig = s._nudgeSig; handleAutopilotTurn._nudgeAt = Number(s._nudgeAt || 0); handleAutopilotTurn._nudgeCount = Number(s._nudgeCount || 0); }
       if (s.watchdogArmed && !Number(localStorage.getItem('rs_hans_user_stopped_at') || 0)) { watchdogArmed = true; ensureStallWatchdog(); }
     },
     stopAll,

@@ -115,7 +115,7 @@ const WIKI_MASTER_ARTICLES = [
       "Herblore Brewing": "Click Secondary in Bag -> Uses Herb Pouch",
       "Druid Belt": "5 Auto-Sip Elixir Slots + Auto-Eat Food"
     },
-    "body": "========================================================================================\nI. COMPLETE DIRECTORY OF ALL 21 UNCAPPED SKILLS (OSRS EXPONENTIAL XP CURVE)\n========================================================================================\n• Uncapped Leveling & 25% Post-99 Diminishing Rule:\n  - All 21 skills follow the exact Old School RuneScape XP curve: `XP(L) = sum_{l=1..L-1} floor(0.25 * (l + 300 * 2^(l/7)))` (13,034,431 XP for Level 99,Uncapped past 99).\n  - Levels 1–99 grant 100% of each skill's per-level efficiency rate; Levels 100+ grant 25% of the pre-99 per-level rate (`EffectiveLevel = 99 + 0.25 * (Level - 99)`).\n  - Slowest Mastery Curve (Crafting): Crafting receives a `0.28x` XP multiplier so players reach Tier 7 gear and Level 99 in their combat and gathering skills around or before reaching 99 Crafting.\n\n   1. ⚔️ Melee [Combat Skill • ID: melee]\n      • Mechanical Role: Frontline Accuracy, Max Hit, Minimum Floor & Threat (Never gates Stone tiers)\n   2. ❤️ Hitpoints [Combat Skill • ID: hitpoints]\n      • Mechanical Role: Maximum Health Pool & Crimson Ward Cap\n   3. ⛏️ Mining [Gathering Skill • ID: mining]\n      • Mechanical Role: Home Camp Melee Stone Nodes & Speed/Yield Efficiency\n   4. 🛡️ Defense [Combat Skill • ID: defense]\n      • Mechanical Role: Armor Rating Soak, Evasion & Fortification Scaling\n   5. 👟 Agility [Utility Skill • ID: agility]\n      • Mechanical Role: Hyperbolic Respawn Delay Reduction, Evasion & Ambush Speed\n   6. 🔨 Smithing [Artisan Skill • ID: smithing]\n      • Mechanical Role: Home Anvil Spawner Speed & Material Preservation\n   7. 🏹 Archery [Combat Skill • ID: ranged]\n      • Mechanical Role: Backline Attack Haste, Crit Chance & Flurry Tempo (Never gates Stone tiers)\n   8. 🧪 Herblore [Artisan Skill • ID: herblore]\n      • Mechanical Role: 4-Branch Elixirs (Guano Leaf -> Wrath-Stalk + Thieving Secondaries)\n   9. 🎣 Fishing [Gathering Skill • ID: fishing]\n      • Mechanical Role: Home Camp Fishing Spots (Shrimp -> Orca)\n  10. ✨ Prayer [Combat Skill • ID: prayer]\n      • Mechanical Role: Inherent Auto-Bone Sanctification & Harmonic Drain Pool\n  11. 🗝️ Thieving [Utility Skill • ID: thieving]\n      • Mechanical Role: #1 Low/Mid-Tier Supply & Catalyst Source, Dungeon Floor Vaults & Double-Plunder\n  12. 🍖 Cooking [Artisan Skill • ID: cooking]\n      • Mechanical Role: Artisan Raw Fish Cooking (Shrimp -> Orca; Cooking Level governs success vs. burn consistency across all 7 tiers)\n  13. 🔮 Magic [Combat Skill • ID: magic]\n      • Mechanical Role: Arcane Max Hit, Condition Potency & Resistance Shred (Never gates Stone tiers)\n  14. 💎 Crafting [Artisan Skill • ID: crafting]\n      • Mechanical Role: Slowest Mastery Curve: Breaks Stones into Universal Dust (Time = Tier Gather Time) & Buffs Dust Yield (+0.5%/lvl)\n  15. 🪓 Woodcutting [Gathering Skill • ID: woodcutting]\n      • Mechanical Role: Home Camp Archery Stone Nodes & Homestead Planks\n  16. 🏛️ Runecrafting [Artisan Skill • ID: runecrafting]\n      • Mechanical Role: Home Obelisk Spawner Speed & High-Cast Procs\n  17. 🪶 Fletching [Artisan Skill • ID: fletching]\n      • Mechanical Role: Home Stump Spawner Speed & Double-Jump Procs\n  18. 🏡 Homesteading [Utility Skill • ID: homesteading]\n      • Mechanical Role: Upgrades Home Map House, Herb Greenhouses, Traplines & 4 Biome Outposts\n  19. 💀 Slayer [Combat Skill • ID: slayer]\n      • Mechanical Role: Slayer Tasks (Best XP) & All-Superior Dungeon Contracts (Best Multi-Tier Loot)\n  20. 🐾 Beastmastery [Gathering Skill • ID: beastmastery]\n      • Mechanical Role: Monster Baby Drops + Home Snare Traps & 3-Stage Pet Evolution\n  21. 🌀 Siphoning [Gathering Skill • ID: siphoning]\n      • Mechanical Role: Home Camp Magic Stone Rifts (Air -> Water -> Earth -> Fire -> Chaos -> Blood -> Soul)\n\n========================================================================================\nII. RAW, COOKED & BURNT FISH CULINARY LADDER (LEVEL-SCALED CATCH & COOK CONSISTENCY — NO MERGING)\n========================================================================================\n• How Fishing & Cooking Work (Zero Fish Merging — Consistent Gathering & Cooking by Skill Level):\n  - All 7 Fish Tiers Can Be Fished Right Off the Bat: Players can select any fish tier (Tier 1 Raw Shrimp through Tier 7 Raw Orca) at the Home Fishing Dock at any time. Your catch rate per tick is governed by your Fishing level (`Catch% = min(99%, max(5%, BaseCatch% + FishingLevel * CatchPerLvl%))`), so higher-tier fish require higher Fishing levels to gather consistently.\n  - Unified Artisan Cooking Queue & Supply Source Telemetry: Raw Fish can be cooked either by clicking Raw Fish in your Bag with `🛠️ Artisan Mode: ON` or via the Cooking Range buttons in the Skills tab. Both use the exact same timed Artisan Queue, output Cooked/Burnt fish into your Bag, and display the exact supply source (`📦 Pulling From: Bag / Bank → Bag`) on the progress bar.\n  - Naming Convention: Raw versions are named `Raw <Fish>`, Burnt versions are named `Burnt <Fish>`, and Cooked versions are named strictly `<Fish>` (e.g., `Raw Choke-Squid` -> `Choke-Squid` or `Burnt Choke-Squid`).\n  - Cooking Success Chance Formula: `Success% = min(99%, max(8%, BaseSuccess% + CookingLevel * PerLvlScaling%))`\n  - 7-Tier Fish Table:\n    1. Tier 1: Raw Shrimp -> Shrimp (50 HP) / Burnt Shrimp | Catch Rate: 78% + 0.45%/Fishing Lvl | Cook Success: 75% + 0.45%/Cooking Lvl\n    2. Tier 2: Raw Trout -> Trout (120 HP) / Burnt Trout | Catch Rate: 62% + 0.50%/Fishing Lvl | Cook Success: 64% + 0.48%/Cooking Lvl\n    3. Tier 3: Raw Lobster -> Lobster (220 HP) / Burnt Lobster | Catch Rate: 46% + 0.55%/Fishing Lvl | Cook Success: 52% + 0.52%/Cooking Lvl\n    4. Tier 4: Raw Swordfish -> Swordfish (350 HP) / Burnt Swordfish | Catch Rate: 32% + 0.62%/Fishing Lvl | Cook Success: 40% + 0.58%/Cooking Lvl\n    5. Tier 5: Raw Choke-Squid -> Choke-Squid (500 HP + Fast Eat Tick) / Burnt Choke-Squid | Catch Rate: 20% + 0.70%/Fishing Lvl | Cook Success: 28% + 0.65%/Cooking Lvl\n    6. Tier 6: Raw Shark -> Shark (700 HP) / Burnt Shark | Catch Rate: 12% + 0.78%/Fishing Lvl | Cook Success: 18% + 0.74%/Cooking Lvl\n    7. Tier 7: Raw Orca -> Orca (1,000 HP + 15% Max HP Overheal Barrier) / Burnt Orca | Catch Rate: 6% + 0.85%/Fishing Lvl | Cook Success: 10% + 0.82%/Cooking Lvl\n  - Pet Stone Leveling (1 GP = 1 IP + Pet Dust): Companion Pet Stones level up along the exact same 1 GP = 1 IP + Pet Dust infusion curve as other stones.\n\n========================================================================================\nIII. INHERENT HERB POUCH, 7 CLEAN HERBS, 8 THIEVING SECONDARIES & 5 DRUID BELT ELIXIRS\n========================================================================================\n• Inherent Herb Pouch & Direct Secondary Brewing:\n  - The Herb Pouch is an inherent starting feature (with `📥 Auto-Collect: ON` by default and a linked `🛠️ Artisan Mode` toggle).\n  - Monster herb drops and Home Greenhouse harvests go automatically into your Herb Pouch.\n  - You do NOT need to withdraw herbs into your Bag to brew potions: clicking any Herblore Secondary in your Bag (or clicking any Clean Herb inside your Herb Pouch) with Artisan Mode ON pulls the matching Clean Herb directly from your Herb Pouch!\n• The 7 Clean Herbs & Seeds: T1 Guano Leaf/Seed -> T2 Marrow-Dill -> T3 Ransom Weed -> T4 Irate Leaf -> T5 Lantern-Thyme -> T6 Stout-Root -> T7 Wrath-Stalk.\n• The 8 Thieving Secondaries & Fluxes (Sourced via Thieving & Riftway Fence):\n  1. Crushed Bird Nests | 2. Wyrm Scale Dust | 3. Nightshade Spores | 4. Blood-Wine Distillate | 5. Abyssal Roe | 6. Smuggled Alchemical Solvent (Required for Crafting Dust Transmutation: 50 Source Dust + 1 Solvent -> 45 Target Dust) | 7. High-Cast Spawner Flux | 8. Critical-Yield Gather Flux.\n• The 5 Core Druid Belt Auto-Sip Elixirs:\n  1. 🧪 Overload Elixir (T1 Guano Leaf + Wyrm Scale Dust): +15% All Combat Stats in Druid Belt.\n  2. ✨ Super Prayer Restore (T2 Marrow-Dill + Crushed Bird Nests): Restores +120 Prayer Points on Auto-Sip.\n  3. ⛏️ Harvester's Draught (T3 Ransom Weed + Nightshade Spores): +15% Home Node Stone Gathering Speed & Double-Yield.\n  4. 🔨 Alchemical Spawner Flux (T4 Irate Leaf + Blood-Wine Distillate): +18% Home Spawner Haste & Critical 2x Stone Proc.\n  5. 👟 Shadow-Stride Tonic (T5 Lantern-Thyme + Abyssal Roe): -15% Monster Respawn Delay & +15% Rogue Double-Loot."
+    "body": "========================================================================================\nI. COMPLETE DIRECTORY OF ALL 21 UNCAPPED SKILLS (OSRS EXPONENTIAL XP CURVE)\n========================================================================================\n• Uncapped Leveling & 25% Post-99 Diminishing Rule:\n  - All 21 skills follow the exact Old School RuneScape XP curve: `XP(L) = sum_{l=1..L-1} floor(0.25 * (l + 300 * 2^(l/7)))` (13,034,431 XP for Level 99,Uncapped past 99).\n  - Levels 1–99 grant 100% of each skill's per-level efficiency rate; Levels 100+ grant 25% of the pre-99 per-level rate (`EffectiveLevel = 99 + 0.25 * (Level - 99)`).\n  - Slowest Mastery Curve (Crafting): Crafting receives a `0.28x` XP multiplier so players reach Tier 7 gear and Level 99 in their combat and gathering skills around or before reaching 99 Crafting.\n\n   1. ⚔️ Melee [Combat Skill • ID: melee]\n      • Mechanical Role: Frontline Accuracy, Max Hit, Minimum Floor & Threat (Never gates Stone tiers)\n   2. ❤️ Hitpoints [Combat Skill • ID: hitpoints]\n      • Mechanical Role: Maximum Health Pool & Crimson Ward Cap\n   3. ⛏️ Mining [Gathering Skill • ID: mining]\n      • Mechanical Role: Home Camp Melee Stone Nodes & Speed/Yield Efficiency\n   4. 🛡️ Defense [Combat Skill • ID: defense]\n      • Mechanical Role: Armor Rating Soak, Evasion & Fortification Scaling\n   5. 👟 Agility [Utility Skill • ID: agility]\n      • Mechanical Role: Hyperbolic Respawn Delay Reduction, Evasion & Ambush Speed\n   6. 🔨 Smithing [Artisan Skill • ID: smithing]\n      • Mechanical Role: Home Anvil Spawner Speed & Material Preservation\n   7. 🏹 Archery [Combat Skill • ID: ranged]\n      • Mechanical Role: Backline Attack Haste, Crit Chance & Flurry Tempo (Never gates Stone tiers)\n   8. 🧪 Herblore [Artisan Skill • ID: herblore]\n      • Mechanical Role: 4-Branch Elixirs (Guano Leaf -> Wrath-Stalk + Thieving Secondaries)\n   9. 🎣 Fishing [Gathering Skill • ID: fishing]\n      • Mechanical Role: Home Camp Fishing Spots (Shrimp -> Orca)\n  10. ✨ Prayer [Combat Skill • ID: prayer]\n      • Mechanical Role: Inherent Auto-Bone Sanctification & Harmonic Drain Pool\n  11. 🗝️ Thieving [Utility Skill • ID: thieving]\n      • Mechanical Role: #1 Low/Mid-Tier Supply & Catalyst Source, Dungeon Floor Vaults & Double-Plunder\n  12. 🍖 Cooking [Artisan Skill • ID: cooking]\n      • Mechanical Role: Artisan Raw Fish Cooking (Shrimp -> Orca; Cooking Level governs success vs. burn consistency across all 7 tiers)\n  13. 🔮 Magic [Combat Skill • ID: magic]\n      • Mechanical Role: Arcane Max Hit, Condition Potency & Resistance Shred (Never gates Stone tiers)\n  14. 💎 Crafting [Artisan Skill • ID: crafting]\n      • Mechanical Role: Slowest Mastery Curve: Breaks Stones into Universal Dust (Time = Tier Gather Time) & Buffs Dust Yield (+0.5%/lvl)\n  15. 🪓 Woodcutting [Gathering Skill • ID: woodcutting]\n      • Mechanical Role: Home Camp Archery Stone Nodes & Homestead Planks\n  16. 🏛️ Runecrafting [Artisan Skill • ID: runecrafting]\n      • Mechanical Role: Home Obelisk Spawner Speed & High-Cast Procs\n  17. 🪶 Fletching [Artisan Skill • ID: fletching]\n      • Mechanical Role: Home Stump Spawner Speed & Double-Jump Procs\n  18. 🏡 Homesteading [Utility Skill • ID: homesteading]\n      • Mechanical Role: Upgrades Home Map House, Herb Greenhouses (18s), Traplines (24s) & 5 Biome Outpost Expeditions (30s) — active online & offline\n  19. 💀 Slayer [Combat Skill • ID: slayer]\n      • Mechanical Role: Slayer Tasks (Best XP) & All-Superior Dungeon Contracts (Best Multi-Tier Loot)\n  20. 🐾 Beastmastery [Gathering Skill • ID: beastmastery]\n      • Mechanical Role: Monster Baby Drops + Home Snare Traps & 3-Stage Pet Evolution\n  21. 🌀 Siphoning [Gathering Skill • ID: siphoning]\n      • Mechanical Role: Home Camp Magic Stone Rifts (Air -> Water -> Earth -> Fire -> Chaos -> Blood -> Soul)\n\n========================================================================================\nII. RAW, COOKED & BURNT FISH CULINARY LADDER (LEVEL-SCALED CATCH & COOK CONSISTENCY — NO MERGING)\n========================================================================================\n• How Fishing & Cooking Work (Zero Fish Merging — Consistent Gathering & Cooking by Skill Level):\n  - All 7 Fish Tiers Can Be Fished Right Off the Bat: Players can select any fish tier (Tier 1 Raw Shrimp through Tier 7 Raw Orca) at the Home Fishing Dock at any time. Your catch rate per tick is governed by your Fishing level (`Catch% = min(99%, max(5%, BaseCatch% + FishingLevel * CatchPerLvl%))`), so higher-tier fish require higher Fishing levels to gather consistently.\n  - Unified Artisan Cooking Queue & Supply Source Telemetry: Raw Fish can be cooked either by clicking Raw Fish in your Bag with `🛠️ Artisan Mode: ON` or via the Cooking Range buttons in the Skills tab. Both use the exact same timed Artisan Queue, output Cooked/Burnt fish into your Bag, and display the exact supply source (`📦 Pulling From: Bag / Bank → Bag`) on the progress bar.\n  - Naming Convention: Raw versions are named `Raw <Fish>`, Burnt versions are named `Burnt <Fish>`, and Cooked versions are named strictly `<Fish>` (e.g., `Raw Choke-Squid` -> `Choke-Squid` or `Burnt Choke-Squid`).\n  - Cooking Success Chance Formula: `Success% = min(99%, max(8%, BaseSuccess% + CookingLevel * PerLvlScaling%))`\n  - 7-Tier Fish Table:\n    1. Tier 1: Raw Shrimp -> Shrimp (50 HP) / Burnt Shrimp | Catch Rate: 78% + 0.45%/Fishing Lvl | Cook Success: 75% + 0.45%/Cooking Lvl\n    2. Tier 2: Raw Trout -> Trout (120 HP) / Burnt Trout | Catch Rate: 62% + 0.50%/Fishing Lvl | Cook Success: 64% + 0.48%/Cooking Lvl\n    3. Tier 3: Raw Lobster -> Lobster (220 HP) / Burnt Lobster | Catch Rate: 46% + 0.55%/Fishing Lvl | Cook Success: 52% + 0.52%/Cooking Lvl\n    4. Tier 4: Raw Swordfish -> Swordfish (350 HP) / Burnt Swordfish | Catch Rate: 32% + 0.62%/Fishing Lvl | Cook Success: 40% + 0.58%/Cooking Lvl\n    5. Tier 5: Raw Choke-Squid -> Choke-Squid (500 HP + Fast Eat Tick) / Burnt Choke-Squid | Catch Rate: 20% + 0.70%/Fishing Lvl | Cook Success: 28% + 0.65%/Cooking Lvl\n    6. Tier 6: Raw Shark -> Shark (700 HP) / Burnt Shark | Catch Rate: 12% + 0.78%/Fishing Lvl | Cook Success: 18% + 0.74%/Cooking Lvl\n    7. Tier 7: Raw Orca -> Orca (1,000 HP + 15% Max HP Overheal Barrier) / Burnt Orca | Catch Rate: 6% + 0.85%/Fishing Lvl | Cook Success: 10% + 0.82%/Cooking Lvl\n  - Pet Stone Leveling (1 GP = 1 IP + Pet Dust): Companion Pet Stones level up along the exact same 1 GP = 1 IP + Pet Dust infusion curve as other stones.\n\n========================================================================================\nIII. INHERENT HERB POUCH, 7 CLEAN HERBS, 8 THIEVING SECONDARIES & 5 DRUID BELT ELIXIRS\n========================================================================================\n• Inherent Herb Pouch & Direct Secondary Brewing:\n  - The Herb Pouch is an inherent starting feature (with `📥 Auto-Collect: ON` by default and a linked `🛠️ Artisan Mode` toggle).\n  - Monster herb drops and Home Greenhouse harvests go automatically into your Herb Pouch.\n  - You do NOT need to withdraw herbs into your Bag to brew potions: clicking any Herblore Secondary in your Bag (or clicking any Clean Herb inside your Herb Pouch) with Artisan Mode ON pulls the matching Clean Herb directly from your Herb Pouch!\n• The 7 Clean Herbs & Seeds: T1 Guano Leaf/Seed -> T2 Marrow-Dill -> T3 Ransom Weed -> T4 Irate Leaf -> T5 Lantern-Thyme -> T6 Stout-Root -> T7 Wrath-Stalk.\n• The 8 Thieving Secondaries & Fluxes (Sourced via Thieving & Riftway Fence):\n  1. Crushed Bird Nests | 2. Wyrm Scale Dust | 3. Nightshade Spores | 4. Blood-Wine Distillate | 5. Abyssal Roe | 6. Smuggled Alchemical Solvent (Required for Crafting Dust Transmutation: 50 Source Dust + 1 Solvent -> 45 Target Dust) | 7. High-Cast Spawner Flux | 8. Critical-Yield Gather Flux.\n• The 5 Core Druid Belt Auto-Sip Elixirs:\n  1. 🧪 Overload Elixir (T1 Guano Leaf + Wyrm Scale Dust): +15% All Combat Stats in Druid Belt.\n  2. ✨ Super Prayer Restore (T2 Marrow-Dill + Crushed Bird Nests): Restores +120 Prayer Points on Auto-Sip.\n  3. ⛏️ Harvester's Draught (T3 Ransom Weed + Nightshade Spores): +15% Home Node Stone Gathering Speed & Double-Yield.\n  4. 🔨 Alchemical Spawner Flux (T4 Irate Leaf + Blood-Wine Distillate): +18% Home Spawner Haste & Critical 2x Stone Proc.\n  5. 👟 Shadow-Stride Tonic (T5 Lantern-Thyme + Abyssal Roe): -15% Monster Respawn Delay & +15% Rogue Double-Loot."
   },
   {
     "id": "sanctuary_prayer_book_codex",
@@ -235,7 +235,7 @@ function syncHansArchitectWikiCodex() {
     '• IDE Architect & Smart Patcher: Audits mounted disk files, runs the V2 Smoke Test, tracks hygiene in [RS RECEIPT v2], and supports World Builder / Sprite Studio.',
     '• Guide-Only World Chat & Header Auth: Authenticates strictly via [X-GOOG-API-KEY], scrubs secrets automatically, and syncs Standard + Classical 5-channel chat.',
     'II. CHROME EXTENSION VISION (MV3) & LOCAL ANTIGRAVITY DAEMON (18991)',
-    '• Chrome Extension (hans_extension/*) & Local Daemon (hans_agy_daemon.py v3.6 — 127.0.0.1:18991): Viewport vision, rolling .ide_backups/ rollback, and Wispbyte Discord bridge.',
+    '• Chrome Extension IDE & Local Companion Daemon: Viewport vision, rolling .ide_backups/ rollback, and Wispbyte Discord bridge.',
     'III. EMPIRICAL SESSION OPTIMIZER, EVENT ALERTS & CLOUD RELAY',
     '• Empirical Session Tracker (>=45s Windows): Tracks live XP/hr, GP/hr, Dust/hr, and Kills/hr alongside Floor 0–99 Combat Triangle, Evasion/Graze EHP, Public Abyssal Gates (10m world clock), 9-Category Event Alerts, and WebSocket + BroadcastChannel multiplayer sync.'
   ].join('\n');
@@ -298,7 +298,7 @@ function syncHansArchitectWikiCodex() {
   skList.forEach(sk => {
     const sid = `skill_${sk.id}`;
     const extra = sk.id === 'cooking' ? ['II. 7-TIER COOKING & ARTISAN FISH SPICE TABLE', '• Grind T1–T4 fish into Artisan Fish Spice (+12% cook success on T2–T7 fish; T7 Orca caps at 91.5%).', ...fishRows]
-      : sk.id === 'herblore' ? ['II. HERBLIST REAGENTS & 12 POTION RECIPES', ...herbRows, ...secRows, ...potRows]
+      : sk.id === 'herblore' ? ['II. HERBLORE REAGENTS & 12 POTION RECIPES', ...herbRows, ...secRows, ...potRows]
       : sk.id === 'fishing' ? ["II. MARINER'S PORT 7-TIER CATCH TABLE", ...fishRows] : [];
     upsert(sid, 'Skills', sk.icon || '⭐', sk.name, `${sk.name} — Passive Scaling, XP Sources & Activities`, [
       `I. ${sk.name.toUpperCase()} OVERVIEW & UNCAPPED SCALING`, `• Summary: ${sk.desc || 'Core Crucible discipline.'}`,
@@ -313,8 +313,8 @@ function syncHansArchitectWikiCodex() {
     '• Central Market Ring (r <= 18.5): Surrounds the Threshold Seal, Market Square Offer Book, Under-Sewers (Floor 0) iron grates, and Grand Bursar Aldric. Standing anywhere inside the Central Market Ring unlocks full Unified Bank Vault deposit/withdrawal access.',
     '• NW Quadrant — Grand Basilica of the Threshold (1/4-City Cathedral): Walk-in cutaway cathedral housing Arch-Prelate Vaelen (Ascended Vows) and the stone stairwell descending into the enclosed Underground Basilica Crypt (Dark Brethren Sanctuary, completely separate from Floor 0 Under-Sewers).',
     "• NE Quadrant — Road-Parallel Duel Colosseum (1/4-City Arena): Monumental sand-pit colosseum whose West and South walls run strictly parallel with Calderon's North and East cardinal roads, ringed by elevated spectator galleries.",
-    "• SW Quadrant — Crucible Slayer Lodge & Giant Cinder-Cask Pub (1/4-City Megahall): Open-enrollment Slayer's Guild headquarters (Marshal Kaelen), Vicar Malygos's Crucible Rites laboratory (all 16 Strains), Barkeep Gormund's pub counter, and Hound-Master Vane's Outer Marches Gate Radar.",
-    '• SE Quadrant — The Velvet Veil Grand Hotel, Brothel & Roulette Salon (1/4-City Luxury Hall): Pay Gold to Courtesan Lyra (25k GP • +5% Max HP), Hostess Camilla (100k GP • +10% Max HP & +15% OOC Regen), or Madame Seraphina (500k GP • +15% Max HP, +15% OOC Regen & +5% Crimson Ward Cap) for 24-hour Vitality buffs (suppressed in Staked Duels when No Drinks is ON), or wager Gold at the two House-hosted European Roulette tables (0–36, 18s shared House Croupier spin + instant spin) with Croupier Vivienne.',
+    "• SW Quadrant — Crucible Slayer Lodge, Casino Wing & Giant Cinder-Cask Pub (1/4-City Megahall): Open-enrollment Slayer's Guild headquarters (Marshal Kaelen), Vicar Malygos's Crucible Rites laboratory (all 16 Strains), Barkeep Gormund's pub counter, and Hound-Master Vane's Outer Marches Gate Radar. Features curved polar Crimson Promenade & Emerald Casino Arc carpets housing Blackjack (Hans), Roulette (Hans), and three Poker tables (5k/10k, 25k/50k, 100k/200k), plus Cinder-Cask Pub tables with interactive chairs and bar stools (all with action-only right-click menus).",
+    '• SE Quadrant — Calderon Clan Citadel (1/4-City Fortified Keep): Crenellated stone fortress featuring a flat rampart battlement deck, multi-tiered Donjon Keep, 4 corner bastion watchtowers, twin-tower portcullis gatehouse, Sovereign Throne dais, holographic War Table, and Tribute Vaults.',
     'II. 2.5D WALK-IN CUTAWAY HALLS & 3-TIER ROOFTOP AGILITY',
     "• Hero-scale cutaway roofs peel away automatically when stepped inside, while the 10-obstacle Calderon Rooftop & Spire Agility Course spans Citizens' Eaves (Lv. 1+), Basilica Flying Buttress (Lv. 45+), and Imperial Colosseum Crown (Lv. 75+)."
   ].join('\n'));
@@ -350,7 +350,7 @@ function syncHansArchitectWikiCodex() {
   ].join('\n'));
   upsert('duel_colosseum_codex', 'World & Activities', '🏟️', 'Staked Duels & Pets', 'Road-Parallel Duel Colosseum, Staked RSC Duels & Pet Battles', [
     'I. 2-STEP VOLUNTARY GOLD-STAKED DUELS (NE DUEL COLOSSEUM)',
-    '• Right-click any player on stage to open the 2-step Duel Modal: Step 1 sets Rule Toggles (No Retreat, No Prayer, No Drinks, No Specs, Style Locks; No Drinks also suppresses Velvet Veil 24h Vitality buffs) and optional Gold Stakes (Calderon only, teleporting combatants into the road-parallel NE Duel Colosseum sand pit); Step 2 locks and verifies both stakes.',
+    '• Right-click any player on stage to open the 2-step Duel Modal: Step 1 sets Rule Toggles (No Retreat, No Prayer, No Drinks, No Specs, Style Locks; No Drinks also suppresses 24h Vitality buffs) and optional Gold Stakes (Calderon only, teleporting combatants into the road-parallel NE Duel Colosseum sand pit); Step 2 locks and verifies both stakes.',
     'II. MULTI-PET DOCTRINE BATTLES',
     '• Challenge players to 1–3 Pet Stone turn-based Doctrine battles with mid-battle switching (voluntary switch uses turn; faint switch is free).'
   ].join('\n'));
@@ -364,14 +364,14 @@ function syncHansArchitectWikiCodex() {
   ].join('\n'));
   upsert('bag_and_artisan_codex', 'Equipment & Progression', '🎒', 'Bag, Gear & Artisan', 'Unified 28-Slot Bag, Style Loadouts & Artisan Mode', [
     'I. UNIFIED BAG & EQUIPMENT TAB (STANDARD & CLASSICAL)',
-    '• Equipment is integrated directly into the Bag tab (`🎒 Bag (28)` + `🛡️ Gear & Presets` in Standard UI; `🎒 Bag | 🛡️ Gear | 🧪 Belt/Pray` in Classical UI).',
+    '• Equipment is integrated directly into the Bag tab (🎒 Bag (28) + 🛡️ Gear & Presets in Standard UI; 🎒 Bag | 🛡️ Gear | 🧪 Belt/Pray in Classical UI).',
     '• Universal Slot Dusts never occupy Bag slots. Overflowing at 28/28 triggers ENCUMBERED; Auto-Artisan converts drops into 15%->10% Dust.',
     '• 100% of Stone Infusing (+1/+5/+10/+Cap), Promoting, Pet Evolving, T5–T7 Perk Re-rolling, Drag-to-Combine, Vocation Weapon Fusion, Cooking, and 3×3 Herblore Brewing happen in Bag Artisan Mode (or via clickable Regional Artisan Stations across the Five Reaches).'
   ].join('\n'));
   upsert('market_and_low_tier_economy', 'Economy & Clans', '⚖️', 'Market Square', 'Calderon Market Square — Visual Offer Book & Anti-Gouging Tax', [
     'I. VISUAL ITEM PICKER & CUSTOM BUY / SELL OFFER BOOK',
     '• Stand inside Calderon Market Square (Central Market Ring) to post or fill offers (remote price-checking works anywhere). Click the Selected Item box to open the visual 28-Slot Bag Grid, Unified Bank & Dust Grid, or Categorized Tradable Item Catalog.',
-    '• Custom Buy Offers escrow Gold upfront and auto-match open Sell Offers <= your bid (refunding price-improvement savings). Custom Sell Offers escrow items and auto-match open Buy Offers >= your ask. Unfilled offers rest on the live Market Offer Log (`All | Buy | Sell | Mine`) for 1-click Fill or Cancel.',
+    '• Custom Buy Offers escrow Gold upfront and auto-match open Sell Offers <= your bid (refunding price-improvement savings). Custom Sell Offers escrow items and auto-match open Buy Offers >= your ask. Unfilled offers rest on the live Market Offer Log (All | Buy | Sell | Mine) for 1-click Fill or Cancel.',
     'II. PROGRESSIVE ANTI-GOUGING TAX & FAIR VALUE BANDS',
     '• Minimum Floor Guard: Custom offers cannot be listed below 50% of canonical Fair Value.',
     '• Fair Value Band (<= 115% Fair Value, or <= 250% for 1/100,000 Void Cosmetics): Standard 2% settlement tax (1% with racial half-tax perk) and 0 GP listing fee.',
@@ -380,7 +380,7 @@ function syncHansArchitectWikiCodex() {
   ].join('\n'));
   upsert('riftway_fence_codex', 'Economy & Clans', '🗝️', 'The Riftway Fence', "The Riftway Fence — Thieves' Guild Arbitrage & Smuggled Bundles", [
     "I. THIEVES' GUILD EXCLUSIVE LOCATION",
-    "• Accessed inside Riftway Reach via Smuggler Fence Vex or Map -> Guilds -> Thieves' Guild (`Shipwright -> Trials -> The Riftway Fence`, requires Riftway Estate Deed + Thieving Lv. 25+).",
+    "• Accessed inside Riftway Reach via Smuggler Fence Vex or Map -> Guilds -> Thieves' Guild (Shipwright -> Trials -> The Riftway Fence, requires Riftway Estate Deed + Thieving Lv. 25+).",
     'II. +24% FLOOR-SWEEP ARBITRAGE & FENCE MARK BUNDLES',
     '• Sweeps floor-priced Market Square surplus and relists it at a +24% markup, alongside Smuggled Herblore Secondary, Wyrm-Scale Dust, and Artisan Fish Spice bundles for Fence Marks.'
   ].join('\n'));
@@ -540,14 +540,14 @@ function organizeMasterWikiCodexV3(hansArchitectBody) {
     const recs = typeof HERBLORE_RECIPES_CATALOG !== 'undefined' ? HERBLORE_RECIPES_CATALOG : [];
     put({
       id: 'skills_codex', icon: '⭐', cat: 'Wiki', shortTitle: 'Skills',
-      title: 'All 21 Skills, Cooking Tiers & Herblist',
+      title: 'All 21 Skills, Cooking Tiers & Herblore',
       body: [
         skillsBaseTxt,
         'II. 7-TIER COOKING & FISH SPICE',
         '• Cook Raw Fish inside your 28-Slot Bag (Artisan Mode) into Cooked Food. Low-tier fish (T1–T4) can be ground into Fish Spice (+12% cooking success on T2–T7 fish; T7 Orca caps at 91.5% success).',
         ...fishRows,
-        'III. HERBLIST, 12 POTIONS & 5-SLOT DRUID BELT',
-        '• Brew Potions inside your 28-Slot Bag (Artisan Mode) using 3 Primary Herbs (farmed via 1-Room-Back Combat Triangle advantage & Estate Crates) and 3 Secondary Reagents (#1 Riftway Stalls, #2 Dungeon Floors). Equip up to 5 Potions on your Druid Belt inside Equipment for automatic combat drinking.',
+        'III. HERBLORE, 12 POTIONS & 5-SLOT DRUID BELT',
+        '• Brew Potions inside your 28-Slot Bag (Artisan Mode) using 3 Primary Herbs (farmed via 1-Room-Back Combat Triangle advantage & Estate Crates) and 3 Secondary Reagents (#1 Riftway Stalls, #2 Dungeon Floors). Load up to 5 Potions and Cooked Food from your Bag onto your Druid Belt (below Prayers in Gear): Auto-Drink (ON/OFF) and Auto-Eat (%) consume strictly from Belt stock, with 1-click restock when extra copies are in your Bag.',
         ...(herbs.length ? ['■ Primary Herbs (3)', ...herbs.map((h, i) => `• ${i + 1}. ${h.icon || '🌿'} ${h.name}: ${h.desc}`)] : []),
         ...(secs.length ? ['■ Secondary Reagents (3)', ...secs.map((s, i) => `• ${i + 1}. ${s.icon || '🧪'} ${s.name}: ${s.desc}`)] : []),
         ...(recs.length ? ['■ All 12 Brewable Potions', ...recs.map((r, i) => `${i + 1}. ${r.icon || '🧪'} ${r.name} (${r.herbQty || 1}x ${r.herbName}${r.herb2Qty ? ' + ' + r.herb2Qty + 'x ' + r.herb2Name : ''} + ${r.secQty || 1}x ${r.secName}): ${r.desc}`)] : [])
@@ -556,12 +556,14 @@ function organizeMasterWikiCodexV3(hansArchitectBody) {
 
     put({
       id: 'calderon_capital_codex', icon: '🏛️', cat: 'Wiki', shortTitle: 'Calderon',
-      title: 'Calderon Capital — Bastion Gates, Rooftop Agility & Safe Hub',
+      title: 'Calderon Capital — Bastion Gates, Slayer Lodge Casino & Safe Hub',
       body: [
         'I. CAPITAL ARCHITECTURE',
         '• Central walled stone fortress built atop the Threshold Seal with 4 Cardinal Bastion Gates leading directly into The Outer Marches and along causeways to the Five Reaches.',
-        '• Houses the physical Market Square, Duel Colosseum, Bank Vault access, Calderon Rooftop Agility course, and the iron grate descending into Calderon Under-Sewers (Floor 0).',
-        'II. SAFE-ZONE & MINIMAP CONTROLS',
+        '• Houses the physical Market Square, Duel Colosseum, Bank Vault access, Grand Basilica (with Crypt Stairs descending to the 16 Abyssal Prince Shrines), SW Slayer Lodge Casino & Cinder-Cask Pub, and the iron grate descending into Calderon Under-Sewers (Floor 0).',
+        'II. SW SLAYER LODGE CASINO & CINDER-CASK PUB',
+        '• Features curved polar Crimson Promenade and Emerald Casino Arc carpets housing Blackjack (Hans), Roulette (Hans), and three Poker tables (5k/10k, 25k/50k, 100k/200k), plus Cinder-Cask Pub tables with interactive chairs and bar stools.',
+        'III. SAFE-ZONE & MINIMAP CONTROLS',
         '• Inside Calderon and other Safe Zones, combat bars stay hidden and gathering nodes require clicking before Auto-Skill engages. Both Standard and Classical UI share the circular minimap, quick orbs, and World Map.'
       ].join('\n')
     });
@@ -729,8 +731,8 @@ function organizeMasterWikiCodexV3(hansArchitectBody) {
         '• Zero-Waste Evasion & Glancing-Blow Graze: Evasion works in every combat mode (up to 86% in Monster Rooms; up to 45% dodge on Bosses/Contracts/Gates/Arena and 30% in Vault of Akaros, converting overflow dodge into up to -28% Glancing-Blow Graze mitigation).',
         'II. POWER RATING (CP), CONTROLS & OFFLINE TIME-BANK',
         '• Overall Power Rating (CP): Combines Combat Skills, Equipped Stone Tiers & Infusions, 8 Relic Sockets, Pet Stone, Vocations, Rites, and Rebirth/Collection mastery.',
-        '• Controls & Offline Progress: Click stage or use Arrow Keys to move, scroll/pinch to zoom, right-click players to Follow/Trade/Duel. Offline Time-Bank processes active gathering, artisan, or combat loops up to 24h+.',
-        "• Hans Guide & Alerts ([X-GOOG-API-KEY]): See Hans' Reference Sheet in the Wiki."
+        '• Controls & Offline Progress: Click stage or use Arrow Keys to move, scroll/pinch to zoom, and right-click players, NPCs, Casino tables (Blackjack, Roulette, Poker), chairs/bar stools, Building Signposts, Crypt/Colosseum stairs, Artisan Stations, Shrines, gates, or gathering nodes for action-only menus. Offline Time-Bank processes active gathering, artisan, or combat loops up to 24h+.',
+        "• Hans Guide & Alerts: See Hans' Reference Sheet in the Wiki."
       ].join('\n')
     });
 
@@ -1085,69 +1087,40 @@ function organizeMasterWikiCodexV3(hansArchitectBody) {
       put({ id: 'dev_roadmap_todo_ledger', icon: '📋', cat: 'Wiki', shortTitle: 'Dev Roadmap', title: 'Development Roadmap & Completed Milestones' });
     }
 
-    const CANONICAL_ORDER = [
-      'chronicles_of_the_first_crucible',
-      'pantheon_shrines_arena',
-      'vocations_and_weapon_fusion',
-      'weapon_fusion_codex',
-      'tri_cultural_deity_parallel_table',
-      'five_reaches_codex',
-      'homesteads_codex',
-      'pet_menagerie_codex',
-      'skills_codex',
-      'calderon_capital_codex',
-      'crucible_world_atlas',
-      'abyssal_gates_codex',
-      'wayshrines_codex',
-      'wayshrines_and_covenants_codex',
-      'zones_and_clan_architecture',
-      'bosses_codex',
-      'guilds_quests_pvp_arena_codex',
-      'milestone_quests_codex',
-      'collection_log_codex',
-      'pvp_bounties_arena_codex',
-      'bounty_hunter_codex',
-      'duel_colosseum_codex',
-      'combat_telemetry_and_controls',
-      'combat_doctrines_codex',
-      'forty_six_damage_conditions',
-      'party_combos_and_reactions_codex',
-      'parties_codex',
-      'crucible_mutations_codex',
-      'sanctuary_prayer_book_codex',
-      'stone_progression_and_math',
-      'bag_and_artisan_codex',
-      'banking_codex',
-      'rebirth_codex',
-      'style_loadouts_codex',
-      'full_equipment_catalogs',
-      'armor_codex',
-      'offhands_codex',
-      'void_cosmetics_codex',
-      'boss_special_stones_codex',
-      'relic_board_catalog',
-      'twenty_four_core_stats',
-      'gold_buffs_codex',
-      'market_and_low_tier_economy',
-      'riftway_fence_codex',
-      'clan_citadel_and_wars_codex',
-      'clan_boss_codex',
-      'clan_wars_codex',
-      'hans_architect_and_alerts',
-      'dev_roadmap_todo_ledger'
+    const skillIds = Object.keys(byId).filter(id => /^skill_/.test(id)).sort();
+    const CANONICAL_SECTIONS = [
+      ['World Lore', ['chronicles_of_the_first_crucible']],
+      ['Character', ['character_creation_and_ui_codex', 'pantheon_shrines_arena', 'vocations_and_weapon_fusion', 'weapon_fusion_codex', 'tri_cultural_deity_parallel_table', 'five_reaches_codex', 'homesteads_codex', 'pet_menagerie_codex']],
+      ['Skills', ['skills_codex', ...skillIds]],
+      ['World & Activities', ['calderon_capital_codex', 'crucible_world_atlas', 'abyssal_gates_codex', 'wayshrines_codex', 'wayshrines_and_covenants_codex', 'zones_and_clan_architecture', 'bosses_codex', 'guilds_quests_pvp_arena_codex', 'milestone_quests_codex', 'collection_log_codex', 'pvp_bounties_arena_codex', 'bounty_hunter_codex', 'duel_colosseum_codex', 'pvp_pickpocketing_and_hiscores_codex']],
+      ['Combat & Builds', ['combat_telemetry_and_controls', 'combat_doctrines_codex', 'forty_six_damage_conditions', 'party_combos_and_reactions_codex', 'parties_codex', 'crucible_mutations_codex', 'sanctuary_prayer_book_codex']],
+      ['Equipment & Progression', ['stone_progression_and_math', 'bag_and_artisan_codex', 'banking_codex', 'rebirth_codex', 'style_loadouts_codex', 'full_equipment_catalogs', 'armor_codex', 'offhands_codex', 'void_cosmetics_codex', 'boss_special_stones_codex', 'relic_board_catalog']],
+      ['Economy & Clans', ['twenty_four_core_stats', 'gold_buffs_codex', 'market_and_low_tier_economy', 'riftway_fence_codex', 'clan_citadel_and_wars_codex', 'clan_boss_codex', 'clan_wars_codex']],
+      ['Reference', ['hans_architect_and_alerts', 'dev_roadmap_todo_ledger']]
     ];
 
-    const ordered = CANONICAL_ORDER.map(id => byId[id]).filter(Boolean);
+    const ordered = [];
+    const seenIds = new Set();
+    CANONICAL_SECTIONS.forEach(([catName, ids]) => {
+      ids.forEach(id => {
+        const art = byId[id];
+        if (!art || seenIds.has(id)) return;
+        art.cat = catName;
+        ordered.push(art);
+        seenIds.add(id);
+      });
+    });
     WIKI_MASTER_ARTICLES.forEach(a => {
-      if (a && a.id !== 'getting_started_and_controls' && a.id !== 'skills_herblore_culinary_codex' && !/^skill_/.test(a.id) && !ordered.includes(a)) {
+      if (a && a.id && a.id !== 'getting_started_and_controls' && a.id !== 'skills_herblore_culinary_codex' && !seenIds.has(a.id)) {
+        if (!a.cat || a.cat === 'Wiki') a.cat = 'Reference';
         ordered.push(a);
+        seenIds.add(a.id);
       }
     });
     WIKI_MASTER_ARTICLES.length = 0;
     ordered.forEach(a => WIKI_MASTER_ARTICLES.push(a));
     if (typeof state !== 'undefined') {
-      if (/^skill_/.test(state.wikiSelectedArticleId || '')) state.wikiSelectedArticleId = 'skills_codex';
-      else if (state.wikiSelectedArticleId === 'getting_started_and_controls' || state.wikiSelectedArticleId === 'skills_herblore_culinary_codex') {
+      if (state.wikiSelectedArticleId === 'getting_started_and_controls' || state.wikiSelectedArticleId === 'skills_herblore_culinary_codex') {
         state.wikiSelectedArticleId = 'chronicles_of_the_first_crucible';
       }
     }
@@ -1183,7 +1156,7 @@ function syncLongHaulPacingAndPetRarityWiki() {
   const cldArt = WIKI_MASTER_ARTICLES.find(a => a.id === 'calderon_capital_codex');
   if (cldArt && typeof cldArt.body === 'string' && !cldArt.body.includes('WALK-IN CUTAWAY HALLS')) {
     cldArt.body += `\n\n• 2.5D WALK-IN CUTAWAY HALLS, BUILDING SIGNPOSTS & CONTINUOUS ROOFTOP AGILITY:\n`
-      + `  - Circular 4-Quadrant Calderon features hero-scale walk-in cutaway megastructures whose roofs peel away automatically when entered: NW Grand Basilica of the Threshold (with Underground Crypt stairwell descending to all 16 Abyssal Prince Shrines), NE Road-Parallel Duel Colosseum & Spectator Galleries, SW Crucible Slayer Lodge & Giant Cinder-Cask Pub, and SE Velvet Veil Grand Hotel & House Roulette Salon, framing the central Market Square & Bank Ring.\n`
+      + `  - Circular 4-Quadrant Calderon features hero-scale walk-in cutaway megastructures whose roofs peel away automatically when entered: NW Grand Basilica of the Threshold (with Underground Crypt stairwell descending to all 16 Abyssal Prince Shrines), NE Road-Parallel Duel Colosseum & Spectator Galleries, SW Crucible Slayer Lodge Casino (Blackjack, Roulette, 3 Poker tables) & Giant Cinder-Cask Pub with interactive seating, and SE Calderon Clan Citadel fortified keep, framing the central Market Square & Bank Ring.\n`
       + `  - Clickable 3D Building Signposts stand outside every walk-in hall doorway in Calderon and all Five Reaches for lore, resident NPC rosters, and hall services without cluttering hover tooltips or right-click menus.\n`
       + `  - Multi-Tier Calderon Rooftop & Spire Agility Course (Lv. 1+ Citizens' Eaves, Lv. 45+ Basilica Belfry, Lv. 75+ Colosseum Crown) plus 6-obstacle regional Rooftop Agility courses across all Five Reaches start strictly at Obstacle #1 on the ground and support continuous Auto-Run laps.`;
   }
@@ -1231,7 +1204,7 @@ function buildComplete21SkillsWikiSection() {
     defence: { passive: 'Increases flat soak & damage mitigation alongside equipped Armor Stones, improves EHP survivability, and raises Combat Level.',
       xp: 'Earned throughout combat encounters across Calderon Under-Sewers, Crater Rooms, Contracts, Bosses, and Abyssal Gates.',
       activities: 'Mitigating incoming monster and boss hits, surviving enrage waves, and sustaining Solo or 4-Player Party runs.' },
-    prayer: { passive: 'Expands Max Prayer Points, sustains harmonic drain across all 19 Sanctuary Prayers (Overheads, Masteries, God Vows), and raises Combat Level.',
+    prayer: { passive: 'Expands Max Prayer Points, sustains harmonic drain across all 19 Sanctuary Prayers (Overheads, Masteries, God Prayers), and raises Combat Level.',
       xp: 'Active combat prayer usage, Pantheon/Wayshrine devotions, and combat encounters.',
       activities: 'Maintaining the 19 Sanctuary Prayers, Auto-Drinking Prayer Potions via the 5-Slot Druid Belt, and reducing boss damage.' },
     slayer: { passive: 'Scales Slayer task efficiency, bonus loot/damage pacing on assigned Crater rooms, and Slayer Points progression (0.34x non-starvation prestige XP curve).',
@@ -1264,7 +1237,7 @@ function buildComplete21SkillsWikiSection() {
     cooking: { passive: 'Reduces burn chance and boosts culinary throughput across all 7 Fish tiers.',
       xp: 'Cooking Raw Fish inside your 28-Slot Bag (Artisan Mode) into Cooked Food.',
       activities: 'Preparing Cooked Food for Bag eating, Auto-Eat on the 5-Slot Druid Belt, Market Square trading, and Clan Citadel food shares.' },
-    herblore: { passive: 'Scales elixir brewing proficiency across the Herblist matrix (3 Primary Herbs × 3 Secondary Reagents -> 12 Potions).',
+    herblore: { passive: 'Scales elixir brewing proficiency across the Herblore matrix (3 Primary Herbs × 3 Secondary Reagents -> 12 Potions).',
       xp: 'Brewing Potions inside your 28-Slot Bag (brewTier 2–7 artisan timers, 3.8s–17.5s, 38–160 XP) using Irate Leaf, Ransom Weed, or Wrath-Stalk with Wyrm Scale Dust, Cave Chitin, or Void Spore Ash.',
       activities: 'Bag 3×3 Potion Brewing, stocking the 5-Slot Druid Potion Belt (Auto-Drink buffs & Prayer restores), and 1-Room-Back herb farming.' },
     homesteading: { passive: 'Increases Multi-Yield harvest rolls at Reach nodes, unlocks Charters for up to 5 Regional Estates (kept on Rebirth), expands Personal Cabin decor caps, and boosts Estate Collection Crates (240s cycle).',
@@ -1272,11 +1245,11 @@ function buildComplete21SkillsWikiSection() {
       activities: 'All Five Reaches gathering bonuses, Personal Cabin building, 4-minute Estate Collection Crates, and Multi-Estate chartering.' },
     beastmastery: { passive: 'Scales Companion Pet Stone combat potency, wild capture synergy, and evolution pacing across Starter Imps (+15), 6 Evolving Wild Lines (+15/+30/+50/+70/+85/+92), and T7 Legendaries.',
       xp: 'Combat kills with an equipped Pet Stone, wild Pet captures & duplicate conversions, and Pet Stone Infusing/Evolving in Bag Artisan Mode.',
-      activities: 'Equipping/Infusing/Evolving Pet Stones per Style Loadout Slot, Socket-5 Pet Relics, and `Quests -> 📖 Collections` Pet tracking.' },
+      activities: 'Equipping/Infusing/Evolving Pet Stones per Style Loadout Slot, Socket-5 Pet Relics, and Quests -> 📖 Collections Pet tracking.' },
     agility: { passive: 'Increases overworld & stage movement responsiveness, combat haste synergy, and rooftop lap speed.',
       xp: 'Starting at Obstacle #1 on the ground and running continuous Auto-Run laps across the 10-obstacle Calderon Rooftop & Spire Course or any of the Five Reaches 6-obstacle rooftop courses.',
       activities: 'Calderon & Five Reaches continuous Rooftop Agility laps, Shadow Stride Tonic synergy, faster overworld traversal, and movement agility.' },
-    thieving: { passive: 'Premier niche-supply engine and passive Global Gold multiplier (`getThievingGlobalGoldMult`) plus Double-Plunder chance — while Combat remains the primary raw GP faucet.',
+    thieving: { passive: 'Premier niche-supply engine and passive Global Gold multiplier plus Double-Plunder chance — while Combat remains the primary raw GP faucet.',
       xp: 'Sailing Privateer voyages from Riftway Reach docks, raiding Riftway stalls, and cracking Lockboxes.',
       activities: 'High-volume Herblore Secondaries (Wyrm Scale Dust, Cave Chitin, Void Spore Ash), Fence Marks, Smuggled Solvents, Fish Spice, High-Cast Spawner Flux, and Riftway Fence Arbitrage.' }
   };

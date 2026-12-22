@@ -672,8 +672,34 @@ function hookStageTerrain() {
     for (let i = 0; i < api._onRenderHooks.length; i++) {
       try { api._onRenderHooks[i](st, now, wx, wz); } catch (e) {}
     }
+    const _hOv = window._hansCamOverride;
+    let _savedRoofs = null;
+    if (_hOv && _hOv.active) {
+      const _tw = (_hOv.gx != null && _hOv.gy != null)
+        ? (typeof api.tileToWorld === 'function' ? api.tileToWorld(_hOv.gx, _hOv.gy) : { x: _hOv.gx * 2.0, z: _hOv.gy * 3.5901 })
+        : { x: wx, z: wz };
+      const _lookY = Number.isFinite(_hOv.lookY) ? Number(_hOv.lookY) : 0.2;
+      const _alt = Math.max(2, Math.min(260, Number(_hOv.alt) || 95));
+      let _offX = Number.isFinite(_hOv.tiltX) ? Number(_hOv.tiltX) : 0;
+      let _offZ = Number.isFinite(_hOv.tiltZ) ? Number(_hOv.tiltZ) : 0.6;
+      if (Number.isFinite(_hOv.yaw)) {
+        const _dist = Math.max(0.4, Number(_hOv.dist) || Math.hypot(_offX, _offZ) || 18);
+        const _rad = Number(_hOv.yaw) * (Math.PI / 180);
+        _offX = Math.sin(_rad) * _dist;
+        _offZ = Math.cos(_rad) * _dist;
+      }
+      api.camera.position.set(_tw.x + _offX, _alt, _tw.z + _offZ);
+      api.camera.lookAt(_tw.x, _lookY, _tw.z);
+      if (_hOv.hideRoofs && window.RS25D_MAP && Array.isArray(window.RS25D_MAP._calderonSectorRoofs)) {
+        _savedRoofs = window.RS25D_MAP._calderonSectorRoofs.map(sr => [sr, sr?.roofG ? sr.roofG.visible : true]);
+        window.RS25D_MAP._calderonSectorRoofs.forEach(sr => { if (sr?.roofG) sr.roofG.visible = false; });
+      }
+    }
     const _tG0 = performance.now();
     api.renderer.render(api.scene, api.camera);
+    if (_savedRoofs) {
+      _savedRoofs.forEach(([sr, vis]) => { if (sr?.roofG) sr.roofG.visible = vis; });
+    }
     const _tG1 = performance.now();
     const _fp = window._rsFramePhaseMs || (window._rsFramePhaseMs = { stageJsMs: 0, hooksMs: 0, glRenderMs: 0 });
     _fp.hooksMs = +(_tG0 - _tH0).toFixed(2);
