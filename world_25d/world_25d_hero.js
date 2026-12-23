@@ -235,5 +235,13 @@
     return TIER_COLORS[t] || TIER_COLORS[1];
   }
 
-  window.RS25D_HERO = { _v1: true, sculptSdfMesh, TIER_COLORS, RACE_SPECS, getRaceSpec, getTierColors };
+  function getReputationVisualMod(rep) {
+  const r = Number.isFinite(rep) ? rep : ((typeof state !== 'undefined' && Number.isFinite(state.reputation)) ? state.reputation : 0);
+  if (r <= -55) return { tier: 'infamous', auraHex: 0x7f1d1d, cloakTint: '#2b1419', trimTint: '#b91c1c' };
+  if (r <= -15) return { tier: 'shady', auraHex: 0x52525b, cloakTint: '#2f2b36', trimTint: '#94a3b8' };
+  if (r >= 55) return { tier: 'renowned', auraHex: 0xfde047, cloakTint: '#d6cbb8', trimTint: '#f59e0b' };
+  if (r >= 15) return { tier: 'respected', auraHex: 0x93c5fd, cloakTint: '#3e4d63', trimTint: '#cbd5e1' };
+  return { tier: 'unknown', auraHex: 0, cloakTint: null, trimTint: null };
+}
+window.RS25D_HERO = { _v1: true, sculptSdfMesh, TIER_COLORS, RACE_SPECS, getRaceSpec, getTierColors, getReputationVisualMod };
 })();

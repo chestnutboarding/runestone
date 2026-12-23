@@ -29,6 +29,13 @@
     tpl_dungeon_abyss: { bg: 0x0d060b, fog: 0x140810, slab: 0x2b1929, road: 0x3d2239, wall: 0x4a2745, water: 0x3d122c, prop: 0x421e3b, tree: false }
   };
 
+  const RS25D_LAYERS = { floorY: 0.0, roadY: 0.018, carpetY: 0.042, dockY: 0.14, stepY: 0.16, wallH: 3.6, doorH: 2.8, minWalkwayTiles: 1.4 };
+  if (typeof window !== 'undefined') {
+    window.RS25D_LAYERS = RS25D_LAYERS;
+    window.RS25D_THEMES = MAP_THEMES;
+    if (!window.RS25D_OBJECT_INDEX) window.RS25D_OBJECT_INDEX = new Map();
+  }
+
   const mod = {
     _v1: true,
     ready: false,
@@ -446,7 +453,7 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
     const mkM = (c, o = {}) => rig.makeInkMat(Object.assign({ color: c, rough: 1.0, metal: 0.0 }, o));
     const mWood = mkM(0x5c3e26, { map: mod.dockTex }), mCrate = mkM(0x7c5a3a, { map: mod.dockTex }), mIron = mkM(0x1f1c26), mStone = mkM(t.wall, { map: stTex[1] || null });
     const rugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug', { repX: 2, repY: 4, shared: true }) : null;
-    const mTrim = mkM(0x4a4d58, { map: stTex[2] || null }), mPlast = mkM(0x9a8d7e, { map: stTex[0] || null }), mRoof = mkM(0x5c2c24, { map: stTex[2] || null }), mRug = mkM(0x6e2026, { map: rugTex, rough: 0.96, metal: 0.0 });
+    const mTrim = mkM(0x4a4d58, { map: stTex[2] || null }), mPlast = mkM(0x9a8d7e, { map: stTex[0] || null }), mRoof = mkM(0x5c2c24, { map: stTex[2] || null }), mRug = mkM(0x6e2026, { map: rugTex, rough: 0.96, metal: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const mLeaf = mkM(0x365430, { map: mod.leafTex }), mGlow = new THREE.MeshBasicMaterial({ color: 0xffb84d }), mFrost = new THREE.MeshBasicMaterial({ color: 0x64b8e6 }), mVoid = new THREE.MeshBasicMaterial({ color: 0xa86ce8 });
     const buildArcSolid = (cxT, cyT, r0, r1, y0, y1, a0, a1, segs, mat, ink = 0.022) => {
       const pos = [], uvs = [], idx = [], p = (r, a, y) => [(cxT + Math.cos(a) * r) * TILE_W, y, (cyT + Math.sin(a) * r) * TILE_Z];
@@ -512,7 +519,7 @@ function rebuildVisibleChunks(st, geo, mapId, mapObj, tmEngine, camX, camY, half
     } else if (mapId === 'tpl_dungeon_crypt') {
       const rp = api.tileToWorld(18.0, 10.2);
       const cryptRugTex = api.makeInkArchTex ? api.makeInkArchTex('woven_rug', { repX: 1, repY: 5, shared: true }) : null;
-      const mCryptVelvet = mkM(0x5c1828, { map: cryptRugTex, rough: 0.96, metal: 0.0 });
+      const mCryptVelvet = mkM(0x5c1828, { map: cryptRugTex, rough: 0.96, metal: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const mCryptGold = mkM(0x9a7836, { rough: 0.95, metal: 0.0 });
       rig.addG(mod.setDressGroup, new THREE.BoxGeometry(5.5, 0.055, 27.6), mCryptVelvet, rp.x, 0.028, rp.z, 0, 0, 0, 1, 1, 1, 0.014);
       [-2.42, 2.42].forEach(dx => rig.addG(mod.setDressGroup, new THREE.BoxGeometry(0.18, 0.068, 27.6), mCryptGold, rp.x + dx, 0.034, rp.z, 0, 0, 0, 1, 1, 1, 0.010));
@@ -845,52 +852,44 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
     g.strokeStyle = '#74c655'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(p0[0] + mb * 2.5, p0[1]); g.lineTo(p0[0] + mb * 4.2, p0[1] - 5.5); g.stroke(); } } }, x0 - 12, Math.min(p0[1], pmT[1], p1[1]) - 12, x1 + 12, Math.max(p3[1], pmB[1], p2[1]) + 12); } } });
   const mkTurf = (base, midCols, bladeInk, tipCol, flowerCols) => mkTex(S, S, (g) => {
     g.fillStyle = base; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round';
-    for (let h = 0; h < 22; h++) {
-      const hx = ((h * 73 + 19) % (S - 28)) + 10, hy = ((h * 97 + 23) % (S - 28)) + 10;
-      wrap(g, () => { hatch(g, hx, hy, 3, 8.0, -2.35, 'rgba(12,10,16,0.34)'); });
-    }
-    for (let p = 0; p < 38; p++) {
-      const px = rnd() * S, py = rnd() * S, rx = 20 + rnd() * 38, ry = 12 + rnd() * 22, rot = rnd() * Math.PI;
+    for (let p = 0; p < 8; p++) {
+      const px = rnd() * S, py = rnd() * S, rx = 46 + rnd() * 58, ry = 26 + rnd() * 34;
       const col = midCols[p % midCols.length];
       wrap(g, () => {
-        g.fillStyle = col; g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2); g.fill();
-        if (p % 2 === 0) { g.strokeStyle = 'rgba(18,14,12,0.34)'; g.lineWidth = 1.9; g.beginPath(); g.arc(px, py, rx * 0.68, 0.25, 2.15); g.stroke(); }
+        g.globalAlpha = 0.14;
+        g.fillStyle = col; g.beginPath(); g.ellipse(px, py, rx, ry, (rnd() - 0.5) * 0.28, 0, Math.PI * 2); g.fill();
       });
     }
-    for (let k = 0; k < 36; k++) {
-      const x = rnd() * S, y = rnd() * S, len = 14 + rnd() * 24, ang = (rnd() - 0.5) * 0.7;
-      wrap(g, () => { g.strokeStyle = 'rgba(18,14,12,0.42)'; g.lineWidth = 1.75; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len * 0.5, y - 3.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke(); });
-    }
-    for (let pb = 0; pb < 34; pb++) {
-      const px = rnd() * S, py = rnd() * S, rad = 2.0 + rnd() * 3.2;
-      wrap(g, () => { g.fillStyle = pb % 2 ? tipCol : midCols[0]; g.beginPath(); g.arc(px, py, rad, 0, Math.PI * 2); g.fill(); g.strokeStyle = bladeInk; g.lineWidth = 1.6; g.stroke(); });
-    }
-    const rows = 9, cols = 9, cw = S / cols, rh = S / rows;
+    g.globalAlpha = 1.0;
+    const rows = 6, cols = 6, cw = S / cols, rh = S / rows;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const gx = (c + 0.18 + rnd() * 0.64) * cw, gy = (r + 0.22 + rnd() * 0.62) * rh;
-        const blades = 3 + (Math.floor(rnd() * 2)), baseH = 11 + rnd() * 8.5, lean = (rnd() - 0.5) * 5.0;
+        if (((r * 7 + c * 3) % 5) === 0) continue;
+        const gx = (c + 0.22 + rnd() * 0.56) * cw, gy = (r + 0.24 + rnd() * 0.54) * rh;
+        const blades = 3, baseH = 9.5 + rnd() * 6.5, lean = (rnd() - 0.5) * 3.8;
         const midC = midCols[(r * 5 + c * 3) % midCols.length];
         wrap(g, () => {
-          g.fillStyle = 'rgba(16,18,12,0.28)'; g.beginPath(); g.ellipse(gx, gy + 1.5, blades * 2.4, 2.5, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(18,26,14,0.16)'; g.beginPath(); g.ellipse(gx, gy + 1.2, 6.2, 2.0, 0, 0, Math.PI * 2); g.fill();
           for (let b = 0; b < blades; b++) {
-            const u = blades === 1 ? 0 : (b / (blades - 1)) * 2 - 1;
-            const bx = gx + u * 4.2, bh = baseH * (1 - Math.abs(u) * 0.22), tx = bx + u * 5.8 + lean, ty = gy - bh;
-            const cx = (bx + tx) * 0.5 + u * 1.8;
-            g.strokeStyle = bladeInk; g.lineWidth = 2.6; g.beginPath(); g.moveTo(bx, gy); g.quadraticCurveTo(cx, gy - bh * 0.55, tx, ty); g.stroke();
-            g.strokeStyle = midC; g.lineWidth = 1.65; g.beginPath(); g.moveTo(bx, gy - 0.5); g.quadraticCurveTo(cx, gy - bh * 0.55, tx, ty + 0.5); g.stroke();
-            g.strokeStyle = tipCol; g.lineWidth = 1.1; g.beginPath(); g.moveTo((bx + tx) * 0.5, gy - bh * 0.48); g.lineTo(tx, ty); g.stroke();
+            const u = (b / (blades - 1)) * 2 - 1;
+            const bx = gx + u * 3.6, bh = baseH * (1 - Math.abs(u) * 0.22), tx = bx + u * 4.8 + lean, ty = gy - bh;
+            const cx = (bx + tx) * 0.5 + u * 1.4;
+            g.strokeStyle = bladeInk; g.lineWidth = 2.0; g.globalAlpha = 0.52; g.beginPath(); g.moveTo(bx, gy); g.quadraticCurveTo(cx, gy - bh * 0.55, tx, ty); g.stroke();
+            g.globalAlpha = 0.92; g.strokeStyle = midC; g.lineWidth = 1.55; g.beginPath(); g.moveTo(bx, gy - 0.4); g.quadraticCurveTo(cx, gy - bh * 0.55, tx, ty + 0.4); g.stroke();
+            g.strokeStyle = tipCol; g.lineWidth = 1.0; g.beginPath(); g.moveTo((bx + tx) * 0.5, gy - bh * 0.48); g.lineTo(tx, ty); g.stroke();
           }
+          g.globalAlpha = 1.0;
         });
       }
     }
     if (flowerCols) {
-      for (let f = 0; f < 22; f++) {
+      for (let f = 0; f < 10; f++) {
         const fx = rnd() * S, fy = rnd() * S, fc = flowerCols[f % flowerCols.length];
         wrap(g, () => {
-          g.fillStyle = bladeInk; g.beginPath(); g.arc(fx, fy, 4.0, 0, Math.PI * 2); g.fill();
-          for (let p = 0; p < 4; p++) { const pa = (p * Math.PI) * 0.5 + 0.4; g.fillStyle = fc; g.beginPath(); g.arc(fx + Math.cos(pa) * 1.8, fy + Math.sin(pa) * 1.8, 1.7, 0, Math.PI * 2); g.fill(); }
-          g.fillStyle = '#facc15'; g.beginPath(); g.arc(fx, fy, 1.2, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = 0.85;
+          for (let p = 0; p < 4; p++) { const pa = (p * Math.PI) * 0.5 + 0.4; g.fillStyle = fc; g.beginPath(); g.arc(fx + Math.cos(pa) * 1.7, fy + Math.sin(pa) * 1.7, 1.5, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = '#fde68a'; g.beginPath(); g.arc(fx, fy, 1.0, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = 1.0;
         });
       }
     }
@@ -951,9 +950,9 @@ function buildRS25DFloorAtlas(mapId, mkTex) {
   };
   if (mapId === 'calderon') return bindForgeFloor({ ground: mkFlagstone(8, 7, ['#7a7270', '#6e6665', '#857c79', '#635c5b'], '#120e18', 'ember'), road: mkAshlar(8, 5, ['#a69582', '#998876', '#b09f8b', '#8d7d6c'], '#130e19', 'rgba(255,220,185,0.34)', '#5c505e'), accent: mkSandOrSnow('#9a7752', '#b08b62', '#7a5a3a', 'rgba(22,14,12,0.68)', false) });
   if (mapId === 'whitecrag') return bindForgeFloor({ ground: mkFlagstone(8, 7, ['#756e7d', '#696271', '#81798a', '#5e5866'], '#100c16', 'ember'), road: mkAshlar(8, 5, ['#948e9c', '#87818f', '#a19ba8', '#7b7582'], '#110d17', 'rgba(255,212,176,0.34)', '#5e5460'), accent: mkSandOrSnow('#846e60', '#988070', '#6a564a', 'rgba(18,12,14,0.64)', false) });
-  if (mapId === 'seerwood' || mapId === 'tpl_woodland_grove') return bindForgeFloor({ ground: mkTurf('#38442a', ['#445232', '#2e3822', '#4f5d38'], '#0e120c', '#828a52', ['#c98a3a', '#a85a3a']), road: mkFlagstone(8, 7, ['#8a7c6c', '#7e7060', '#948676', '#726556'], '#161214', 'moss'), accent: mkSandOrSnow('#664e3a', '#785d46', '#4d3a2a', 'rgba(20,14,10,0.66)', false) });
+  if (mapId === 'seerwood' || mapId === 'tpl_woodland_grove') return bindForgeFloor({ ground: mkTurf('#586f42', ['#657e4c', '#4e643a', '#718c56'], '#23311a', '#b1c978', ['#e0b45c', '#cc8058']), road: mkFlagstone(8, 7, ['#8a7c6c', '#7e7060', '#948676', '#726556'], '#161214', 'moss'), accent: mkSandOrSnow('#664e3a', '#785d46', '#4d3a2a', 'rgba(20,14,10,0.66)', false) });
   if (mapId === 'frosthold' || mapId === 'tpl_dungeon_frost') return bindForgeFloor({ ground: mkSandOrSnow('#8e9aad', '#a8b5c8', '#6c798e', 'rgba(18,22,36,0.64)', true), road: mkAshlar(8, 5, ['#7f8ea2', '#738296', '#8a99ad', '#68768a'], '#131926', 'rgba(230,238,255,0.40)', '#4e6c96'), accent: mkAshlar(8, 6, ['#677f98', '#5b728a', '#728aa3', '#50667d'], '#111c2b', 'rgba(215,232,250,0.38)', '') });
-  if (mapId === 'mariners_port') return bindForgeFloor({ ground: mkTurf('#3f4a32', ['#4a573a', '#343e29', '#556142'], '#0f140d', '#868d58', ['#c29b54']), road: mkFlagstone(8, 7, ['#8e8478', '#81776c', '#988e82', '#756c62'], '#181416', 'moss'), accent: mkOakPlanks() });
+  if (mapId === 'mariners_port') return bindForgeFloor({ ground: mkTurf('#5a7046', ['#688052', '#50643d', '#738d5b'], '#24331b', '#b2c87a', ['#e0be6c']), road: mkFlagstone(8, 7, ['#8e8478', '#81776c', '#988e82', '#756c62'], '#181416', 'moss'), accent: mkOakPlanks() });
   if (mapId === 'riftway') return bindForgeFloor({ ground: mkTex(S, S, (g) => { g.fillStyle = '#685a68'; g.fillRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round'; for (let p = 0; p < 46; p++) {
     const px = rnd() * S, py = rnd() * S, rx = 18 + rnd() * 34, ry = 10 + rnd() * 20, rot = rnd() * Math.PI; const col = p % 3 === 0 ? '#5b4e5e' : (p % 3 === 1 ? '#766674' : '#5d645b');
     wrap(g, () => { g.fillStyle = col; g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2); g.fill();
@@ -1045,25 +1044,25 @@ function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
   };
   const caldOuterWalls = [];
   [[-84, -6], [6, 84], [96, 174], [-174, -96]].forEach(([g0, g1]) => {
-    buildArcPlanar(cldRad, cldRad + 2.4, -0.1, 4.05, g0 * d, g1 * d, 18, mStone, 0.028);
-    buildArcPlanar(cldRad - 0.15, cldRad + 2.55, 4.05, 4.42, g0 * d, g1 * d, 18, mIron, 0.022);
+    buildArcPlanar(cldRad, cldRad + 2.4, -0.1, 4.05, g0 * d, g1 * d, 18, mStone, 0.028, grp, 'wall_outer');
+    buildArcPlanar(cldRad - 0.15, cldRad + 2.55, 4.05, 4.42, g0 * d, g1 * d, 18, mIron, 0.022, grp, 'wall_cap');
     for (let deg = g0; deg <= g1; deg += 2.5) caldOuterWalls.push({ gx: cx + Math.cos(deg * d) * (cldRad + 1.2), gy: cy + Math.sin(deg * d) * (cldRad + 1.2), r: 1.35 });
   });
   addGatehouse(cx, cy - cldRad - 0.4, true); addGatehouse(cx, cy + cldRad + 0.4, true); addGatehouse(cx - cldRad - 0.4, cy, false); addGatehouse(cx + cldRad + 0.4, cy, false);
-  buildArcPlanar(2.76, 4.2, 0.04, 0.24, 0, Math.PI * 2, 16, mAshlar, 0.018); buildArcPlanar(0.08, 2.75, 0.24, 0.44, 0, Math.PI * 2, 16, mStone, 0.016); buildArcPlanar(18.1, 18.7, 0.05, 0.22, 0, Math.PI * 2, 24, mGold, 0.016);
+  buildArcPlanar(2.76, 4.2, 0.04, 0.24, 0, Math.PI * 2, 16, mAshlar, 0.018, grp, 'floor_plaza'); buildArcPlanar(0.08, 2.75, 0.24, 0.44, 0, Math.PI * 2, 16, mStone, 0.016, grp, 'floor_plaza'); buildArcPlanar(18.1, 18.7, 0.05, 0.22, 0, Math.PI * 2, 24, mGold, 0.016, grp, 'trim_plaza');
   [[cx, 44.5, true], [cx, 87.5, true], [44.5, cy, false], [87.5, cy, false]].forEach(([ax, ay, hz]) => addTriumphalArch(ax, ay, hz));
-  [[19, 30], [38, 43.5], [88.5, 96], [104, 120]].forEach(([a, b]) => { addBoxT(62.4, a, 62.75, b, 0.05, 0.20, mTrim, 0.012); addBoxT(69.25, a, 69.6, b, 0.05, 0.20, mTrim, 0.012); addBoxT(a, 62.4, b, 62.75, 0.05, 0.20, mTrim, 0.012); addBoxT(a, 69.25, b, 69.6, 0.05, 0.20, mTrim, 0.012); });
+  [[19, 43.5], [88.5, 120]].forEach(([a, b]) => { addBoxT(62.4, a, 62.75, b, 0.05, 0.20, mTrim, 0.012, grp, 'trim_curb'); addBoxT(69.25, a, 69.6, b, 0.05, 0.20, mTrim, 0.012, grp, 'trim_curb'); addBoxT(a, 62.4, b, 62.75, 0.05, 0.20, mTrim, 0.012, grp, 'trim_curb'); addBoxT(a, 69.25, b, 69.6, 0.05, 0.20, mTrim, 0.012, grp, 'trim_curb'); });
   [20, 31, 43, 89, 101, 113].forEach((pos) => { addStreetLamp(61.8, pos, 1); addStreetLamp(70.2, pos, -1); addStreetLamp(pos, 61.8, 1); addStreetLamp(pos, 70.2, -1); });
   [[57.5, 61.5, true], [74.5, 61.5, true], [57.5, 70.5, true], [74.5, 70.5, true], [61.5, 57.5, false], [74.5, 57.5, false], [61.5, 74.5, false]].forEach(([bx, by, hz]) => addBench(bx, by, hz));
   const addRubble = (gx, gy, sc = 1.0) => {
-    const wp = api.tileToWorld(gx, gy), rg = new THREE.Group(); rg.position.set(wp.x, 0, wp.z); rg.userData._rsOwner = 'calderon:rubble';
+    const wp = api.tileToWorld(gx, gy), rg = new THREE.Group(); rg.position.set(wp.x, 0, wp.z); rg.userData.role = 'prop_rubble'; rg.userData._rsOwner = 'calderon:rubble';
     [[-0.45, 0.26, 0.22, 0.52, mStone], [0.38, 0.20, -0.24, 0.42, mTrim], [0.05, 0.36, 0.02, 0.38, mAshlar]].forEach(([rx, ry, rz, rad, mat], i) => {
       rig.addG(rg, new THREE.OctahedronGeometry(rad * sc, 0), mat, rx * sc, ry * sc, rz * sc, i * 0.4, i * 1.1, 0.2, 1.25, 0.72, 1.1, 0.016);
     });
     grp.add(rg);
   };
   const addBarricade = (gx, gy, horiz = true) => {
-    const wp = api.tileToWorld(gx, gy), bg = new THREE.Group(); bg.position.set(wp.x, 0, wp.z); bg.userData._rsOwner = 'calderon:barricade'; if (!horiz) bg.rotation.y = Math.PI * 0.5;
+    const wp = api.tileToWorld(gx, gy), bg = new THREE.Group(); bg.position.set(wp.x, 0, wp.z); bg.userData.role = 'prop_barricade'; bg.userData._rsOwner = 'calderon:barricade'; if (!horiz) bg.rotation.y = Math.PI * 0.5;
     rig.addG(bg, new THREE.BoxGeometry(2.8, 0.24, 0.26), mWood, 0, 0.65, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(bg, new THREE.BoxGeometry(2.86, 0.07, 0.30), mIron, 0, 0.76, 0, 0, 0, 0, 1, 1, 1, 0.012);
     [-1.0, 0, 1.0].forEach((px) => {
@@ -1072,31 +1071,54 @@ function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
     });
     grp.add(bg);
   };
+  const colMats = { mIron, mCrimson, mGold, mTrim, mAshlar, mStone, mWood };
+  const CALDERON_COLOSSEUM_SPECS = {
+    banner_pole: { id: 'banner_pole', role: 'trim_banner', owner: 'calderon:banner_pole', parts: [
+      { geo: 'cyl', args: [0.085, 0.115, 4.15, 6], mat: 'mIron', pos: [0, 2.08, 0], outline: 0.016 },
+      { geo: 'box', args: [0.98, 0.11, 0.11], mat: 'mIron', pos: [0.46, 3.85, 0], outline: 0.014 },
+      { geo: 'box', args: [0.84, 0.09, 0.10], mat: 'mIron', pos: [0.48, 2.10, 0.06], outline: 0.012 },
+      { geo: 'box', args: [0.78, 1.65, 0.08], mat: 'mCrimson', pos: [0.48, 2.95, 0.06], rot: [0.08, 0, 0], outline: 0.016 },
+      { geo: 'oct', args: [0.14, 0], mat: 'mGold', pos: [0, 4.24, 0], rot: [0, 0.3, 0], scale: [0.85, 1.35, 0.85], outline: 0.012 }
+    ] },
+    mile_marker: { id: 'mile_marker', role: 'prop_marker', owner: 'calderon:mile_marker', parts: [
+      { geo: 'box', args: [0.76, 0.24, 0.76], mat: 'mTrim', pos: [0, 0.12, 0], outline: 0.016 },
+      { geo: 'box', args: [0.54, 1.15, 0.54], mat: 'mAshlar', pos: [0, 0.78, 0], outline: 0.018 },
+      { geo: 'box', args: [0.64, 0.14, 0.64], mat: 'mIron', pos: [0, 1.38, 0], outline: 0.014 }
+    ] },
+    colosseum_weapon_rack: { id: 'colosseum_weapon_rack', role: 'trim_weapon_rack', owner: 'calderon:colosseum_weapon_rack', parts: [
+      { geo: 'box', args: [2.1, 0.24, 0.72], mat: 'mStone', pos: [0, 0.12, 0], outline: 0.024 },
+      { geo: 'box', args: [0.14, 1.65, 0.16], mat: 'mIron', pos: [-0.82, 0.92, -0.10], rot: [-0.06, 0, 0], outline: 0.020 },
+      { geo: 'box', args: [0.14, 1.65, 0.16], mat: 'mIron', pos: [0.82, 0.92, -0.10], rot: [-0.06, 0, 0], outline: 0.020 },
+      { geo: 'box', args: [1.92, 0.12, 0.14], mat: 'mWood', pos: [0, 1.38, -0.10], outline: 0.018 },
+      { geo: 'box', args: [0.12, 1.05, 0.06], mat: 'mAshlar', pos: [-0.45, 0.92, 0.06], rot: [0.10, 0, 0], outline: 0.018 },
+      { geo: 'box', args: [0.32, 0.07, 0.09], mat: 'mIron', pos: [-0.45, 0.52, 0.10], rot: [0.10, 0, 0], outline: 0.016 },
+      { geo: 'box', args: [0.12, 1.05, 0.06], mat: 'mGold', pos: [0, 0.92, 0.06], rot: [0.10, 0, 0], outline: 0.018 },
+      { geo: 'box', args: [0.32, 0.07, 0.09], mat: 'mIron', pos: [0, 0.52, 0.10], rot: [0.10, 0, 0], outline: 0.016 },
+      { geo: 'box', args: [0.12, 1.05, 0.06], mat: 'mAshlar', pos: [0.45, 0.92, 0.06], rot: [0.10, 0, 0], outline: 0.018 },
+      { geo: 'box', args: [0.32, 0.07, 0.09], mat: 'mIron', pos: [0.45, 0.52, 0.10], rot: [0.10, 0, 0], outline: 0.016 }
+    ] }
+  };
+  if (typeof window !== 'undefined') window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { calderon_colosseum: CALDERON_COLOSSEUM_SPECS });
   const addBannerPole = (gx, gy) => {
-    const wp = api.tileToWorld(gx, gy), pg = new THREE.Group(); pg.position.set(wp.x, 0, wp.z); pg.userData._rsOwner = 'calderon:banner_pole';
-    rig.addG(pg, new THREE.CylinderGeometry(0.085, 0.115, 4.15, 6), mIron, 0, 2.08, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(pg, new THREE.BoxGeometry(0.98, 0.11, 0.11), mIron, 0.46, 3.85, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(pg, new THREE.BoxGeometry(0.84, 0.09, 0.10), mIron, 0.48, 2.10, 0.06, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(pg, new THREE.BoxGeometry(0.78, 1.65, 0.08), mCrimson, 0.48, 2.95, 0.06, 0.08, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(pg, new THREE.OctahedronGeometry(0.14, 0), mGold, 0, 4.24, 0, 0, 0.3, 0, 0.85, 1.35, 0.85, 0.012);
-    if (window.RS25D_BLUEPRINT_BUILDERS) window.RS25D_BLUEPRINT_BUILDERS.tagRole(pg, 'trim_banner');
-    grp.add(pg);
+    const wp = api.tileToWorld(gx, gy), pg = new THREE.Group(); pg.position.set(wp.x, 0, wp.z);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(CALDERON_COLOSSEUM_SPECS.banner_pole, { rig, parent: grp, group: pg, mats: colMats, zone: 'calderon', fn: 'buildCalderonColosseumAndStreets' });
+    }
   };
   [[60.8, 50.5], [71.2, 50.5], [60.8, 81.5], [71.2, 81.5], [50.5, 60.8], [50.5, 71.2], [81.5, 60.8], [81.5, 71.2]].forEach(([px, py]) => addBannerPole(px, py));
   [[66.0, 47.5], [66.0, 84.5], [47.5, 66.0], [84.5, 66.0]].forEach(([mx, my]) => {
-    const wp = api.tileToWorld(mx, my), mg = new THREE.Group(); mg.position.set(wp.x, 0, wp.z); mg.userData._rsOwner = 'calderon:mile_marker';
-    rig.addG(mg, new THREE.BoxGeometry(0.76, 0.24, 0.76), mTrim, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(mg, new THREE.BoxGeometry(0.54, 1.15, 0.54), mAshlar, 0, 0.78, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(mg, new THREE.BoxGeometry(0.64, 0.14, 0.64), mIron, 0, 1.38, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    grp.add(mg);
+    const wp = api.tileToWorld(mx, my), mg = new THREE.Group(); mg.position.set(wp.x, 0, wp.z);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(CALDERON_COLOSSEUM_SPECS.mile_marker, { rig, parent: grp, group: mg, mats: colMats, zone: 'calderon', fn: 'buildCalderonColosseumAndStreets' });
+    }
   });
-  addBoxT(72.8, 12.6, 73.6, 41.6, 0, 2.75, mStone, 0.026); addBoxT(73.6, 13.0, 76.6, 41.8, 0, 1.75, mAshlar, 0.020); addBoxT(76.6, 16.8, 77.5, 41.5, 0, 1.25, mStone, 0.018);
-  addBoxT(77.5, 18.8, 78.2, 41.3, 0, 2.35, mTrim, 0.022); addBoxT(77.4, 18.8, 78.3, 41.3, 2.35, 2.62, mIron, 0.018, grp, 'trim_parapet');
-  addBoxT(90.4, 58.4, 119.4, 59.2, 0, 2.75, mStone, 0.026); addBoxT(90.2, 55.4, 119.0, 58.4, 0, 1.75, mAshlar, 0.020); addBoxT(90.5, 54.5, 115.2, 55.4, 0, 1.25, mStone, 0.018);
-  addBoxT(90.7, 53.8, 113.2, 54.5, 0, 2.35, mTrim, 0.022); addBoxT(90.7, 53.7, 113.2, 54.6, 2.35, 2.62, mIron, 0.018, grp, 'trim_parapet');
-  buildArcPlanar(53.2, 54.2, 0, 2.72, -82.2 * d, -7.8 * d, 18, mStone, 0.026); buildArcPlanar(49.6, 53.2, 0, 1.72, -81.6 * d, -8.4 * d, 18, mAshlar, 0.020); buildArcPlanar(48.6, 49.6, 0, 1.22, -77.5 * d, -12.5 * d, 16, mStone, 0.018);
-  buildArcPlanar(47.9, 48.6, 0, 2.32, -76.0 * d, -14.0 * d, 16, mTrim, 0.022); buildArcPlanar(47.8, 48.7, 2.32, 2.59, -76.0 * d, -14.0 * d, 16, mIron, 0.018, grp, 'trim_parapet');
-  buildArcPlanar(25.2, 26.2, 0, 2.72, -73.6 * d, -16.4 * d, 14, mStone, 0.026); buildArcPlanar(26.2, 27.6, 0, 2.32, -65.0 * d, -25.0 * d, 12, mTrim, 0.022); buildArcPlanar(26.1, 27.7, 2.32, 2.59, -65.0 * d, -25.0 * d, 12, mIron, 0.018, grp, 'trim_parapet');
+  addBoxT(72.8, 12.6, 73.6, 41.6, 0, 2.75, mStone, 0.026, grp, 'wall_parapet'); addBoxT(73.6, 13.0, 76.6, 41.8, 0, 1.75, mAshlar, 0.020, grp, 'floor_parapet'); addBoxT(76.6, 16.8, 77.5, 41.5, 0, 1.25, mStone, 0.018, grp, 'wall_parapet');
+  addBoxT(77.5, 18.8, 78.2, 41.3, 0, 2.35, mTrim, 0.022, grp, 'wall_parapet'); addBoxT(77.4, 18.8, 78.3, 41.3, 2.35, 2.62, mIron, 0.018, grp, 'trim_parapet');
+  addBoxT(90.4, 58.4, 119.4, 59.2, 0, 2.75, mStone, 0.026, grp, 'wall_parapet'); addBoxT(90.2, 55.4, 119.0, 58.4, 0, 1.75, mAshlar, 0.020, grp, 'floor_parapet'); addBoxT(90.5, 54.5, 115.2, 55.4, 0, 1.25, mStone, 0.018, grp, 'wall_parapet');
+  addBoxT(90.7, 53.8, 113.2, 54.5, 0, 2.35, mTrim, 0.022, grp, 'wall_parapet'); addBoxT(90.7, 53.7, 113.2, 54.6, 2.35, 2.62, mIron, 0.018, grp, 'trim_parapet');
+  buildArcPlanar(53.2, 54.2, 0, 2.72, -82.2 * d, -7.8 * d, 18, mStone, 0.026, grp, 'wall_parapet'); buildArcPlanar(49.6, 53.2, 0, 1.72, -81.6 * d, -8.4 * d, 18, mAshlar, 0.020, grp, 'floor_parapet'); buildArcPlanar(48.6, 49.6, 0, 1.22, -77.5 * d, -12.5 * d, 16, mStone, 0.018, grp, 'wall_parapet');
+  buildArcPlanar(47.9, 48.6, 0, 2.32, -76.0 * d, -14.0 * d, 16, mTrim, 0.022, grp, 'wall_parapet'); buildArcPlanar(47.8, 48.7, 2.32, 2.59, -76.0 * d, -14.0 * d, 16, mIron, 0.018, grp, 'trim_parapet');
+  buildArcPlanar(25.2, 26.2, 0, 2.72, -73.6 * d, -16.4 * d, 14, mStone, 0.026, grp, 'wall_parapet'); buildArcPlanar(26.2, 27.6, 0, 2.32, -65.0 * d, -25.0 * d, 12, mTrim, 0.022, grp, 'wall_parapet'); buildArcPlanar(26.1, 27.7, 2.32, 2.59, -65.0 * d, -25.0 * d, 12, mIron, 0.018, grp, 'trim_parapet');
   for (let deg = -82.2; deg <= -7.8; deg += 2.2) caldOuterWalls.push({ gx: cx + Math.cos(deg * d) * 53.7, gy: cy + Math.sin(deg * d) * 53.7, r: 0.85 });
   for (let deg = -73.6; deg <= -16.4; deg += 2.6) caldOuterWalls.push({ gx: cx + Math.cos(deg * d) * 25.7, gy: cy + Math.sin(deg * d) * 25.7, r: 0.80 });
   mod._calderonOuterWalls = caldOuterWalls;
@@ -1110,24 +1132,18 @@ function buildCalderonColosseumAndStreets(mod, api, rig, mkM) {
   });
   // Gladiator weapon racks tucked flush against Colosseum parapet walls
   [[79.5, 29.5, Math.PI * 0.5], [102.5, 52.5, 0]].forEach(([rx, ry, rotR]) => {
-    const wp = api.tileToWorld(rx, ry), rk = new THREE.Group(); rk.position.set(wp.x, 0, wp.z); rk.rotation.y = rotR; rk.userData._rsOwner = 'calderon:colosseum_weapon_rack';
-    rig.addG(rk, new THREE.BoxGeometry(2.1, 0.24, 0.72), mStone, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.024);
-    [-0.82, 0.82].forEach((px) => rig.addG(rk, new THREE.BoxGeometry(0.14, 1.65, 0.16), mIron, px, 0.92, -0.10, -0.06, 0, 0, 1, 1, 1, 0.020));
-    rig.addG(rk, new THREE.BoxGeometry(1.92, 0.12, 0.14), mWood, 0, 1.38, -0.10, 0, 0, 0, 1, 1, 1, 0.018);
-    [-0.45, 0, 0.45].forEach((sx, si) => {
-      rig.addG(rk, new THREE.BoxGeometry(0.12, 1.05, 0.06), si === 1 ? mGold : mAshlar, sx, 0.92, 0.06, 0.10, 0, 0, 1, 1, 1, 0.018);
-      rig.addG(rk, new THREE.BoxGeometry(0.32, 0.07, 0.09), mIron, sx, 0.52, 0.10, 0.10, 0, 0, 1, 1, 1, 0.016);
-    });
-    if (window.RS25D_BLUEPRINT_BUILDERS) window.RS25D_BLUEPRINT_BUILDERS.tagRole(rk, 'trim_weapon_rack');
-    grp.add(rk);
+    const wp = api.tileToWorld(rx, ry), rk = new THREE.Group(); rk.position.set(wp.x, 0, wp.z); rk.rotation.y = rotR;
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(CALDERON_COLOSSEUM_SPECS.colosseum_weapon_rack, { rig, parent: grp, group: rk, mats: colMats, zone: 'calderon', fn: 'buildCalderonColosseumAndStreets' });
+    }
   });
-  addBoxT(75.0, 49.8, 78.2, 52.8, 0, 0.22, mAshlar, 0.016);
-  for (let s = 0; s < 8; s++) { const yT = ((s + 1) / 8) * 1.75; addBoxT(73.8, 10.6 + s * 0.42, 76.4, 11.02 + s * 0.42, 0, yT, mTrim, 0.014); addBoxT(121.4 - (s + 1) * 0.42, 55.6, 121.82 - (s + 1) * 0.42, 58.2, 0, yT, mTrim, 0.014); }
+  addBoxT(75.0, 49.8, 78.2, 52.8, 0, 0.22, mAshlar, 0.016, grp, 'floor_plaza');
+  for (let s = 0; s < 8; s++) { const yT = ((s + 1) / 8) * 1.75; addBoxT(73.8, 10.6 + s * 0.42, 76.4, 11.02 + s * 0.42, 0, yT, mTrim, 0.014, grp, 'trim_stairs'); addBoxT(121.4 - (s + 1) * 0.42, 55.6, 121.82 - (s + 1) * 0.42, 58.2, 0, yT, mTrim, 0.014, grp, 'trim_stairs'); }
   // Borderlands comic-ink trim bands & lived-in plaza supply caches outside clear lanes
-  addBoxT(62.35, 44.5, 62.80, 56.0, 0.21, 0.25, mGold, 0.016);
-  addBoxT(62.35, 76.0, 62.80, 87.5, 0.21, 0.25, mGold, 0.016);
-  addBoxT(69.20, 44.5, 69.65, 56.0, 0.21, 0.25, mGold, 0.016);
-  addBoxT(69.20, 76.0, 69.65, 87.5, 0.21, 0.25, mGold, 0.016);
+  addBoxT(62.35, 44.5, 62.80, 56.0, 0.21, 0.25, mGold, 0.016, grp, 'trim_band');
+  addBoxT(62.35, 76.0, 62.80, 87.5, 0.21, 0.25, mGold, 0.016, grp, 'trim_band');
+  addBoxT(69.20, 44.5, 69.65, 56.0, 0.21, 0.25, mGold, 0.016, grp, 'trim_band');
+  addBoxT(69.20, 76.0, 69.65, 87.5, 0.21, 0.25, mGold, 0.016, grp, 'trim_band');
   // Single-source-of-truth: window.CALDERON_CAPITAL_LAYOUT is canonically authored in engine_core.js (schemaVersion: 2).
   mod._calderonSectorHelpers = { buildArcPlanar, addTower, addBoxT }; if (typeof buildCalderonBazaarAndCityBlocks === 'function') buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM);
   const sectorRoofFor = (gx, gy, elevY = 0) => {
@@ -1231,17 +1247,19 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
   const mBeam = mkM(0x362418, { map: mod.dockTex, crease: 0.66 }), mWood = mkM(0x62422a, { map: mod.dockTex, crease: 0.60 }), mParlor = mkM(0x522a2a, { map: mod.dockTex, crease: 0.56 }), mCrate = mkM(0x7c5a3a, { map: mod.dockTex, crease: 0.60 });
   const mIron = mkM(0x1c1a24, { crease: 0.66 }), mObs = mkM(0x221b2c, { map: api.stoneTexList[2], crease: 0.68 }), mGold = mkM(0xb0802e, { map: api.stoneTexList[1], crease: 0.60 }), mIvory = mkM(0xb2a696, { map: api.stoneTexList[0], crease: 0.58 });
   const rugTex = mkArch('woven_rug', { repX: 2, repY: 6 }), feltTex = mkArch('felt_cloth', { repX: 4, repY: 4 });
-  const mRugRoyal = mkM(0x28457a, { map: rugTex, crease: 0.52 }), mRugCrim = mkM(0x6e1f2c, { map: rugTex, crease: 0.52 }), mRugRose = mkM(0x7a2744, { map: rugTex, crease: 0.52 }), mRugFelt = mkM(0x1d5234, { map: feltTex, crease: 0.54 });
+  const mRugRoyal = mkM(0x28457a, { map: rugTex, crease: 0.52, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), mRugCrim = mkM(0x6e1f2c, { map: rugTex, crease: 0.52, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), mRugRose = mkM(0x7a2744, { map: rugTex, crease: 0.52, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), mRugFelt = mkM(0x1d5234, { map: feltTex, crease: 0.54, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mWin = mkM(0xffe082, { rough: 0.96, metal: 0.0, crease: 0.32 }), mLava = mkM(0xff4d2e, { rough: 0.96, metal: 0.0, crease: 0.36 }), mSewer = mkM(0x84cc16, { rough: 0.96, metal: 0.0, crease: 0.36 }), mCyan = mkM(0x67e8f9, { rough: 0.96, metal: 0.0, crease: 0.34 }), mRuby = mkM(0xfb7185, { rough: 0.96, metal: 0.0, crease: 0.34 }), mViolet = mkM(0xc084fc, { rough: 0.96, metal: 0.0, crease: 0.34 });
-  const geP = api.tileToWorld(66.0, 66.0), geG = new THREE.Group(); geG.position.set(geP.x, 0.46, geP.z); geG.userData._rsOwner = 'calderon:grand_exchange';
+  const geP = api.tileToWorld(66.0, 66.0), geG = new THREE.Group(); geG.position.set(geP.x, 0.46, geP.z); geG.userData.role = 'trim_landmark'; geG.userData._rsOwner = 'calderon:grand_exchange';
   rig.addG(geG, new THREE.CylinderGeometry(4.35, 4.65, 0.24, 6), mIron, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.022);
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, rx = Math.cos(a) * 3.4, rz = Math.sin(a) * 3.4; rig.addG(geG, new THREE.CylinderGeometry(0.24, 0.30, 3.1, 7), mAshlar, rx, 1.55, rz, 0, 0, 0, 1, 1, 1, 0.024); rig.addG(geG, new THREE.BoxGeometry(0.76, 0.28, 0.76), mIron, rx, 3.15, rz, 0, 0, 0, 1, 1, 1, 0.020); }
-  rig.addG(geG, new THREE.CylinderGeometry(4.15, 4.35, 0.40, 6), mIron, 0, 3.44, 0, 0, 0, 0, 1, 1, 1, 0.026); rig.addG(geG, new THREE.ConeGeometry(4.40, 2.02, 6), roofMats.slate, 0, 4.60, 0, 0, 0, 0, 1, 1, 1, 0.028);
+  const mGeRoof = mkM(0x465268, { rough: 0.96, metal: 0.0, crease: 0.58 });
+  rig.addG(geG, new THREE.CylinderGeometry(4.15, 4.35, 0.40, 6), mIron, 0, 3.44, 0, 0, 0, 0, 1, 1, 1, 0.026); rig.addG(geG, new THREE.ConeGeometry(4.40, 2.02, 6), mGeRoof, 0, 4.60, 0, 0, 0, 0, 1, 1, 1, 0.028);
+  rig.addG(geG, new THREE.CylinderGeometry(0.18, 0.88, 0.24, 6), mIron, 0, 5.56, 0, 0, 0, 0, 1, 1, 1, 0.020);
   const geFinIdx = geG.children.length;
   rig.addG(geG, new THREE.OctahedronGeometry(0.48, 0), mGold, 0, 5.92, 0, 0, 0, 0, 1, 1.38, 1, 0.022);
   for (let c = geFinIdx; c < geG.children.length; c++) if (geG.children[c] && geG.children[c].userData) geG.children[c].userData.role = 'trim_finial';
   rig.addG(geG, new THREE.CylinderGeometry(1.48, 1.68, 0.94, 7), mStone, 0, 0.47, 0, 0, 0, 0, 1, 1, 1, 0.024); rig.addG(geG, new THREE.CylinderGeometry(1.62, 1.62, 0.16, 7), mIron, 0, 0.98, 0, 0, 0, 0, 1, 1, 1, 0.020); rig.addG(geG, new THREE.TorusGeometry(1.78, 0.07, 6, 14), mGold, 0, 0.20, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.014); grp.add(geG);
-  const bkP = api.tileToWorld(75.2, 62.2), bkG = new THREE.Group(); bkG.position.set(bkP.x, 0, bkP.z); bkG.rotation.y = -0.35; bkG.userData._rsOwner = 'calderon:bank';
+  const bkP = api.tileToWorld(75.2, 62.2), bkG = new THREE.Group(); bkG.position.set(bkP.x, 0, bkP.z); bkG.rotation.y = -0.35; bkG.userData.role = 'building_bank'; bkG.userData._rsOwner = 'calderon:bank';
   rig.addG(bkG, new THREE.BoxGeometry(3.8, 0.22, 2.5), mIron, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.020); rig.addG(bkG, new THREE.BoxGeometry(3.4, 1.14, 1.05), mAshlar, 0, 0.68, 0.35, 0, 0, 0, 1, 1, 1, 0.020);
   for (let b = -1.2; b <= 1.25; b += 0.6) rig.addG(bkG, new THREE.CylinderGeometry(0.045, 0.045, 1.15, 6), mGold, b, 1.82, 0.35, 0, 0, 0, 1, 1, 1, 0.010);
   rig.addG(bkG, new THREE.BoxGeometry(3.9, 0.28, 2.7), roofMats.slate, 0, 2.52, 0, 0.08, 0, 0, 1, 1, 1, 0.022);
@@ -1250,7 +1268,7 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
   for (let c = bkMedIdx; c < bkG.children.length; c++) if (bkG.children[c] && bkG.children[c].userData) bkG.children[c].userData.role = 'trim_medallion';
   grp.add(bkG);
   [[57.2, 59.5, 0.55, 'emerald', 'potion'], [60.2, 56.8, 0.25, 'emerald', 'herb'], [71.2, 56.6, -0.25, 'crimson', 'weapon'], [57.2, 72.5, 2.55, 'amber', 'bread'], [59.0, 74.8, 2.85, 'amber', 'cask'], [73.2, 74.8, -2.85, 'royal', 'silk'], [74.8, 72.5, -2.55, 'royal', 'curio']].forEach(([sx, sy, rot, awnKey, goods]) => {
-    const wp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(wp.x, 0, wp.z); sg.rotation.y = rot; sg.userData._rsOwner = 'calderon:stall:' + goods;
+    const wp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(wp.x, 0, wp.z); sg.rotation.y = rot; sg.userData.role = 'prop_stall'; sg.userData._rsOwner = 'calderon:stall:' + goods;
     rig.addG(sg, new THREE.BoxGeometry(3.4, 0.14, 2.3), mStone, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(sg, new THREE.BoxGeometry(3.1, 0.98, 1.15), mWood, 0, 0.56, 0.35, 0, 0, 0, 1, 1, 1, 0.020); rig.addG(sg, new THREE.BoxGeometry(3.26, 0.12, 1.32), mCrate, 0, 1.08, 0.35, 0, 0, 0, 1, 1, 1, 0.016);
     [[-1.42, -0.85], [1.42, -0.85], [-1.42, 0.85], [1.42, 0.85]].forEach(([px, pz]) => rig.addG(sg, new THREE.CylinderGeometry(0.09, 0.10, 2.45, 6), mBeam, px, 1.28, pz, 0, 0, 0, 1, 1, 1, 0.014));
     rig.addG(sg, new THREE.BoxGeometry(3.55, 0.24, 2.45), awnMats[awnKey], 0, 2.48, 0.05, 0.16, 0, 0, 1, 1, 1, 0.026);
@@ -1280,7 +1298,7 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25; rig.addG(tsG, new THREE.BoxGeometry(0.58, 2.35, 0.58), mIron, Math.cos(a) * 2.35, 1.22, Math.sin(a) * 2.35, -Math.sin(a) * 0.18, 0, Math.cos(a) * 0.18, 1, 1, 1, 0.020); }
   rig.addG(tsG, new THREE.OctahedronGeometry(0.62, 0), mLava, 0, 2.15, 0, 0, 0.4, 0, 0.85, 1.55, 0.85, 0.020); grp.add(tsG);
   [[62.6, 69.8], [69.4, 69.8], [63.6, 78.6], [68.4, 78.6], [62.6, 62.2], [69.4, 62.2]].forEach(([lx, ly]) => {
-    const lp = api.tileToWorld(lx, ly), lg = new THREE.Group(); lg.position.set(lp.x, 0, lp.z); lg.userData._rsOwner = 'calderon:lamp';
+    const lp = api.tileToWorld(lx, ly), lg = new THREE.Group(); lg.position.set(lp.x, 0, lp.z); lg.userData.role = 'trim_lamp'; lg.userData._rsOwner = 'calderon:lamp';
     rig.addG(lg, new THREE.CylinderGeometry(0.28, 0.36, 0.34, 6), mStone, 0, 0.17, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(lg, new THREE.CylinderGeometry(0.08, 0.11, 2.55, 6), mIron, 0, 1.56, 0, 0, 0, 0, 1, 1, 1, 0.014);
     rig.addG(lg, new THREE.BoxGeometry(0.42, 0.50, 0.42), mWin, 0, 2.98, 0, 0, 0.4, 0, 1, 1, 1, 0.012);
@@ -1289,7 +1307,7 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
     grp.add(lg);
   });
   [[61.2, 68.2, 0.45, mRugCrim], [70.8, 68.2, -0.45, mRugCrim], [61.2, 63.8, -0.45, mRugRoyal], [70.8, 63.8, 0.45, mRugRoyal]].forEach(([bx, by, rotB, bMat]) => {
-    const bp = api.tileToWorld(bx, by), bg = new THREE.Group(); bg.position.set(bp.x, 0, bp.z); bg.rotation.y = rotB; bg.userData._rsOwner = 'calderon:banner';
+    const bp = api.tileToWorld(bx, by), bg = new THREE.Group(); bg.position.set(bp.x, 0, bp.z); bg.rotation.y = rotB; bg.userData.role = 'trim_banner'; bg.userData._rsOwner = 'calderon:banner';
     rig.addG(bg, new THREE.BoxGeometry(0.68, 0.32, 0.68), mStone, 0, 0.16, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(bg, new THREE.CylinderGeometry(0.075, 0.095, 3.65, 6), mIron, 0, 2.02, 0, 0, 0, 0, 1, 1, 1, 0.014);
     rig.addG(bg, new THREE.BoxGeometry(1.18, 0.10, 0.10), mGold, 0, 3.55, 0.08, 0, 0, 0, 1, 1, 1, 0.012);
@@ -1365,16 +1383,7 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
       if (isCit) {
         pushQUp(rPos, rUv, rIdx, ptQ(rmA - 0.35, a, wH + 0.34), ptQ(rmB - 0.35, b, wH + 0.34), ptQ(rOut + 0.35, b, wH + 0.34), ptQ(rOut + 0.35, a, wH + 0.34));
       } else if (isBas) {
-        const inA = rmA + (rOut - rmA) * 0.28, inB = rmB + (rOut - rmB) * 0.28;
-        const outA = rmA + (rOut - rmA) * 0.72, outB = rmB + (rOut - rmB) * 0.72;
-        pushQUp(rPos, rUv, rIdx, ptQ(rmA - 0.35, a, wH + 0.28), ptQ(rmB - 0.35, b, wH + 0.28), ptQ(inB, b, wH + 1.05), ptQ(inA, a, wH + 1.05));
-        pushQUp(nPos, nUv, nIdx, ptQ(inA, a, wH + 2.55), ptQ(inB, b, wH + 2.55), ptQ(mdB, b, wH + rH + 1.65), ptQ(mdA, a, wH + rH + 1.65));
-        pushQUp(nPos, nUv, nIdx, ptQ(mdA, a, wH + rH + 1.65), ptQ(mdB, b, wH + rH + 1.65), ptQ(outB, b, wH + 2.55), ptQ(outA, a, wH + 2.55));
-        pushQUp(rPos, rUv, rIdx, ptQ(outA, a, wH + 1.05), ptQ(outB, b, wH + 1.05), ptQ(rOut + 0.35, b, wH + 0.28), ptQ(rOut + 0.35, a, wH + 0.28));
-        pushQUp(rPos, rUv, rIdx, ptQ(inA, a, wH + 1.05), ptQ(inB, b, wH + 1.05), ptQ(inB, b, wH + 2.55), ptQ(inA, a, wH + 2.55));
-        pushQUp(rPos, rUv, rIdx, ptQ(outA, a, wH + 2.55), ptQ(outB, b, wH + 2.55), ptQ(outB, b, wH + 1.05), ptQ(outA, a, wH + 1.05));
-        const P0 = ptQ(mdA, a, wH + rH + 1.72), P1 = ptQ(mdB, b, wH + rH + 1.72), dxR = P1[0] - P0[0], dzR = P1[2] - P0[2];
-        rig.addG(roofG, new THREE.BoxGeometry(0.46, 0.38, Math.hypot(dxR, dzR) + 0.22), mGold, (P0[0] + P1[0]) * 0.5, wH + rH + 1.72, (P0[2] + P1[2]) * 0.5, 0, Math.atan2(dxR, dzR), 0, 1, 1, 1, 0.018);
+        pushQUp(rPos, rUv, rIdx, ptQ(rmA - 0.35, a, wH + 0.34), ptQ(rmB - 0.35, b, wH + 0.34), ptQ(rOut + 0.35, b, wH + 0.34), ptQ(rOut + 0.35, a, wH + 0.34));
       } else {
         const ov = isLdg ? 1.15 : 0.45, pk = isLdg ? (rH + 1.25) : rH;
         pushQUp(rPos, rUv, rIdx, ptQ(rmA - ov, a, wH + 0.14), ptQ(rmB - ov, b, wH + 0.14), ptQ(mdB, b, wH + pk + 0.22), ptQ(mdA, a, wH + pk + 0.22));
@@ -1544,19 +1553,11 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
       });
       if (bbC) bbC.tagRole(kpG, 'trim_keep');
       roofG.add(kpG);
-      // Continuous stone parapet rim walls + crenellated merlons ringing the Citadel rampart deck
+      // Continuous stone parapet rim walls ringing the Citadel rampart deck
       const parG = new THREE.Group();
       arcSeg(53.2, 54.2, wH + 0.30, wH + 1.12, 7.8, 82.2, 18, mStone, parG);
       arcSeg(25.1, 26.0, wH + 0.30, wH + 1.12, 15.5, 34.0, 8, mStone, parG);
       arcSeg(25.1, 26.0, wH + 0.30, wH + 1.12, 56.0, 74.5, 8, mStone, parG);
-      for (let dg = 12; dg <= 78; dg += 6) {
-        const pOut = api.tileToWorld(cx + Math.cos(dg * d) * 53.7, cy + Math.sin(dg * d) * 53.7);
-        rig.addG(parG, new THREE.BoxGeometry(1.55, 0.95, 1.55), mAshlar, pOut.x, wH + 1.52, pOut.z, 0, dg * d, 0, 1, 1, 1, 0.016);
-        if (dg < 32 || dg > 58) {
-          const pIn = api.tileToWorld(cx + Math.cos(dg * d) * 25.55, cy + Math.sin(dg * d) * 25.55);
-          rig.addG(parG, new THREE.BoxGeometry(1.35, 0.95, 1.35), mAshlar, pIn.x, wH + 1.52, pIn.z, 0, dg * d, 0, 1, 1, 1, 0.016);
-        }
-      }
       if (bbC) bbC.tagRole(parG, 'trim_parapet');
       roofG.add(parG);
       // Twin-tower fortified portcullis gatehouse joined by a crenellated stone lintel bridge
@@ -1578,29 +1579,46 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
     mod._calderonSectorRoofs.push({ roofG, sx: qx, sy: qy });
   };
   [[-1, -1, { wH: 5.05, rH: 3.30, wallM: mPale, floorM: mAshlar, trimM: mStone, roofM: roofMats.slate, rugM: mRugRoyal, glowM: mCyan }], [-1, 1, { wH: 4.45, rH: 2.85, wallM: mTimber, floorM: mWood, trimM: mStone, roofM: roofMats.terra, rugM: mRugCrim, glowM: mWin }], [1, 1, { wH: 4.95, rH: 2.65, wallM: mStone, floorM: mAshlar, trimM: mObs, roofM: roofMats.slate, rugM: mRugRoyal, glowM: mCyan }]].forEach(([qx, qy, s]) => buildSectorHall(qx, qy, s));
+  const bazMats = { mIron, mIvory, mGold, mCyan, mWin, mWood, mBeam };
+  const CALDERON_BAZAAR_SPECS = {
+    basilica_altar: { id: 'basilica_altar', role: 'trim_altar', owner: 'calderon:basilica_altar', parts: [
+      { geo: 'box', args: [8.85, 0.34, 5.25], mat: 'mIron', pos: [0, 0.17, 0], outline: 0.026 },
+      { geo: 'box', args: [8.4, 0.26, 4.8], mat: 'mIvory', pos: [0, 0.36, 0], outline: 0.022 },
+      { geo: 'box', args: [4.2, 1.18, 1.65], mat: 'mIvory', pos: [0, 1.04, -0.6], outline: 0.024 },
+      { geo: 'box', args: [4.45, 0.20, 1.85], mat: 'mGold', pos: [0, 1.70, -0.6], outline: 0.024 },
+      { geo: 'oct', args: [0.58, 0], mat: 'mCyan', pos: [0, 2.60, -0.6], scale: [1, 1.45, 1], outline: 0.022 },
+      { geo: 'cyl', args: [0.32, 0.42, 0.92, 8], mat: 'mIron', pos: [-3.25, 0.88, -0.45], outline: 0.022 },
+      { geo: 'cyl', args: [0.40, 0.34, 0.18, 8], mat: 'mGold', pos: [-3.25, 1.38, -0.45], outline: 0.018 },
+      { geo: 'cone', args: [0.24, 0.48, 6], mat: 'mWin', pos: [-3.25, 1.68, -0.45], outline: 0.016 },
+      { geo: 'cyl', args: [0.32, 0.42, 0.92, 8], mat: 'mIron', pos: [3.25, 0.88, -0.45], outline: 0.022 },
+      { geo: 'cyl', args: [0.40, 0.34, 0.18, 8], mat: 'mGold', pos: [3.25, 1.38, -0.45], outline: 0.018 },
+      { geo: 'cone', args: [0.24, 0.48, 6], mat: 'mWin', pos: [3.25, 1.68, -0.45], outline: 0.016 },
+      { geo: 'box', args: [1.42, 0.12, 0.22], mat: 'mGold', pos: [-2.6, 0.56, 1.95], outline: 0.016 },
+      { geo: 'box', args: [1.42, 0.12, 0.22], mat: 'mGold', pos: [2.6, 0.56, 1.95], outline: 0.016 }
+    ] },
+    slayer_pub_bar: { id: 'slayer_pub_bar', role: 'trim_pub_bar', owner: 'calderon:slayer_pub_bar', parts: [
+      { geo: 'box', args: [11.6, 1.16, 1.35], mat: 'mWood', pos: [0, 0.58, 0], outline: 0.022 },
+      { geo: 'box', args: [11.9, 0.16, 1.55], mat: 'mBeam', pos: [0, 1.24, 0], outline: 0.016 },
+      { geo: 'box', args: [11.4, 0.10, 0.14], mat: 'mIron', pos: [0, 0.22, 0.74], outline: 0.012 },
+      { geo: 'cyl', args: [0.64, 0.72, 1.5, 10], mat: 'mWood', pos: [-4.2, 0.72, 2.4], rot: [Math.PI * 0.5, 0, 0], outline: 0.018 },
+      { geo: 'cyl', args: [0.64, 0.72, 1.5, 10], mat: 'mWood', pos: [-1.4, 0.72, 2.4], rot: [Math.PI * 0.5, 0, 0], outline: 0.018 },
+      { geo: 'cyl', args: [0.64, 0.72, 1.5, 10], mat: 'mWood', pos: [1.4, 0.72, 2.4], rot: [Math.PI * 0.5, 0, 0], outline: 0.018 },
+      { geo: 'cyl', args: [0.64, 0.72, 1.5, 10], mat: 'mWood', pos: [4.2, 0.72, 2.4], rot: [Math.PI * 0.5, 0, 0], outline: 0.018 }
+    ] }
+  };
+  if (typeof window !== 'undefined') window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { calderon_bazaar: CALDERON_BAZAAR_SPECS });
   const altP = api.tileToWorld(37.5, 37.5), altG = new THREE.Group(); altG.position.set(altP.x, 0.18, altP.z); altG.rotation.y = Math.PI * 0.25;
-  rig.addG(altG, new THREE.BoxGeometry(8.85, 0.34, 5.25), mIron, 0, 0.17, 0, 0, 0, 0, 1, 1, 1, 0.026);
-  rig.addG(altG, new THREE.BoxGeometry(8.4, 0.26, 4.8), mIvory, 0, 0.36, 0, 0, 0, 0, 1, 1, 1, 0.022); rig.addG(altG, new THREE.BoxGeometry(4.2, 1.18, 1.65), mIvory, 0, 1.04, -0.6, 0, 0, 0, 1, 1, 1, 0.024);
-  rig.addG(altG, new THREE.BoxGeometry(4.45, 0.20, 1.85), mGold, 0, 1.70, -0.6, 0, 0, 0, 1, 1, 1, 0.024); rig.addG(altG, new THREE.OctahedronGeometry(0.58, 0), mCyan, 0, 2.60, -0.6, 0, 0, 0, 1, 1.45, 1, 0.022);
-  // Twin sanctuary candelabras & warm braziers flanking the Basilica altar dais
-  [-3.25, 3.25].forEach((sx) => {
-    rig.addG(altG, new THREE.CylinderGeometry(0.32, 0.42, 0.92, 8), mIron, sx, 0.88, -0.45, 0, 0, 0, 1, 1, 1, 0.022);
-    rig.addG(altG, new THREE.CylinderGeometry(0.40, 0.34, 0.18, 8), mGold, sx, 1.38, -0.45, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(altG, new THREE.ConeGeometry(0.24, 0.48, 6), mWin, sx, 1.68, -0.45, 0, 0, 0, 1, 1, 1, 0.016);
-  });
-  [-2.6, 2.6].forEach((sx) => rig.addG(altG, new THREE.BoxGeometry(1.42, 0.12, 0.22), mGold, sx, 0.56, 1.95, 0, 0, 0, 1, 1, 1, 0.016));
-  if (typeof window !== 'undefined' && window.RS25D_BLUEPRINT_BUILDERS && window.RS25D_BLUEPRINT_BUILDERS.tagRole) window.RS25D_BLUEPRINT_BUILDERS.tagRole(altG, 'trim_altar');
-  grp.add(altG);
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+    window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(CALDERON_BAZAAR_SPECS.basilica_altar, { rig, parent: grp, group: altG, mats: bazMats, zone: 'calderon', fn: 'buildCalderonBazaarAndCityBlocks' });
+  }
   [31.5, 36.5, 41.5].forEach((rP) => [36, 54].forEach((dg) => { const wp = api.tileToWorld(cx - Math.cos(dg * d) * rP, cy - Math.sin(dg * d) * rP); rig.addG(grp, new THREE.CylinderGeometry(0.42, 0.52, 4.6, 10), mIvory, wp.x, 2.48, wp.z, 0, 0, 0, 1, 1, 1, 0.024); rig.addG(grp, new THREE.BoxGeometry(1.12, 0.24, 1.12), mIron, wp.x, 0.30, wp.z, 0, 0, 0, 1, 1, 1, 0.018); }));
   [[30.5, 27], [34.5, 27], [38.5, 27], [30.5, 63], [41.5, 68], [45.5, 66]].forEach(([rP, dg]) => { const wp = api.tileToWorld(cx - Math.cos(dg * d) * rP, cy - Math.sin(dg * d) * rP); rig.addG(grp, new THREE.BoxGeometry(3.6, 0.58, 0.85), mWood, wp.x, 0.47, wp.z, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.014); rig.addG(grp, new THREE.BoxGeometry(3.6, 0.52, 0.14), mBeam, wp.x - 0.28, 0.82, wp.z + 0.28, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.012); });
   [[46.2, 33.2], [50.8, 35.8]].forEach(([bx, by]) => { const wp = api.tileToWorld(bx, by); rig.addG(grp, new THREE.CylinderGeometry(0.40, 0.52, 0.82, 8), mIron, wp.x, 0.59, wp.z, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(grp, new THREE.OctahedronGeometry(0.30, 0), mViolet, wp.x, 1.28, wp.z, 0, 0, 0, 0.9, 1.35, 0.9, 0.012); });
   [[30.0, 29.0], [29.0, 39.0]].forEach(([lx, ly]) => { const wp = api.tileToWorld(lx, ly); rig.addG(grp, new THREE.BoxGeometry(1.15, 1.15, 0.85), mIvory, wp.x, 0.76, wp.z, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.016); rig.addG(grp, new THREE.BoxGeometry(0.82, 0.14, 0.62), mGold, wp.x, 1.40, wp.z, 0.22, Math.PI * 0.25, 0, 1, 1, 1, 0.012); });
   const pubP = api.tileToWorld(47.5, 101.8), pubG = new THREE.Group(); pubG.position.set(pubP.x, 0.18, pubP.z);
-  rig.addG(pubG, new THREE.BoxGeometry(11.6, 1.16, 1.35), mWood, 0, 0.58, 0, 0, 0, 0, 1, 1, 1, 0.022); rig.addG(pubG, new THREE.BoxGeometry(11.9, 0.16, 1.55), mBeam, 0, 1.24, 0, 0, 0, 0, 1, 1, 1, 0.016);
-  rig.addG(pubG, new THREE.BoxGeometry(11.4, 0.10, 0.14), mIron, 0, 0.22, 0.74, 0, 0, 0, 1, 1, 1, 0.012);
-  [-4.2, -1.4, 1.4, 4.2].forEach((bx) => rig.addG(pubG, new THREE.CylinderGeometry(0.64, 0.72, 1.5, 10), mWood, bx, 0.72, 2.4, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.018));
-  if (typeof window !== 'undefined' && window.RS25D_BLUEPRINT_BUILDERS && window.RS25D_BLUEPRINT_BUILDERS.tagRole) window.RS25D_BLUEPRINT_BUILDERS.tagRole(pubG, 'trim_pub_bar');
-  grp.add(pubG);
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+    window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(CALDERON_BAZAAR_SPECS.slayer_pub_bar, { rig, parent: grp, group: pubG, mats: bazMats, zone: 'calderon', fn: 'buildCalderonBazaarAndCityBlocks' });
+  }
   const hrtP = api.tileToWorld(39.5, 75.6); rig.addG(grp, new THREE.BoxGeometry(4.4, 3.1, 1.25), mStone, hrtP.x, 1.73, hrtP.z, 0, 0, 0, 1, 1, 1, 0.024); const hrtTrimIdx = grp.children.length; rig.addG(grp, new THREE.BoxGeometry(4.7, 0.22, 1.42), mIron, hrtP.x, 3.36, hrtP.z, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(grp, new THREE.BoxGeometry(2.2, 1.3, 0.55), mIron, hrtP.x, 0.84, hrtP.z + 0.48, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(grp, new THREE.ConeGeometry(0.65, 1.15, 7), mLava, hrtP.x, 0.92, hrtP.z + 0.58, 0, 0, 0, 1.2, 1, 0.8, 0.012);
   for (let c = hrtTrimIdx; c < grp.children.length; c++) if (grp.children[c] && grp.children[c].userData) grp.children[c].userData.role = 'trim_hearth';
   const brdP = api.tileToWorld(57.45, 92.5); const brdIdx = grp.children.length; rig.addG(grp, new THREE.BoxGeometry(2.6, 1.95, 0.22), mWood, brdP.x, 1.86, brdP.z, 0, -Math.PI * 0.5, 0, 1, 1, 1, 0.016); rig.addG(grp, new THREE.BoxGeometry(2.85, 0.22, 0.30), mBeam, brdP.x, 2.86, brdP.z, 0, -Math.PI * 0.5, 0, 1, 1, 1, 0.014);
@@ -1634,8 +1652,8 @@ function buildCalderonBazaarAndCityBlocks(mod, api, rig, mkM) {
   rig.addG(thrG, new THREE.BoxGeometry(9.2, 0.42, 5.8), mStone, 0, 0.21, 0, 0, 0, 0, 1, 1, 1, 0.026);
   rig.addG(thrG, new THREE.BoxGeometry(6.8, 0.36, 4.0), mAshlar, 0, 0.60, -0.35, 0, 0, 0, 1, 1, 1, 0.022);
   // Royal dais carpet runner with gilded edge trim
-  rig.addG(thrG, new THREE.BoxGeometry(2.75, 0.06, 3.45), mRugRoyal, 0, 0.45, 1.45, 0, 0, 0, 1, 1, 1, 0.014);
-  rig.addG(thrG, new THREE.BoxGeometry(2.92, 0.04, 0.18), mGold, 0, 0.46, 3.08, 0, 0, 0, 1, 1, 1, 0.012);
+  rig.addG(thrG, new THREE.BoxGeometry(2.75, 0.06, 3.45), mRugRoyal, 0, 0.465, 1.45, 0, 0, 0, 1, 1, 1, 0.014);
+  rig.addG(thrG, new THREE.BoxGeometry(2.92, 0.04, 0.18), mGold, 0, 0.48, 3.08, 0, 0, 0, 1, 1, 1, 0.012);
   // Sovereign throne seat, backrest, velvet cushions, armrests & crown crest
   rig.addG(thrG, new THREE.BoxGeometry(2.35, 0.72, 1.45), mObs, 0, 1.14, -0.32, 0, 0, 0, 1, 1, 1, 0.024);
   const thrTrimIdx = thrG.children.length;
@@ -1778,24 +1796,45 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
   const rfSlate = mkM(0x98a2b2, { map: mkA('shingles', { colA: '#303a4a', colB: '#222a38' }), crease: 0.62 }); const rfTerra = mkM(0xb49286, { map: mkA('shingles', { colA: '#6c3224', colB: '#52241a' }), crease: 0.62 });
   const rfMoss = mkM(0x9ca894, { map: mkA('shingles', { colA: '#364d2c', colB: '#26381f' }), crease: 0.62 });
   const glWarm = mkM(0xffe07d, { rough: 0.96, metal: 0.0, crease: 0.32 }), glFire = mkM(0xff6e24, { rough: 0.96, metal: 0.0, crease: 0.36 }), glEm = mkM(0x4ade80, { rough: 0.96, metal: 0.0, crease: 0.34 }), glRuby = mkM(0xfb7185, { rough: 0.96, metal: 0.0, crease: 0.34 });
-  const addLamp = (gx, gy, glM) => { const wp = api.tileToWorld(gx, gy), lg = new THREE.Group(); lg.position.set(wp.x, 0, wp.z);
-    rig.addG(lg, new THREE.CylinderGeometry(0.22, 0.30, 0.28, 6), mIron, 0, 0.14, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(lg, new THREE.CylinderGeometry(0.10, 0.16, 2.75, 6), mIron, 0, 1.38, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(lg, new THREE.BoxGeometry(0.48, 0.08, 0.48), mIron, 0, 2.52, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(lg, new THREE.BoxGeometry(0.38, 0.48, 0.38), glM, 0, 2.78, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(lg, new THREE.ConeGeometry(0.36, 0.30, 4), mIron, 0, 3.14, 0, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.016); sGrp.add(lg); }; const addStall = (gx, gy, rotY, clothM) => { if (!isFootprintFree(gx, gy, 1.8, 1.2)) return;
-    const wp = api.tileToWorld(gx, gy), st = new THREE.Group(); st.position.set(wp.x, 0, wp.z); st.rotation.y = rotY; rig.addG(st, new THREE.BoxGeometry(2.64, 0.88, 1.38), mWood, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    rig.addG(st, new THREE.BoxGeometry(2.72, 0.12, 1.44), mIron, 0, 0.86, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    [[-1.15, -0.55], [1.15, -0.55], [-1.15, 0.55], [1.15, 0.55]].forEach(([px, pz]) => rig.addG(st, new THREE.CylinderGeometry(0.075, 0.085, 2.25, 6), mBeam, px, 1.12, pz, 0, 0, 0, 1, 1, 1, 0.016));
-    rig.addG(st, new THREE.BoxGeometry(2.94, 0.20, 1.78), clothM, 0, 2.26, 0.06, 0.16, 0, 0, 1, 1, 1, 0.024); rig.addG(st, new THREE.BoxGeometry(0.62, 0.42, 0.52), mCrate, -0.55, 1.08, 0, 0, 0.12, 0, 1, 1, 1, 0.020);
-    rig.addG(st, new THREE.CylinderGeometry(0.28, 0.32, 0.58, 7), mBark, 0.65, 1.15, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    // Stall-anchored ground cargo crate & iron-hooped barrel tucked flush beside Reach stalls
-    rig.addG(st, new THREE.BoxGeometry(0.76, 0.56, 0.66), mCrate, 1.76, 0.28, -0.22, 0, 0.08, 0, 1, 1, 1, 0.024);
-    rig.addG(st, new THREE.BoxGeometry(0.80, 0.08, 0.70), mIron, 1.76, 0.52, -0.22, 0, 0.08, 0, 1, 1, 1, 0.018);
-    rig.addG(st, new THREE.CylinderGeometry(0.30, 0.34, 0.72, 8), mBark, -1.72, 0.36, -0.18, 0, 0, 0, 1, 1, 1, 0.022);
-    rig.addG(st, new THREE.TorusGeometry(0.31, 0.03, 5, 10), mIron, -1.72, 0.54, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(st, new THREE.TorusGeometry(0.33, 0.03, 5, 10), mIron, -1.72, 0.16, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.014);
-    sGrp.add(st); }; const syncCol = (mId, tag, houses, props) => {
+  const REACH_TOWN_SPECS = {
+    reach_lamp: { id: 'reach_lamp', role: 'trim_lamp', owner: 'reach:lamp', parts: [
+      { geo: 'cyl', args: [0.22, 0.30, 0.28, 6], mat: 'mIron', pos: [0, 0.14, 0], outline: 0.018 },
+      { geo: 'cyl', args: [0.10, 0.16, 2.75, 6], mat: 'mIron', pos: [0, 1.38, 0], outline: 0.018 },
+      { geo: 'box', args: [0.48, 0.08, 0.48], mat: 'mIron', pos: [0, 2.52, 0], outline: 0.012 },
+      { geo: 'box', args: [0.38, 0.48, 0.38], mat: 'glM', pos: [0, 2.78, 0], outline: 0.016 },
+      { geo: 'cone', args: [0.36, 0.30, 4], mat: 'mIron', pos: [0, 3.14, 0], rot: [0, Math.PI * 0.25, 0], outline: 0.016 }
+    ] },
+    reach_stall: { id: 'reach_stall', role: 'prop_stall', owner: 'reach:stall', parts: [
+      { geo: 'box', args: [2.64, 0.88, 1.38], mat: 'mWood', pos: [0, 0.44, 0], outline: 0.022 },
+      { geo: 'box', args: [2.72, 0.12, 1.44], mat: 'mIron', pos: [0, 0.86, 0], outline: 0.016 },
+      { geo: 'cyl', args: [0.075, 0.085, 2.25, 6], mat: 'mBeam', pos: [-1.15, 1.12, -0.55], outline: 0.016 },
+      { geo: 'cyl', args: [0.075, 0.085, 2.25, 6], mat: 'mBeam', pos: [1.15, 1.12, -0.55], outline: 0.016 },
+      { geo: 'cyl', args: [0.075, 0.085, 2.25, 6], mat: 'mBeam', pos: [-1.15, 1.12, 0.55], outline: 0.016 },
+      { geo: 'cyl', args: [0.075, 0.085, 2.25, 6], mat: 'mBeam', pos: [1.15, 1.12, 0.55], outline: 0.016 },
+      { geo: 'box', args: [2.94, 0.20, 1.78], mat: 'clothM', pos: [0, 2.26, 0.06], rot: [0.16, 0, 0], outline: 0.024 },
+      { geo: 'box', args: [0.62, 0.42, 0.52], mat: 'mCrate', pos: [-0.55, 1.08, 0], rot: [0, 0.12, 0], outline: 0.020 },
+      { geo: 'cyl', args: [0.28, 0.32, 0.58, 7], mat: 'mBark', pos: [0.65, 1.15, 0], outline: 0.020 },
+      { geo: 'box', args: [0.76, 0.56, 0.66], mat: 'mCrate', pos: [1.76, 0.28, -0.22], rot: [0, 0.08, 0], outline: 0.024 },
+      { geo: 'box', args: [0.80, 0.08, 0.70], mat: 'mIron', pos: [1.76, 0.52, -0.22], rot: [0, 0.08, 0], outline: 0.018 },
+      { geo: 'cyl', args: [0.30, 0.34, 0.72, 8], mat: 'mBark', pos: [-1.72, 0.36, -0.18], outline: 0.022 },
+      { geo: 'torus', args: [0.31, 0.03, 5, 10], mat: 'mIron', pos: [-1.72, 0.54, -0.18], rot: [Math.PI * 0.5, 0, 0], outline: 0.014 },
+      { geo: 'torus', args: [0.33, 0.03, 5, 10], mat: 'mIron', pos: [-1.72, 0.16, -0.18], rot: [Math.PI * 0.5, 0, 0], outline: 0.014 }
+    ] }
+  };
+  if (typeof window !== 'undefined') window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { reach_town: REACH_TOWN_SPECS });
+  const addLamp = (gx, gy, glM) => {
+    const wp = api.tileToWorld(gx, gy), lg = new THREE.Group(); lg.position.set(wp.x, 0, wp.z);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(REACH_TOWN_SPECS.reach_lamp, { rig, parent: sGrp, group: lg, mats: { mIron, glM }, zone: mapId, fn: 'buildReachTownSetDressing' });
+    }
+  };
+  const addStall = (gx, gy, rotY, clothM) => {
+    if (!isFootprintFree(gx, gy, 1.8, 1.2)) return;
+    const wp = api.tileToWorld(gx, gy), st = new THREE.Group(); st.position.set(wp.x, 0, wp.z); st.rotation.y = rotY;
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(REACH_TOWN_SPECS.reach_stall, { rig, parent: sGrp, group: st, mats: { mWood, mIron, mBeam, mCrate, mBark, clothM }, zone: mapId, fn: 'buildReachTownSetDressing' });
+    }
+  }; const syncCol = (mId, tag, houses, props) => {
     const m = window.RS_THREE_LAYER_MAP_ENGINE?.maps?.[mId]; if (!m || m[tag]) return; m[tag] = true;
     houses.forEach(([hx, hy, wT, dT]) => { for (let y = Math.floor(hy - dT * 0.5); y <= Math.ceil(hy + dT * 0.5) - 1; y++) for (let x = Math.floor(hx - wT * 0.5); x <= Math.ceil(hx + wT * 0.5) - 1; x++) m.collision[x + ',' + y] = 1; });
     props.forEach(([px, py, rx, ry]) => { for (let y = Math.floor(py - ry); y <= Math.floor(py + ry); y++) for (let x = Math.floor(px - rx); x <= Math.floor(px + rx); x++) m.collision[x + ',' + y] = 1; });
@@ -1817,6 +1856,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(tg, new THREE.BoxGeometry(0.84, 0.09, 0.16), mIron, 0, 4.68, 1.48 * zSc, 0, 0, 0, 1, 1, 1, 0.008);
       rig.addG(tg, new THREE.BoxGeometry(0.84, 0.09, 0.16), mIron, 0, 3.22, 1.48 * zSc, 0, 0, 0, 1, 1, 1, 0.008);
       rig.addG(tg, new THREE.CylinderGeometry(0.16, 0.16, 0.12, 6), mCopper, 0, 3.95, 1.56 * zSc, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'tower_bastion', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(tg);
     });
     const gp = api.tileToWorld(34.0, 43.2);
@@ -1848,11 +1888,14 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     [[-0.9, -0.6, 1.45, 2.8], [0.95, -0.4, 1.35, 2.5], [0, 0.65, 1.55, 3.35], [-1.35, 0.75, 1.05, 1.95], [1.3, 0.8, 1.1, 2.1]].forEach(([rx, rz, r, h]) => rig.addG(vg, new THREE.DodecahedronGeometry(r, 0), mObsid, rx, h * 0.45, rz, 0.2, rx, 0, 0.9, h / (r * 1.6), 0.9, 0.022));
     rig.addG(vg, new THREE.TorusGeometry(1.18, 0.08, 5, 12), mGold, 0, 2.52, 0.1, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     [[0, 2.95, 0.1, 0.52, 1.65, glFire], [-1.05, 2.15, -0.4, 0.38, 1.25, glRuby], [1.1, 2.05, 0.3, 0.38, 1.25, glWarm], [0.45, 1.55, 1.15, 0.34, 1.05, glFire], [-0.75, 1.45, 1.05, 0.32, 1.0, glWarm]].forEach(([cx, cy, cz, r, h, m]) => rig.addG(vg, new THREE.OctahedronGeometry(r, 0), m, cx, cy, cz, cx * 0.2, 0, -cx * 0.25, 0.85, h / r, 0.85, 0.016));
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(vg, 'trim_landmark', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
     sGrp.add(vg); [[-1, 26.8], [1, 41.2]].forEach(([dir, cx]) => { const rp = api.tileToWorld(34.0 + dir * 6.2, 22.5);
     [-0.42, 0.42].forEach((rz) => rig.addG(sGrp, new THREE.BoxGeometry(11.5, 0.09, 0.10), mIron, rp.x, 0.06, rp.z + rz, 0, 0, 0, 1, 1, 1, 0.008));
     const cp = api.tileToWorld(cx, 22.5), cg = new THREE.Group(); cg.position.set(cp.x, 0, cp.z); rig.addG(cg, new THREE.BoxGeometry(2.15, 0.95, 1.35), mIron, 0, 0.68, 0, 0, 0, 0, 1, 1, 1, 0.018);
     rig.addG(cg, new THREE.DodecahedronGeometry(0.58, 0), glFire, -0.35, 1.22, 0, 0, 0, 0, 1.2, 0.7, 0.9, 0.012);
-    rig.addG(cg, new THREE.DodecahedronGeometry(0.52, 0), glWarm, 0.42, 1.18, 0, 0, 0.4, 0, 1.1, 0.7, 0.9, 0.012); sGrp.add(cg); }); [[25.6, 19.8, true], [42.4, 19.8, false]].forEach(([sx, sy, gantry]) => {
+    rig.addG(cg, new THREE.DodecahedronGeometry(0.52, 0), glWarm, 0.42, 1.18, 0, 0, 0.4, 0, 1.1, 0.7, 0.9, 0.012);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(cg, 'prop_cargo', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
+    sGrp.add(cg); }); [[25.6, 19.8, true], [42.4, 19.8, false]].forEach(([sx, sy, gantry]) => {
     const sp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z); rig.addG(sg, new THREE.CylinderGeometry(1.25, 1.55, 2.65, 8), mObsid, 0, 1.32, 0, 0, 0, 0, 1, 1, 1, 0.022);
     rig.addG(sg, new THREE.CylinderGeometry(1.34, 1.38, 0.20, 8), mIron, 0, 2.52, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(sg, new THREE.CylinderGeometry(0.58, 0.78, 2.15, 8), mCopper, 0, 3.45, 0, 0, 0, 0, 1, 1, 1, 0.018);
@@ -1869,6 +1912,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(sg, new THREE.BoxGeometry(2.8, 0.24, 3.6), mBeam, 0.6, 3.18, -3.2, 0, 0, 0, 1, 1, 1, 0.016);
       rig.addG(sg, new THREE.BoxGeometry(0.68, 1.25, 0.10), mCrim, 0.6, 2.52, -1.42, 0, 0, 0, 1, 1, 1, 0.010);
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'building_forge', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
     sGrp.add(sg); }); [[26.2, 25.6], [41.8, 25.6]].forEach(([ax, ay], ai) => {
     const ap = api.tileToWorld(ax, ay), ag = new THREE.Group(); ag.position.set(ap.x, 0, ap.z);
     rig.addG(ag, new THREE.BoxGeometry(1.42, 0.22, 0.82), mObsid, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.014);
@@ -1886,7 +1930,9 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(ag, new THREE.BoxGeometry(0.92, 0.36, 0.58), mGold, -1.15, 0.18, 0.2, 0, 0, 0, 1, 1, 1, 0.012);
     rig.addG(ag, new THREE.BoxGeometry(0.98, 0.12, 0.62), mIron, -1.15, 0.32, 0.2, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(ag, new THREE.ConeGeometry(0.11, 0.26, 5), mGold, -0.56, 0.52, 0.36, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.BoxGeometry(0.76, 0.12, 0.62), mIron, ai ? -1.15 : 1.15, 0.92, -0.15, 0, 0.18, 0, 1, 1, 1, 0.012); sGrp.add(ag); });
+    rig.addG(ag, new THREE.BoxGeometry(0.76, 0.12, 0.62), mIron, ai ? -1.15 : 1.15, 0.92, -0.15, 0, 0.18, 0, 1, 1, 1, 0.012);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(ag, 'prop_anvil', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
+    sGrp.add(ag); });
     const crP = api.tileToWorld(42.0, 32.8), crG = new THREE.Group(); crG.position.set(crP.x, 0, crP.z); rig.addG(crG, new THREE.BoxGeometry(3.2, 0.28, 3.2), mBeam, 0, 4.55, -1.8, 0, 0, 0, 1, 1, 1, 0.018);
     [[-1.2, -2.9], [1.2, -2.9], [-1.2, -0.7], [1.2, -0.7]].forEach(([px, pz]) => rig.addG(crG, new THREE.CylinderGeometry(0.18, 0.22, 4.55, 6), mBeam, px, 2.28, pz, 0, 0, 0, 1, 1, 1, 0.016));
     rig.addG(crG, new THREE.CylinderGeometry(0.24, 0.28, 5.8, 7), mBeam, 0, 2.9, 0, 0, 0, 0, 1, 1, 1, 0.018);
@@ -1901,6 +1947,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(crG, new THREE.TorusGeometry(0.43, 0.036, 5, 8), mCopper, 0, 2.44, -3.62, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     rig.addG(crG, new THREE.TorusGeometry(0.47, 0.036, 5, 8), mIron, 0, 2.86, -3.62, 0, 0, 0, 1, 1, 1, 0.008);
     rig.addG(crG, new THREE.DodecahedronGeometry(0.36, 0), glFire, 0, 2.84, -3.62, 0.2, 0.4, 0, 1.0, 0.6, 1.0, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(crG, 'prop_crane', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
     sGrp.add(crG); const addDwarfHall = (hx, hy, wT, dT, kind, rotY) => {
     const wp = api.tileToWorld(hx, hy), hg = new THREE.Group(); hg.position.set(wp.x, 0, wp.z); hg.rotation.y = rotY || 0; const W = wT * TILE_W, D = dT * TILE_Z;
     rig.addG(hg, mod.boxUV(W + 0.42, 0.32, D + 0.42), mObsid, 0, 0.16, 0, 0, 0, 0, 1, 1, 1, 0.020); if (kind === 0) { rig.addG(hg, mod.boxUV(W, 2.75, D), mBasalt, 0, 1.65, 0, 0, 0, 0, 1, 1, 1, 0.024);
@@ -1980,7 +2027,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(hg, new THREE.CylinderGeometry(0.36, 0.36, 0.12, 8), mCrim, 0, 2.38, D * 0.5 + 0.16, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.012);
     rig.addG(hg, new THREE.TorusGeometry(0.36, 0.046, 5, 8), mIron, 0, 2.38, D * 0.5 + 0.16, 0, 0, 0, 1, 1, 1, 0.008);
     rig.addG(hg, new THREE.CylinderGeometry(0.11, 0.11, 0.12, 6), mCopper, 0, 2.38, D * 0.5 + 0.22, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.82, 0.78, 0.18), glWarm, wx, 1.55, D * 0.5 + 0.05, 0, 0, 0, 1, 1, 1, 0.012)); } sGrp.add(hg); };
+    [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.82, 0.78, 0.18), glWarm, wx, 1.55, D * 0.5 + 0.05, 0, 0, 0, 1, 1, 1, 0.012)); } if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(hg, kind === 0 ? 'building_forge' : (kind === 1 ? 'tower_bastion' : 'building_house'), { zone: 'whitecrag', source: 'buildReachTownSetDressing' }); sGrp.add(hg); };
     const rawWc = [[26.2, 10.2, 5.2, 3.6, 0, 0], [41.2, 10.2, 4.8, 3.6, 1, 0], [18.2, 13.8, 5.0, 3.6, 2, 0.08], [49.8, 13.8, 5.0, 3.6, 0, -0.08], [17.5, 22.8, 4.8, 3.6, 1, Math.PI * 0.5], [50.5, 22.8, 4.8, 3.6, 2, -Math.PI * 0.5], [18.5, 34.2, 5.2, 3.8, 2, 0], [26.0, 35.8, 5.0, 3.6, 0, 0], [49.5, 34.8, 5.2, 3.8, 0, 0], [8.2, 15.5, 5.0, 3.6, 2, 0], [59.8, 16.0, 5.0, 3.6, 1, 0]];
     const wcH = rawWc.filter((h, idx) => idx < 2 || isFootprintFree(h[0], h[1], h[2], h[3])); wcH.forEach((h) => addDwarfHall(h[0], h[1], h[2], h[3], h[4], h[5]));
     [[22.4, 17.4, 0, mCrim], [45.6, 17.4, 0, mCopper], [29.4, 30.8, 0.2, mCrim]].forEach(([sx, sy, r, m]) => addStall(sx, sy, r, m)); [[29.5, 17.5, 38.5, 17.5], [29.5, 27.5, 38.5, 27.5]].forEach(([x0, y0, x1, y1]) => {
@@ -2033,6 +2080,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       for (let si = 0; si < 4; si++) { const sa = si * Math.PI * 0.5 + 0.4; rig.addG(bg, new THREE.ConeGeometry(0.045, 0.28, 4), mIron, Math.cos(sa) * 0.31, 2.48, Math.sin(sa) * 0.31, 0, 0, 0, 1, 1, 1, 0.008); }
       rig.addG(bg, new THREE.DodecahedronGeometry(0.22, 0), glFire, 0, 2.52, 0, 0.2, li * 0.5, 0, 1.0, 0.85, 1.0, 0.010);
       rig.addG(bg, new THREE.ConeGeometry(0.14, 0.38, 5), glWarm, 0, 2.78, 0, 0, li, 0, 1, 1, 1, 0.008);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_brazier', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(bg);
     });
     [[29.4, 41.8], [38.6, 41.8], [23.0, 29.8], [45.0, 29.8], [13.5, 29.5], [54.5, 29.5]].forEach(([rx, ry], ri) => {
@@ -2063,74 +2111,8 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
         rig.addG(rg, new THREE.CylinderGeometry(0.16, 0.18, 0.06, 6), mIron, -0.34, 0.48, -0.12, 0, 0, 0, 1, 1, 1, 0.008);
         rig.addG(rg, new THREE.OctahedronGeometry(0.14, 0), glFire, -0.34, 0.66, -0.12, 0, ri, 0, 0.85, 1.25, 0.85, 0.008);
       }
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, 'prop_rack', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(rg);
-    });
-    // Pass 4: Whitecrag outer corner warrior war-altars (spiked barricade, skull war-banner, shield & brazier)
-    [[6.8, 6.8], [61.2, 6.8], [7.2, 38.8], [60.8, 38.8]].forEach(([ox, oy], oi) => {
-      if (!isFootprintFree(ox, oy, 2.2, 1.8)) return;
-      const op = api.tileToWorld(ox, oy), og = new THREE.Group(); og.position.set(op.x, 0, op.z); og.rotation.y = oi * 0.7;
-      rig.addG(og, new THREE.BoxGeometry(2.28, 0.26, 1.46), mBasalt, 0, 0.13, 0, 0, 0, 0, 1, 1, 1, 0.022);
-      rig.addG(og, new THREE.BoxGeometry(1.92, 0.20, 1.12), mIron, 0, 0.36, 0, 0, 0, 0, 1, 1, 1, 0.018);
-      rig.addG(og, new THREE.BoxGeometry(1.76, 0.10, 0.10), mIron, 0, 0.62, 0.48, 0, 0, 0, 1, 1, 1, 0.009);
-      [-0.68, -0.22, 0.22, 0.68].forEach((sx, si) => rig.addG(og, new THREE.ConeGeometry(0.10, 1.18, 5), mIron, sx, 0.78, si % 2 ? 0.56 : 0.44, 0.52, 0, 0, 1, 1, 1, 0.012));
-      rig.addG(og, new THREE.CylinderGeometry(0.075, 0.095, 2.75, 6), mBeam, -0.68, 1.62, -0.28, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(og, new THREE.BoxGeometry(0.72, 1.12, 0.08), mCrim, -0.68, 2.32, -0.20, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(og, new THREE.BoxGeometry(0.78, 0.07, 0.10), mIron, -0.68, 2.88, -0.20, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(og, new THREE.BoxGeometry(0.78, 0.07, 0.10), mIron, -0.68, 1.76, -0.20, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(og, new THREE.DodecahedronGeometry(0.22, 0), mAshlar, -0.68, 3.08, -0.28, 0.14, 0, 0, 0.95, 1.05, 0.95, 0.012);
-      [-0.20, 0.20].forEach((hx) => rig.addG(og, new THREE.ConeGeometry(0.065, 0.40, 5), mAshlar, -0.68 + hx, 3.24, -0.26, 0, 0, hx < 0 ? 0.62 : -0.62, 1, 1, 1, 0.010));
-      [[-1.12, -0.64], [1.12, -0.64], [-1.12, 0.64], [1.12, 0.64]].forEach(([bx, bz]) => rig.addG(og, new THREE.BoxGeometry(0.24, 0.42, 0.24), mBasalt, bx, 0.21, bz, 0, 0, 0, 1, 1, 1, 0.010));
-      [-1, 1].forEach((s) => rig.addG(og, new THREE.CylinderGeometry(0.045, 0.055, 2.05, 5), mIron, 0.02, 1.32, -0.44, 0, 0, s * 0.46, 1, 1, 1, 0.008));
-      rig.addG(og, new THREE.BoxGeometry(0.66, 0.36, 0.48), mIron, -0.88, 0.42, 0.50, 0, 0.16, 0, 1, 1, 1, 0.010);
-      rig.addG(og, new THREE.TorusGeometry(0.18, 0.028, 5, 8), mGold, -0.88, 0.62, 0.50, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(og, new THREE.CylinderGeometry(0.42, 0.42, 0.12, 8), mCrim, 0.02, 0.92, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(og, new THREE.TorusGeometry(0.42, 0.055, 5, 8), mGold, 0.02, 0.92, -0.16, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(og, new THREE.CylinderGeometry(0.11, 0.11, 0.10, 6), mCopper, 0.02, 0.92, -0.11, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(og, new THREE.CylinderGeometry(0.38, 0.24, 0.62, 6), mIron, 0.68, 0.76, -0.18, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(og, new THREE.TorusGeometry(0.28, 0.036, 5, 6), mCopper, 0.68, 0.48, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(og, new THREE.TorusGeometry(0.38, 0.036, 5, 6), mCopper, 0.68, 1.07, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(og, new THREE.DodecahedronGeometry(0.28, 0), glFire, 0.68, 1.18, -0.18, 0.2, oi, 0, 1.0, 0.85, 1.0, 0.010);
-      rig.addG(og, new THREE.ConeGeometry(0.18, 0.48, 6), glWarm, 0.68, 1.50, -0.18, 0, 0, 0, 1, 1, 1, 0.010);
-      sGrp.add(og);
-    });
-    [[14.8, 12.6, 0.24], [53.2, 12.6, -0.24], [22.2, 14.2, -0.18], [45.8, 14.2, 0.18]].forEach(([dx, dy, dyaw], di) => {
-      if (!isFootprintFree(dx, dy, 2.2, 1.8)) return;
-      const dp = api.tileToWorld(dx, dy), dg = new THREE.Group();
-      dg.position.set(dp.x, 0, dp.z);
-      dg.rotation.y = dyaw;
-      rig.addG(dg, new THREE.CylinderGeometry(1.12, 1.26, 0.14, 8), mBasalt, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.TorusGeometry(1.14, 0.036, 4, 8), mIron, 0, 0.14, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(dg, new THREE.CylinderGeometry(0.09, 0.12, 1.72, 6), mBeam, -0.44, 0.96, -0.12, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.CylinderGeometry(0.28, 0.24, 0.68, 7), mCrate, -0.44, 1.18, -0.12, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.CylinderGeometry(0.30, 0.26, 0.22, 7), mCrim, -0.44, 1.20, -0.12, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(dg, new THREE.BoxGeometry(0.96, 0.11, 0.11), mIron, -0.44, 1.46, -0.12, 0, 0.15, 0, 1, 1, 1, 0.008);
-      rig.addG(dg, new THREE.DodecahedronGeometry(0.18, 0), mAshlar, -0.44, 1.72, -0.12, 0, 0, 0, 0.95, 1.05, 0.95, 0.010);
-      [-0.16, 0.16].forEach((hx) => rig.addG(dg, new THREE.ConeGeometry(0.05, 0.28, 4), mGold, -0.44 + hx, 1.86, -0.12, 0, 0, hx < 0 ? 0.58 : -0.58, 1, 1, 1, 0.008));
-      rig.addG(dg, new THREE.BoxGeometry(0.56, 0.34, 0.42), mObsid, 0.46, 0.30, 0.18, 0, -0.2, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.BoxGeometry(0.10, 0.72, 0.24), mIron, 0.46, 0.68, 0.18, 0.22, -0.2, 0.28, 1, 1, 1, 0.008);
-      rig.addG(dg, new THREE.CylinderGeometry(0.032, 0.036, 0.48, 5), mCopper, 0.56, 0.98, 0.24, 0.22, -0.2, 0.28, 1, 1, 1, 0.006);
-      rig.addG(dg, new THREE.CylinderGeometry(0.30, 0.22, 0.42, 6), mIron, 0.52, 0.34, -0.44, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(dg, new THREE.TorusGeometry(0.30, 0.032, 4, 6), mCopper, 0.52, 0.56, -0.44, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(dg, new THREE.DodecahedronGeometry(0.22, 0), di % 2 ? glWarm : glFire, 0.52, 0.66, -0.44, 0.2, di * 0.5, 0, 1.0, 1.12, 1.0, 0.008);
-      sGrp.add(dg);
-    });
-    [[30.6, 38.5, 1], [37.4, 38.5, -1]].forEach(([gx, gy, dir]) => {
-      if (!isFootprintFree(gx, gy, 1.2, 1.2)) return;
-      const gp = api.tileToWorld(gx, gy), sg = new THREE.Group(); sg.position.set(gp.x, 0, gp.z);
-      rig.addG(sg, new THREE.CylinderGeometry(0.11, 0.15, 2.45, 6), mIron, 0, 1.22, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(sg, new THREE.CylinderGeometry(0.22, 0.28, 0.28, 6), mCopper, 0, 0.14, 0, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(sg, new THREE.BoxGeometry(1.48, 0.44, 0.14), mCrate, dir * 0.25, 1.82, 0, 0, dir * 0.18, 0, 1, 1, 1, 0.014);
-      rig.addG(sg, new THREE.BoxGeometry(0.62, 0.88, 0.07), mCrim, -dir * 0.16, 1.26, 0.08, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(sg, new THREE.BoxGeometry(0.68, 0.07, 0.09), mIron, -dir * 0.16, 1.70, 0.08, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(sg, new THREE.BoxGeometry(0.68, 0.07, 0.09), mIron, -dir * 0.16, 0.82, 0.08, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(sg, new THREE.DodecahedronGeometry(0.20, 0), mAshlar, 0, 2.58, 0, 0.12, 0, 0, 0.95, 1.05, 0.95, 0.010);
-      [-0.18, 0.18].forEach((hx) => rig.addG(sg, new THREE.ConeGeometry(0.055, 0.34, 5), mAshlar, hx, 2.74, 0, 0, 0, hx < 0 ? 0.6 : -0.6, 1, 1, 1, 0.008));
-      rig.addG(sg, new THREE.CylinderGeometry(0.18, 0.20, 0.06, 6), mIron, dir * 0.78, 1.90, 0, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(sg, new THREE.OctahedronGeometry(0.15, 0), glFire, dir * 0.78, 2.08, 0, 0, 0, 0, 0.85, 1.3, 0.85, 0.008);
-      [-0.42, 0.42].forEach((px) => rig.addG(sg, new THREE.ConeGeometry(0.06, 0.88, 4), mIron, px, 0.44, -0.22, -0.22, 0, 0, 1, 1, 1, 0.008));
-      rig.addG(sg, new THREE.BoxGeometry(0.76, 0.56, 0.68), mIron, -dir * 0.65, 0.28, 0.32, 0, 0.2, 0, 1, 1, 1, 0.014);
-      rig.addG(sg, new THREE.TorusGeometry(0.26, 0.036, 5, 8), mGold, -dir * 0.65, 0.58, 0.32, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      sGrp.add(sg);
     });
     [[31.4, 41.2], [36.6, 41.2]].forEach(([bx, by]) => {
       if (!isFootprintFree(bx, by, 1.0, 1.0)) return;
@@ -2152,66 +2134,8 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       }
       rig.addG(bg, new THREE.DodecahedronGeometry(0.24, 0), glFire, 0, 1.76, 0, 0.2, 0.4, 0, 1.0, 0.85, 1.0, 0.010);
       rig.addG(bg, new THREE.ConeGeometry(0.15, 0.40, 6), glWarm, 0, 2.02, 0, 0, 0, 0, 1, 1, 1, 0.008);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_brazier', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(bg);
-    });
-    // Whitecrag brutal warrior guild dressing: war-banners, skull pike barricades, sparring racks & flame braziers
-    [[30.2, 34.2, 0.16], [37.8, 34.2, -0.16], [25.0, 31.2, 0.35], [43.0, 31.2, -0.35]].forEach(([px, py, rotP]) => {
-      if (!isFootprintFree(px, py, 1.8, 1.2)) return;
-      const pp = api.tileToWorld(px, py), pg = new THREE.Group(); pg.position.set(pp.x, 0, pp.z); pg.rotation.y = rotP;
-      rig.addG(pg, new THREE.BoxGeometry(2.15, 0.48, 0.85), mBasalt, 0, 0.24, 0, 0, 0, 0, 1, 1, 1, 0.020);
-      rig.addG(pg, new THREE.BoxGeometry(2.22, 0.12, 0.92), mIron, 0, 0.48, 0, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(pg, new THREE.BoxGeometry(2.05, 0.14, 0.14), mBeam, 0, 0.86, 0.16, 0, 0, 0, 1, 1, 1, 0.012);
-      [-0.78, -0.26, 0.26, 0.78].forEach((sx, si) => rig.addG(pg, new THREE.ConeGeometry(0.11, 1.45, 5), mIron, sx, 0.92, si % 2 ? 0.26 : -0.18, 0.48, 0, 0, 1, 1, 1, 0.014));
-      rig.addG(pg, new THREE.CylinderGeometry(0.08, 0.10, 3.15, 6), mBeam, 0, 1.58, -0.22, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(pg, new THREE.BoxGeometry(0.76, 1.25, 0.08), mCrim, 0, 2.38, -0.14, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(pg, new THREE.BoxGeometry(0.84, 0.08, 0.10), mIron, 0, 3.00, -0.14, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(pg, new THREE.BoxGeometry(0.84, 0.08, 0.10), mIron, 0, 1.76, -0.14, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(pg, new THREE.CylinderGeometry(0.28, 0.28, 0.08, 8), mGold, 0, 2.38, -0.09, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(pg, new THREE.CylinderGeometry(0.10, 0.10, 0.09, 6), mCopper, 0, 2.38, -0.04, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(pg, new THREE.DodecahedronGeometry(0.24, 0), mAshlar, 0, 3.22, -0.22, 0.15, 0, 0, 0.95, 1.05, 0.95, 0.014);
-      rig.addG(pg, new THREE.BoxGeometry(0.32, 0.08, 0.12), mIron, 0, 3.16, -0.02, 0, 0, 0, 1, 1, 1, 0.008);
-      [-0.22, 0.22].forEach((hx) => rig.addG(pg, new THREE.ConeGeometry(0.07, 0.44, 5), mAshlar, hx, 3.38, -0.20, 0, 0, hx < 0 ? 0.65 : -0.65, 1, 1, 1, 0.010));
-      [-0.55, 0.55].forEach((bx) => {
-        rig.addG(pg, new THREE.CylinderGeometry(0.04, 0.05, 1.55, 5), mIron, bx, 0.98, -0.10, -0.22, 0, bx < 0 ? -0.34 : 0.34, 1, 1, 1, 0.008);
-        rig.addG(pg, new THREE.ConeGeometry(0.08, 0.26, 4), mIron, bx + (bx < 0 ? -0.28 : 0.28), 1.72, -0.26, -0.22, 0, bx < 0 ? -0.34 : 0.34, 1, 1, 1, 0.008);
-      });
-      rig.addG(pg, new THREE.CylinderGeometry(0.30, 0.30, 0.09, 8), mCrim, -0.68, 0.30, 0.48, Math.PI * 0.42, 0, 0.12, 1, 1, 1, 0.010);
-      rig.addG(pg, new THREE.TorusGeometry(0.30, 0.036, 5, 8), mIron, -0.68, 0.30, 0.48, -0.25, 0, 0.12, 1, 1, 1, 0.008);
-      rig.addG(pg, new THREE.ConeGeometry(0.09, 0.16, 5), mGold, -0.68, 0.32, 0.56, Math.PI * 0.42, 0, 0.12, 1, 1, 1, 0.006);
-      rig.addG(pg, new THREE.CylinderGeometry(0.16, 0.18, 0.06, 6), mIron, 0.88, 0.56, -0.20, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(pg, new THREE.OctahedronGeometry(0.14, 0), glFire, 0.88, 0.72, -0.20, 0, 0.3, 0, 0.9, 1.2, 0.9, 0.008);
-      sGrp.add(pg);
-    });
-    [[22.2, 26.8, 0.12], [45.8, 26.8, -0.12]].forEach(([wx, wy, rotW]) => {
-      if (!isFootprintFree(wx, wy, 2.0, 1.4)) return;
-      const wp = api.tileToWorld(wx, wy), wg = new THREE.Group(); wg.position.set(wp.x, 0, wp.z); wg.rotation.y = rotW;
-      [-0.95, 0.95].forEach((lx) => {
-        rig.addG(wg, new THREE.BoxGeometry(0.32, 0.20, 0.78), mIron, lx, 0.10, 0, 0, 0, 0, 1, 1, 1, 0.012);
-        rig.addG(wg, new THREE.BoxGeometry(0.22, 1.65, 0.68), mBeam, lx, 0.82, 0, 0, 0, 0, 1, 1, 1, 0.016);
-        rig.addG(wg, new THREE.ConeGeometry(0.11, 0.34, 4), mIron, lx, 1.80, 0, 0, 0, lx < 0 ? 0.24 : -0.24, 1, 1, 1, 0.010);
-      });
-      rig.addG(wg, new THREE.BoxGeometry(2.15, 0.18, 0.28), mBeam, 0, 1.42, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(wg, new THREE.BoxGeometry(2.05, 0.18, 0.42), mIron, 0, 0.34, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(wg, new THREE.BoxGeometry(1.98, 0.08, 0.10), mIron, 0, 0.68, 0.18, 0, 0, 0, 1, 1, 1, 0.009);
-      [-0.55, 0.55].forEach((sx, si) => {
-        rig.addG(wg, new THREE.BoxGeometry(0.14, 1.55, 0.08), mIron, sx, 0.98, 0.16, 0, 0, si ? -0.28 : 0.28, 1, 1, 1, 0.012);
-        rig.addG(wg, new THREE.BoxGeometry(0.46, 0.10, 0.12), mGold, sx + (si ? 0.12 : -0.12), 1.42, 0.18, 0, 0, si ? -0.28 : 0.28, 1, 1, 1, 0.010);
-      });
-      rig.addG(wg, new THREE.CylinderGeometry(0.48, 0.48, 0.12, 8), mCrim, 0, 0.92, 0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(wg, new THREE.TorusGeometry(0.48, 0.06, 5, 8), mIron, 0, 0.92, 0.26, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(wg, new THREE.ConeGeometry(0.12, 0.28, 5), mGold, 0, 0.92, 0.36, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(wg, new THREE.CylinderGeometry(0.24, 0.28, 0.22, 8), mBasalt, 1.24, 0.11, 0.16, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(wg, new THREE.CylinderGeometry(0.18, 0.22, 0.30, 8), mIron, 1.24, 0.36, 0.16, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(wg, new THREE.TorusGeometry(0.20, 0.028, 5, 8), mGold, 1.24, 0.44, 0.16, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(wg, new THREE.CylinderGeometry(0.055, 0.065, 1.38, 6), mBeam, -1.26, 0.68, 0.14, 0, 0, 0.18, 1, 1, 1, 0.010);
-      rig.addG(wg, new THREE.DodecahedronGeometry(0.20, 0), mIron, -1.38, 1.32, 0.14, 0.2, 0.4, 0.18, 1.1, 0.95, 1.1, 0.012);
-      [-0.78, 0.78].forEach((px) => {
-        rig.addG(wg, new THREE.BoxGeometry(0.32, 0.10, 0.34), mIron, px, 1.42, 0, 0, 0, 0, 1, 1, 1, 0.008);
-        rig.addG(wg, new THREE.BoxGeometry(0.24, 0.56, 0.05), mCrim, px, 1.06, -0.18, 0, 0, 0, 1, 1, 1, 0.008);
-        rig.addG(wg, new THREE.BoxGeometry(0.28, 0.06, 0.07), mIron, px, 0.78, -0.18, 0, 0, 0, 1, 1, 1, 0.006);
-        rig.addG(wg, new THREE.CylinderGeometry(0.06, 0.06, 0.06, 6), mCopper, px, 1.06, -0.14, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.005);
-      });
-      sGrp.add(wg);
     });
     [[29.0, 14.5], [39.0, 14.5], [21.2, 22.0], [46.8, 22.0]].forEach(([fx, fy]) => {
       if (!isFootprintFree(fx, fy, 1.4, 1.4)) return;
@@ -2228,6 +2152,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(fg, new THREE.TorusGeometry(0.46, 0.036, 5, 6), mGold, 0, 1.24, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
       rig.addG(fg, new THREE.DodecahedronGeometry(0.46, 0), glFire, 0, 1.30, 0, 0.2, 0.4, 0, 1.05, 0.90, 1.05, 0.012);
       rig.addG(fg, new THREE.ConeGeometry(0.28, 0.72, 6), glWarm, 0, 1.72, 0, 0, 0, 0, 1, 1, 1, 0.010);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(fg, 'prop_brazier', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(fg);
     });
     // Pass 2: Whitecrag Blast-Anvil & north approach warrior dressing
@@ -2246,6 +2171,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(wg, new THREE.BoxGeometry(0.34, 0.22, 0.22), mIron, -0.82, 0.96, 0.32, 0.22, 0, 0.28, 1, 1, 1, 0.010);
       rig.addG(wg, new THREE.CylinderGeometry(0.08, 0.11, 1.85, 6), mIron, 0.44, 0.92, -0.18, 0, 0, 0.14, 1, 1, 1, 0.012);
       rig.addG(wg, new THREE.BoxGeometry(0.38, 0.24, 0.10), mGold, 0.56, 1.62, -0.18, 0, 0, 0.14, 1, 1, 1, 0.010);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(wg, 'prop_anvil', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(wg);
     });
     [[28.5, 11.8], [39.5, 11.8]].forEach(([sx, sy]) => {
@@ -2265,6 +2191,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(sg, new THREE.CylinderGeometry(0.24, 0.14, 0.28, 6), mIron, 0, 2.24, -0.12, 0, 0, 0, 1, 1, 1, 0.012);
       rig.addG(sg, new THREE.TorusGeometry(0.24, 0.028, 4, 8), mCopper, 0, 2.38, -0.12, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
       rig.addG(sg, new THREE.ConeGeometry(0.24, 0.62, 6), glFire, 0, 2.58, -0.12, 0, 0, 0, 1, 1, 1, 0.010);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'prop_rack', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(sg);
     });
     [[18.4, 19.6, 0.22], [18.4, 26.8, -0.18], [49.6, 19.6, -0.22], [49.6, 26.8, 0.18]].forEach(([cx, cy, yaw], idx) => {
@@ -2295,6 +2222,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(cg, new THREE.ConeGeometry(0.08, 0.30, 5), mIron, -0.82, 2.48, -0.46, 0, 0, 0, 1, 1, 1, 0.008);
       rig.addG(cg, new THREE.BoxGeometry(0.46, 0.72, 0.06), mCrim, -0.56, 1.82, -0.46, 0, 0, 0.04, 1, 1, 1, 0.008);
       rig.addG(cg, new THREE.BoxGeometry(0.50, 0.06, 0.08), mGold, -0.56, 2.16, -0.46, 0, 0, 0.04, 1, 1, 1, 0.006);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(cg, 'prop_rack', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(cg);
     });
     [[14.8, 33.8, 0.16], [53.2, 33.8, -0.16], [22.6, 35.6, -0.14], [45.4, 35.6, 0.14]].forEach(([tx, ty, tyaw], ti) => {
@@ -2321,6 +2249,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(tg, new THREE.CylinderGeometry(0.38, 0.24, 0.24, 7), mIron, -0.58, 0.46, 0.32, 0, 0, 0, 1, 1, 1, 0.012);
       rig.addG(tg, new THREE.TorusGeometry(0.38, 0.032, 4, 8), mCopper, -0.58, 0.58, 0.32, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
       rig.addG(tg, new THREE.DodecahedronGeometry(0.24, 0), ti % 2 ? glWarm : glFire, -0.58, 0.68, 0.32, 0.2, ti * 0.7, 0, 1.0, 1.15, 1.0, 0.010);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'prop_rack', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(tg);
     });
     [[9.2, 22.4, 0.14], [58.8, 22.4, -0.14], [9.2, 28.8, -0.12], [58.8, 28.8, 0.12]].forEach(([bx, by, byaw], bi) => {
@@ -2342,6 +2271,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(bg, new THREE.ConeGeometry(0.075, 0.26, 4), mIron, 0.78, 2.04, 0.36, 0, 0, 0, 1, 1, 1, 0.008);
       rig.addG(bg, new THREE.BoxGeometry(0.42, 0.60, 0.05), mCrim, 0.56, 1.54, 0.36, 0, 0, 0, 1, 1, 1, 0.008);
       rig.addG(bg, new THREE.BoxGeometry(0.46, 0.05, 0.07), mGold, 0.56, 1.82, 0.36, 0, 0, 0, 1, 1, 1, 0.006);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_rack', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(bg);
     });
     [[14.8, 12.6, 0.22], [53.2, 12.6, -0.22], [22.6, 13.8, -0.16], [45.4, 13.8, 0.16]].forEach(([kx, ky, kyaw], ki) => {
@@ -2363,6 +2293,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       [-0.54, 0.62].forEach((sx) => rig.addG(kg, new THREE.ConeGeometry(0.08, 0.34, 4), mCopper, sx, 2.34, -0.44, 0, 0, sx < 0 ? 0.38 : -0.38, 1, 1, 1, 0.006));
       rig.addG(kg, new THREE.BoxGeometry(0.56, 0.84, 0.06), mCrim, 0.04, 1.66, -0.40, 0.04, 0, 0, 1, 1, 1, 0.008);
       rig.addG(kg, new THREE.BoxGeometry(0.60, 0.06, 0.08), mGold, 0.04, 2.06, -0.40, 0.04, 0, 0, 1, 1, 1, 0.006);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(kg, 'prop_anvil', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(kg);
     });
     [[26.4, 15.8, 0.22], [41.6, 15.8, -0.22], [26.4, 29.8, -0.18], [41.6, 29.8, 0.18]].forEach(([dx, dy, dyaw], di) => {
@@ -2381,6 +2312,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(dg, new THREE.CylinderGeometry(0.28, 0.34, 0.20, 7), mObsid, -0.66, 0.24, 0.32, 0, 0, 0, 1, 1, 1, 0.012);
       rig.addG(dg, new THREE.CylinderGeometry(0.32, 0.20, 0.22, 7), mIron, -0.66, 0.44, 0.32, 0, 0, 0, 1, 1, 1, 0.012);
       rig.addG(dg, new THREE.DodecahedronGeometry(0.22, 0), di % 2 ? glFire : glWarm, -0.66, 0.64, 0.32, 0.2, di * 0.5, 0, 1.0, 1.15, 1.0, 0.010);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(dg, 'prop_barrel', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(dg);
     });
     [[19.2, 22.8, 0.14], [48.8, 22.8, -0.14], [19.2, 28.4, -0.14], [48.8, 28.4, 0.14]].forEach(([gx, gy, gyaw], gi) => {
@@ -2402,6 +2334,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(gg, new THREE.CylinderGeometry(0.24, 0.30, 0.18, 7), mObsid, -0.74, 0.22, -0.32, 0, 0, 0, 1, 1, 1, 0.010);
       rig.addG(gg, new THREE.CylinderGeometry(0.28, 0.18, 0.20, 7), mIron, -0.74, 0.40, -0.32, 0, 0, 0, 1, 1, 1, 0.010);
       rig.addG(gg, new THREE.DodecahedronGeometry(0.19, 0), gi % 2 ? glWarm : glFire, -0.74, 0.58, -0.32, 0.2, gi * 0.5, 0, 1.0, 1.15, 1.0, 0.008);
+      if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(gg, 'prop_grindstone', { zone: 'whitecrag', source: 'buildReachTownSetDressing' });
       sGrp.add(gg);
     });
     syncCol('whitecrag', '_wcTownColV3', wcH, [[25.6, 19.8, 1.1, 1.0], [42.4, 19.8, 1.1, 1.0], [26.8, 22.5, 0.9, 0.6], [41.2, 22.5, 0.9, 0.6], [42.0, 32.8, 1.1, 1.0]]); batchStaticGroup25D(sGrp); return true; }
@@ -2436,6 +2369,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(tg, new THREE.TorusGeometry(0.14, 0.022, 4, 6), mWood, -1.62, 3.55, -0.98, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
       rig.addG(tg, new THREE.OctahedronGeometry(0.16, 0), glEm, -1.62, 3.68, -0.98, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'tower_bastion', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(tg);
   }); const egp = api.tileToWorld(64.2, 23.0);
   rig.addG(sGrp, new THREE.BoxGeometry(1.8 * TILE_W, 1.25, 7.4 * TILE_Z), mBeam, egp.x, 4.25, egp.z, 0, 0, 0, 1, 1, 1, 0.022);
@@ -2490,9 +2424,10 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(htg, new THREE.OctahedronGeometry(0.32, 0), glWarm, bx * 3.2, 4.35, bz * 3.2, 0, 0, 0, 0.9, 1.35, 0.9, 0.012);
     rig.addG(htg, new THREE.BoxGeometry(0.46, 0.92, 0.08), mBanG, bx * 2.2, 4.25, bz * 2.2, 0, -ba, 0, 1, 1, 1, 0.010); } }
   [[0, 7.2, 0, 3.8, 3.1, mLeaf], [0, 8.9, 0, 2.4, 2.2, mLeafB], [-2.5, 6.2, -1.6, 2.6, 2.3, mLeafB], [2.5, 6.3, -1.5, 2.6, 2.3, mLeafB], [-2.3, 6.1, 1.8, 2.5, 2.2, mLeaf], [2.4, 6.2, 1.7, 2.5, 2.2, mLeafB]].forEach(([cx, cy, cz, r, h, m]) => rig.addG(htg, new THREE.ConeGeometry(r, h, 8), m, cx, cy, cz, 0, 0, 0, 1, 1, 1, 0.024));
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(htg, 'trim_landmark', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
   sGrp.add(htg); [[27.0, 14.2, 4.55], [39.0, 35.8, 4.55]].forEach(([bx, by, bh]) => { const bp = api.tileToWorld(bx, by), bg = new THREE.Group(); bg.position.set(bp.x, 0, bp.z);
     rig.addG(bg, new THREE.CylinderGeometry(0.42, 0.62, bh, 7), mBark, 0, bh * 0.5, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(bg, new THREE.CylinderGeometry(1.45, 1.25, 0.26, 8), mWood, 0, bh, 0, 0, 0, 0, 1, 1, 1, 0.016); sGrp.add(bg); }); const addElfLodge = (hx, hy, wT, dT, kind, rotY) => {
+    rig.addG(bg, new THREE.CylinderGeometry(1.45, 1.25, 0.26, 8), mWood, 0, bh, 0, 0, 0, 0, 1, 1, 1, 0.016); if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_pillar', { zone: 'seerwood', source: 'buildReachTownSetDressing' }); sGrp.add(bg); }); const addElfLodge = (hx, hy, wT, dT, kind, rotY) => {
     const wp = api.tileToWorld(hx, hy), hg = new THREE.Group(); hg.position.set(wp.x, 0, wp.z); hg.rotation.y = rotY || 0; const W = wT * TILE_W, D = dT * TILE_Z; if (kind === 0) {
     rig.addG(hg, new THREE.CylinderGeometry(W * 0.48, W * 0.52, 2.5, 9), mTimber, 0, 1.3, 0, 0, 0, 0, 1, 1, D / W, 0.022);
     rig.addG(hg, new THREE.ConeGeometry(W * 0.62, 2.35, 9), rfMoss, 0, 3.65, 0, 0, 0, 0, 1, 1, D / W, 0.024);
@@ -2570,60 +2505,10 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(hg, new THREE.OctahedronGeometry(0.16, 0), glEm, -0.78, 2.18, D * 0.58, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
     rig.addG(hg, new THREE.TorusGeometry(0.11, 0.018, 4, 8), mIron, -0.78, 2.04, D * 0.58, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(hg, new THREE.ConeGeometry(0.12, 0.18, 5), mIron, -0.78, 2.38, D * 0.58, 0, 0, 0, 1, 1, 1, 0.006);
-    [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.78, 0.82, 0.16), glWarm, wx, 1.5, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); } sGrp.add(hg); };
+    [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.78, 0.82, 0.16), glWarm, wx, 1.5, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); } if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(hg, kind === 0 ? 'building_lodge' : (kind === 1 ? 'tower_watch' : 'building_house'), { zone: 'seerwood', source: 'buildReachTownSetDressing' }); sGrp.add(hg); };
   const rawSw = [[26.2, 9.8, 5.2, 3.6, 2, 0], [18.0, 13.2, 5.0, 3.6, 0, 0.1], [49.5, 13.2, 4.8, 3.6, 1, -0.1], [17.5, 22.8, 4.8, 3.6, 1, Math.PI * 0.5], [18.5, 34.5, 5.0, 3.8, 2, 0], [26.8, 36.2, 5.2, 3.8, 0, 0], [47.5, 34.8, 5.0, 3.6, 1, 0], [56.5, 31.5, 5.0, 3.8, 2, -0.08], [8.5, 15.8, 5.0, 3.6, 0, 0], [58.5, 14.5, 5.0, 3.6, 1, 0]];
   const swH = rawSw.filter((h, idx) => idx === 0 || isFootprintFree(h[0], h[1], h[2], h[3])); swH.forEach((h) => addElfLodge(h[0], h[1], h[2], h[3], h[4], h[5]));
-  [[22.4, 17.6, 0.15, mBanG], [45.2, 17.6, -0.15, mBanG], [30.0, 30.8, 0, mBanG]].forEach(([sx, sy, r, m]) => addStall(sx, sy, r, m)); [9.8, 11.4, 13.0].forEach((ty, ti) => {
-    const tp = api.tileToWorld(40.2, ty), tg = new THREE.Group(); tg.position.set(tp.x, 0, tp.z);
-    // Tripod A-frame archery butt anchored flush to ground with concentric bullseye & fletched arrows
-    [[-0.36, -0.52, -0.24], [-0.36, 0.52, 0.24]].forEach(([lx, lz, rz]) => rig.addG(tg, new THREE.CylinderGeometry(0.06, 0.08, 1.65, 5), mBark, lx, 0.78, lz, rz, 0, -0.16, 1, 1, 1, 0.012));
-    rig.addG(tg, new THREE.CylinderGeometry(0.06, 0.08, 1.82, 5), mBark, 0.42, 0.76, 0, 0, 0, 0.42, 1, 1, 1, 0.012);
-    rig.addG(tg, new THREE.BoxGeometry(0.08, 0.10, 1.16), mBeam, -0.34, 0.62, 0, 0, 0, -0.16, 1, 1, 1, 0.008);
-    rig.addG(tg, new THREE.BoxGeometry(0.36, 0.36, 1.12), mCrate, 0.52, 0.18, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(tg, new THREE.BoxGeometry(0.38, 0.04, 1.14), mIron, 0.52, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(tg, new THREE.BoxGeometry(0.38, 0.05, 1.14), mIron, 0.52, 0.36, 0, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(tg, new THREE.CylinderGeometry(0.11, 0.13, 0.58, 6), mBark, 0.22, 0.29, 0.36, 0.12, 0, -0.14, 1, 1, 1, 0.008);
-    rig.addG(tg, new THREE.TorusGeometry(0.12, 0.020, 5, 8), mIron, 0.22, 0.46, 0.36, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(tg, new THREE.TorusGeometry(0.13, 0.020, 5, 8), mIron, 0.22, 0.16, 0.36, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    [-0.04, 0.05].forEach((ao, ai) => {
-      rig.addG(tg, new THREE.CylinderGeometry(0.018, 0.018, 0.46, 4), mBeam, 0.22 + ao, 0.68, 0.36 + ao * 0.5, 0.12, 0, -0.14, 1, 1, 1, 0.006);
-      rig.addG(tg, new THREE.ConeGeometry(0.042, 0.10, 4), ai ? glEm : mBanG, 0.25 + ao, 0.92, 0.39 + ao * 0.5, 0.12, 0, -0.14, 1, 1, 1, 0.006);
-    });
-    rig.addG(tg, new THREE.ConeGeometry(0.14, 0.32, 3), mBanG, 0.42, 1.56, 0, 0, 0, -Math.PI * 0.5, 1, 1, 0.35, 0.006);
-    rig.addG(tg, new THREE.TorusGeometry(0.08, 0.018, 4, 6), mIron, 0.0, 1.48, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
-    rig.addG(tg, new THREE.CylinderGeometry(0.06, 0.08, 0.46, 5), mBark, -0.58, 0.23, 0.56, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(tg, new THREE.TorusGeometry(0.085, 0.016, 4, 6), mIron, -0.58, 0.44, 0.56, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
-    rig.addG(tg, new THREE.OctahedronGeometry(0.085, 0), ti % 2 ? glEm : glWarm, -0.58, 0.52, 0.56, 0, ti, 0, 0.85, 1.25, 0.85, 0.006);
-    rig.addG(tg, new THREE.ConeGeometry(0.075, 0.10, 5), mIron, -0.58, 0.64, 0.56, 0, 0, 0, 1, 1, 1, 0.004);
-    rig.addG(tg, new THREE.CylinderGeometry(0.68, 0.68, 0.26, 12), mCrate, 0, 1.25, 0, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.016);
-    rig.addG(tg, new THREE.TorusGeometry(0.68, 0.042, 5, 12), mBark, 0, 1.25, 0, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.010);
-    rig.addG(tg, new THREE.CylinderGeometry(0.44, 0.44, 0.28, 10), mCrim, 0, 1.25, 0, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.012);
-    rig.addG(tg, new THREE.TorusGeometry(0.44, 0.028, 4, 8), mWood, 0, 1.25, 0, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.008);
-    rig.addG(tg, new THREE.CylinderGeometry(0.18, 0.18, 0.30, 8), glWarm, 0, 1.25, 0, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.010);
-    [-0.14, 0.02, 0.20].forEach((az, ai) => {
-      rig.addG(tg, new THREE.CylinderGeometry(0.025, 0.025, 0.72, 4), mBeam, -0.34, 1.22 + (ai === 1 ? 0.05 : ai ? 0.14 : -0.06), az, 0.08 * (ti - 1), 0, Math.PI * 0.5 + 0.08, 1, 1, 1, 0.008);
-      rig.addG(tg, new THREE.ConeGeometry(0.055, 0.14, 4), ai === 1 ? glEm : mBanG, -0.68, 1.24 + (ai === 1 ? 0.05 : ai ? 0.14 : -0.06), az, 0, 0, -Math.PI * 0.5, 1, 1, 1, 0.008);
-    });
-    sGrp.add(tg); });
-  // Seerwood ranger quiver barrel beside the archery range
-  if (isFootprintFree(42.2, 11.4, 1.0, 1.0)) {
-    const qp = api.tileToWorld(42.2, 11.4), qg = new THREE.Group(); qg.position.set(qp.x, 0, qp.z);
-    rig.addG(qg, new THREE.CylinderGeometry(0.28, 0.32, 0.82, 8), mBark, 0, 0.41, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(qg, new THREE.TorusGeometry(0.33, 0.030, 5, 8), mWood, 0, 0.08, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(qg, new THREE.TorusGeometry(0.30, 0.03, 5, 8), mIron, 0, 0.66, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(qg, new THREE.TorusGeometry(0.32, 0.028, 5, 8), mIron, 0, 0.22, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(qg, new THREE.BoxGeometry(0.24, 0.36, 0.05), mBanG, -0.30, 0.46, 0.08, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.008);
-    rig.addG(qg, new THREE.BoxGeometry(0.26, 0.04, 0.07), mBark, -0.30, 0.64, 0.08, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.004);
-    rig.addG(qg, new THREE.BoxGeometry(0.26, 0.04, 0.07), mBark, -0.30, 0.28, 0.08, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.004);
-    rig.addG(qg, new THREE.TorusGeometry(0.46, 0.042, 5, 10, Math.PI * 1.15), mWood, 0.34, 0.72, 0.14, 0.12, Math.PI * 0.42, Math.PI * 0.38, 1, 1, 1, 0.010);
-    rig.addG(qg, new THREE.CylinderGeometry(0.055, 0.055, 0.16, 6), mBark, 0.56, 0.72, 0.14, 0.12, Math.PI * 0.42, Math.PI * 0.38, 1, 1, 1, 0.006);
-    rig.addG(qg, new THREE.CylinderGeometry(0.015, 0.015, 0.72, 4), mIvory, 0.34, 0.72, 0.14, 0.12, Math.PI * 0.42, Math.PI * 0.38, 1, 1, 1, 0.005);
-    [[-0.08, 0.04, 0.12], [0.09, -0.06, -0.10], [0.0, 0.10, 0.04], [-0.11, -0.08, -0.08], [0.11, 0.07, 0.09]].forEach(([ax, az, rx], ai) => {
-      rig.addG(qg, new THREE.CylinderGeometry(0.025, 0.025, 0.95, 4), mWood, ax, 0.92, az, rx, 0, rx * 0.6, 1, 1, 1, 0.008);
-      rig.addG(qg, new THREE.ConeGeometry(0.05, 0.14, 4), ai % 2 ? glEm : mBanG, ax, 1.38, az, rx, 0, 0, 1, 1, 1, 0.008);
-    });
-    sGrp.add(qg);
-  }
+  [[22.4, 17.6, 0.15, mBanG], [45.2, 17.6, -0.15, mBanG], [30.0, 30.8, 0, mBanG]].forEach(([sx, sy, r, m]) => addStall(sx, sy, r, m));
   // Woodsmen bow racks & hunter blinds with leafy canopy roofs
   [[46.2, 18.8, -0.18], [46.2, 27.2, 0.18], [22.8, 21.8, Math.PI * 0.5]].forEach(([bx, by, rotB]) => {
     if (!isFootprintFree(bx, by, 1.8, 1.2)) return;
@@ -2651,6 +2536,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(bg, new THREE.ConeGeometry(0.06, 0.28, 4), mBanG, 0.82, 0.98, 0.22, 0, 0, 0.14, 1, 1, 1, 0.008);
     rig.addG(bg, new THREE.TorusGeometry(0.11, 0.018, 4, 6), mWood, 0.98, 1.36, 0.22, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(bg, new THREE.OctahedronGeometry(0.12, 0), glWarm, 0.98, 1.48, 0.22, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_rack', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(bg);
   });
   [[58.8, 16.5], [58.8, 29.5], [12.8, 15.8]].forEach(([hx, hy]) => {
@@ -2678,6 +2564,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(hg, new THREE.OctahedronGeometry(0.14, 0), glWarm, 0, 5.18, 0, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
     rig.addG(hg, new THREE.TorusGeometry(0.15, 0.022, 4, 6), mWood, 0.78, 2.74, 0.96, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(hg, new THREE.OctahedronGeometry(0.20, 0), glEm, 0.78, 2.88, 0.96, 0, 0, 0, 0.85, 1.25, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(hg, 'tower_watch', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(hg);
   });
   [[11.5, 6.5], [20.5, 6.2], [47.5, 6.2], [57.5, 6.8], [10.5, 19.0], [10.5, 28.5], [11.5, 39.5], [22.0, 40.2], [34.0, 40.5], [46.5, 40.2], [57.5, 38.5]].forEach(([tx, ty], i) => {
@@ -2690,7 +2577,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(tg, new THREE.TorusGeometry(0.13 * sc, 0.020 * sc, 4, 6), mWood, 0.62 * sc, 1.38 * sc, 0.24 * sc, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
       rig.addG(tg, new THREE.OctahedronGeometry(0.16 * sc, 0), glEm, 0.62 * sc, 1.52 * sc, 0.24 * sc, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
     }
-    [[2.0, 2.3, 2.1], [1.55, 2.0, 3.3], [1.05, 1.6, 4.3]].forEach(([r, h, y], li) => rig.addG(tg, new THREE.ConeGeometry(r * sc, h * sc, 7), li % 2 ? mLeafB : mLeaf, 0, y * sc, 0, 0, li * 0.45, 0, 1, 1, 1, 0.020)); sGrp.add(tg); });
+    [[2.0, 2.3, 2.1], [1.55, 2.0, 3.3], [1.05, 1.6, 4.3]].forEach(([r, h, y], li) => rig.addG(tg, new THREE.ConeGeometry(r * sc, h * sc, 7), li % 2 ? mLeafB : mLeaf, 0, y * sc, 0, 0, li * 0.45, 0, 1, 1, 1, 0.020)); if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'foliage_tree', { zone: 'seerwood', source: 'buildReachTownSetDressing' }); sGrp.add(tg); });
   [[29.2, 17.8], [38.8, 17.8], [29.2, 27.6], [38.8, 27.6], [46.0, 20.6], [56.0, 20.6], [46.0, 25.4], [56.0, 25.4]].forEach(([lx, ly], li) => {
     const lp = api.tileToWorld(lx, ly), side = li % 2 ? -1 : 1, lg = new THREE.Group(); lg.position.set(lp.x, 0, lp.z);
     rig.addG(lg, new THREE.CylinderGeometry(0.32, 0.42, 0.24, 6), mAshlar, 0, 0.12, 0, 0, li * 0.4, 0, 1, 1, 1, 0.014);
@@ -2704,6 +2591,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(lg, new THREE.BoxGeometry(0.42, 0.05, 0.08), mBark, -side * 0.24, 2.26, 0, 0, 0, 0, 1, 1, 1, 0.005);
     rig.addG(lg, new THREE.BoxGeometry(0.42, 0.05, 0.08), mBark, -side * 0.24, 1.70, 0, 0, 0, 0, 1, 1, 1, 0.005);
     rig.addG(lg, new THREE.ConeGeometry(0.05, 0.16, 4), mBanG, -side * 0.24, 2.62, 0, 0, 0, -side * 0.35, 1, 1, 1, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(lg, 'trim_lamp', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(lg);
   });
   [[61.5, 18.8], [61.5, 27.2], [24.2, 28.8], [43.8, 28.8], [14.5, 29.2], [53.2, 16.2]].forEach(([rx, ry], ri) => {
@@ -2716,50 +2604,8 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
       rig.addG(rg, new THREE.CylinderGeometry(0.28, 0.34, 2.2, 7), mBark, 0, 0.26, 0, 0, ri * 0.7, Math.PI * 0.5, 1, 1, 1, 0.016);
       rig.addG(rg, new THREE.DodecahedronGeometry(0.48, 0), mAshlar, 0.65, 0.24, 0.32, 0.2, ri, 0, 1.15, 0.72, 1.0, 0.014);
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, 'prop_rack', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(rg);
-  });
-  // Pass 4: Seerwood outer corner ranger cairns (trail monolith, quiver barrel & emerald scout lantern)
-  [[7.2, 6.8], [60.2, 6.8], [7.2, 37.8], [60.2, 38.2], [25.0, 31.8], [42.5, 31.8]].forEach(([sx, sy], si) => {
-    if (!isFootprintFree(sx, sy, 2.0, 1.6)) return;
-    const sp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z);
-    if (si < 4) {
-      rig.addG(sg, new THREE.CylinderGeometry(0.95, 1.12, 0.24, 7), mAshlar, 0, 0.12, 0, 0, si * 0.4, 0, 1, 1, 1, 0.018);
-      rig.addG(sg, new THREE.TorusGeometry(0.98, 0.075, 5, 12), rfMoss, 0, 0.24, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(sg, new THREE.CylinderGeometry(0.38, 0.58, 2.05, 6), mAshlar, -0.18, 1.16, 0, 0.05, si, -0.05, 1, 1, 0.75, 0.020);
-      rig.addG(sg, new THREE.TorusGeometry(0.46, 0.036, 5, 8), glEm, -0.18, 1.24, 0, Math.PI * 0.5, 0, 0, 1, 0.78, 1, 0.008);
-      rig.addG(sg, new THREE.BoxGeometry(0.56, 0.09, 0.09), mWood, -0.58, 1.82, 0, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(sg, new THREE.ConeGeometry(0.12, 0.14, 5), mIron, -0.78, 1.76, 0, 0, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(sg, new THREE.OctahedronGeometry(0.15, 0), glWarm, -0.78, 1.60, 0, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
-      rig.addG(sg, new THREE.ConeGeometry(0.55, 0.42, 6), mLeaf, -0.18, 2.28, 0, 0, si, 0, 1, 1, 0.9, 0.014);
-      rig.addG(sg, new THREE.TorusGeometry(0.17, 0.024, 4, 6), mIron, -0.18, 2.48, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(sg, new THREE.OctahedronGeometry(0.22, 0), glEm, -0.18, 2.62, 0, 0, 0, 0, 0.9, 1.35, 0.9, 0.012);
-      rig.addG(sg, new THREE.CylinderGeometry(0.24, 0.28, 0.72, 8), mBark, 0.54, 0.56, 0.18, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(sg, new THREE.TorusGeometry(0.26, 0.028, 5, 8), mIron, 0.54, 0.78, 0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(sg, new THREE.TorusGeometry(0.28, 0.026, 5, 8), mIron, 0.54, 0.34, 0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      [[-0.07, 0.10], [0.08, -0.09]].forEach(([ax, rx]) => {
-        rig.addG(sg, new THREE.CylinderGeometry(0.024, 0.024, 0.86, 4), mWood, 0.54 + ax, 1.04, 0.18, rx, 0, rx * 0.5, 1, 1, 1, 0.008);
-        rig.addG(sg, new THREE.ConeGeometry(0.048, 0.14, 4), mBanG, 0.54 + ax, 1.46, 0.18, rx, 0, 0, 1, 1, 1, 0.008);
-      });
-      rig.addG(sg, new THREE.TorusGeometry(0.44, 0.042, 5, 10, Math.PI * 1.15), mWood, -0.68, 0.92, 0.28, 0, Math.PI * 0.35, Math.PI * 0.42, 1, 1, 1, 0.012);
-      rig.addG(sg, new THREE.CylinderGeometry(0.055, 0.075, 1.88, 6), mBark, -0.58, 1.12, -0.44, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(sg, new THREE.TorusGeometry(0.11, 0.022, 4, 6), mIron, -0.58, 0.22, -0.44, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(sg, new THREE.TorusGeometry(0.11, 0.018, 4, 6), mIron, -0.58, 2.04, -0.44, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
-      rig.addG(sg, new THREE.OctahedronGeometry(0.16, 0), glWarm, -0.58, 2.18, -0.44, 0, 0, 0, 0.85, 1.3, 0.85, 0.010);
-    } else {
-      [-0.78, 0.78].forEach((bx) => rig.addG(sg, new THREE.BoxGeometry(0.16, 0.74, 0.92), mBeam, bx, 0.37, 0, 0, 0, 0, 1, 1, 1, 0.014));
-      [-0.32, 0.32].forEach((lz) => rig.addG(sg, new THREE.CylinderGeometry(0.20, 0.22, 1.95, 7), mBark, 0, 0.24, lz, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.014));
-      rig.addG(sg, new THREE.CylinderGeometry(0.20, 0.22, 1.95, 7), mWood, 0, 0.56, 0, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.014);
-      rig.addG(sg, new THREE.TorusGeometry(0.42, 0.04, 5, 10, Math.PI * 1.15), mWood, -0.52, 0.96, 0.36, 0, Math.PI * 0.28, Math.PI * 0.45, 1, 1, 1, 0.010);
-      rig.addG(sg, new THREE.CylinderGeometry(0.22, 0.26, 0.68, 8), mBark, 0.56, 0.86, 0.12, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(sg, new THREE.TorusGeometry(0.24, 0.025, 5, 8), mIron, 0.56, 1.06, 0.12, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(sg, new THREE.TorusGeometry(0.26, 0.024, 5, 8), mIron, 0.56, 0.66, 0.12, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      [[-0.06, 0.12], [0.07, -0.10]].forEach(([ax, rx]) => {
-        rig.addG(sg, new THREE.CylinderGeometry(0.022, 0.022, 0.78, 4), mWood, 0.56 + ax, 1.32, 0.12, rx, 0, rx * 0.5, 1, 1, 1, 0.008);
-        rig.addG(sg, new THREE.ConeGeometry(0.045, 0.13, 4), mBanG, 0.56 + ax, 1.68, 0.12, rx, 0, 0, 1, 1, 1, 0.008);
-      });
-      rig.addG(sg, new THREE.OctahedronGeometry(0.18, 0), glEm, -0.12, 0.96, -0.16, 0, 0.3, 0, 0.9, 1.2, 0.9, 0.010);
-    }
-    sGrp.add(sg);
   });
   [[59.0, 19.6, 1], [59.0, 26.4, -1]].forEach(([gx, gy, dir]) => {
     if (!isFootprintFree(gx, gy, 1.2, 1.2)) return;
@@ -2773,6 +2619,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(sg, new THREE.BoxGeometry(0.52, 0.06, 0.08), mBark, -0.22, 0.96, 0, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.005);
     rig.addG(sg, new THREE.TorusGeometry(0.12, 0.018, 4, 6), mIron, 0, 2.34, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(sg, new THREE.OctahedronGeometry(0.15, 0), glWarm, 0, 2.48, 0, 0, 0.25, 0, 0.85, 1.25, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'signpost', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(sg);
   });
   [[61.5, 20.4], [61.5, 25.6]].forEach(([bx, by]) => {
@@ -2783,6 +2630,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(bg, new THREE.TorusGeometry(0.25, 0.032, 5, 8), mCopper, 0, 1.18, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     rig.addG(bg, new THREE.TorusGeometry(0.13, 0.020, 4, 6), mIron, 0, 1.64, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(bg, new THREE.OctahedronGeometry(0.16, 0), glEm, 0, 1.78, 0, 0, 0.4, 0, 0.85, 1.25, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'trim_lamp', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(bg);
   });
   [[21.5, 38.6, 0.20], [46.5, 38.6, -0.20]].forEach(([lx, ly, rotL]) => {
@@ -2793,6 +2641,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(lg, new THREE.CylinderGeometry(0.08, 0.11, 2.25, 6), mBark, 0.68, 1.12, -0.14, 0, 0, 0, 1, 1, 1, 0.014);
     rig.addG(lg, new THREE.TorusGeometry(0.14, 0.022, 4, 6), mIron, 0.68, 2.24, -0.14, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(lg, new THREE.OctahedronGeometry(0.20, 0), glEm, 0.68, 2.38, -0.14, 0, 0, 0, 0.85, 1.35, 0.85, 0.012);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(lg, 'trim_lamp', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(lg);
   });
   [[13.8, 11.8, 0.22], [53.8, 11.2, -0.22], [14.2, 34.8, -0.16], [53.2, 35.2, 0.16]].forEach(([sgX, sgY, rotS]) => {
@@ -2801,6 +2650,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(sg, new THREE.BoxGeometry(0.92, 0.58, 0.74), mCrate, 0, 0.29, 0, 0, 0, 0, 1, 1, 1, 0.020);
     rig.addG(sg, new THREE.CylinderGeometry(0.24, 0.28, 0.64, 8), mBark, 0.72, 0.32, 0.06, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(sg, new THREE.CylinderGeometry(0.25, 0.26, 0.08, 8), mCopper, 0.72, 0.54, 0.06, 0, 0, 0, 1, 1, 1, 0.012);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'prop_crate', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(sg);
   });
   // Pass 2: Seerwood Fletching Bench & north approach woodsmen dressing
@@ -2816,6 +2666,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(wg, new THREE.TorusGeometry(0.11, 0.024, 4, 8), mWood, -0.46, 0.14, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(wg, new THREE.TorusGeometry(0.12, 0.018, 4, 6), mIron, -0.46, 1.80, -0.18, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(wg, new THREE.OctahedronGeometry(0.16, 0), glEm, -0.46, 1.94, -0.18, 0, 0, 0, 0.9, 1.3, 0.9, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(wg, 'prop_barrel', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(wg);
   });
   [[28.5, 11.8], [39.5, 11.8]].forEach(([sx, sy]) => {
@@ -2826,6 +2677,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     [-0.36, 0.36].forEach((bx) => rig.addG(sg, new THREE.BoxGeometry(0.48, 0.12, 0.12), mWood, bx, 2.02, 0, 0, 0, bx < 0 ? 0.55 : -0.55, 1, 1, 1, 0.010));
     rig.addG(sg, new THREE.TorusGeometry(0.16, 0.022, 4, 6), mIron, 0, 2.28, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(sg, new THREE.OctahedronGeometry(0.20, 0), glWarm, 0, 2.45, 0, 0, 0, 0, 0.9, 1.25, 0.9, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'trim_lamp', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(sg);
   });
   // Seerwood woodsmen archery outposts: straw butts, quiver barrels, log workbenches & trail lanterns
@@ -2847,6 +2699,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(rg, new THREE.CylinderGeometry(0.07, 0.09, 1.95, 6), mBark, 0.86, 1.02, -0.52, 0, 0, 0, 1, 1, 1, 0.012);
     rig.addG(rg, new THREE.TorusGeometry(0.13, 0.020, 4, 6), mCopper, 0.86, 1.92, -0.52, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(rg, new THREE.OctahedronGeometry(0.18, 0), glEm, 0.86, 2.08, -0.52, 0, 0.3, 0, 0.85, 1.32, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, 'prop_target', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(rg);
   });
   [[14.4, 12.6, 0.20], [53.6, 12.6, -0.20], [22.4, 13.8, -0.14], [45.6, 13.8, 0.14]].forEach(([fx, fy, fyaw], fi) => {
@@ -2869,6 +2722,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(fg, new THREE.CylinderGeometry(0.065, 0.085, 2.02, 6), mBark, -0.84, 1.08, -0.46, 0, 0, 0, 1, 1, 1, 0.012);
     rig.addG(fg, new THREE.TorusGeometry(0.12, 0.020, 4, 6), mCopper, -0.84, 1.98, -0.46, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(fg, new THREE.OctahedronGeometry(0.18, 0), fi % 2 ? glEm : glWarm, -0.84, 2.16, -0.46, 0, 0.25, 0, 0.86, 1.32, 0.86, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(fg, 'prop_rack', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(fg);
   });
   [[14.8, 33.8, 0.18], [53.2, 33.8, -0.18], [22.6, 35.6, -0.12], [45.4, 35.6, 0.12]].forEach(([ax, ay, ayaw], ai) => {
@@ -2893,6 +2747,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(pg, new THREE.CylinderGeometry(0.06, 0.08, 1.98, 6), mBark, 0.92, 1.04, 0.62, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(pg, new THREE.TorusGeometry(0.12, 0.020, 4, 6), mCopper, 0.92, 1.94, 0.62, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(pg, new THREE.OctahedronGeometry(0.17, 0), ai % 2 ? glWarm : glEm, 0.92, 2.12, 0.62, 0, 0.3, 0, 0.85, 1.30, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(pg, 'prop_target', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(pg);
   });
   [[9.2, 22.4, 0.14], [58.8, 22.4, -0.14], [9.2, 28.8, -0.12], [58.8, 28.8, 0.12]].forEach(([hx, hy, hyaw], hi) => {
@@ -2913,6 +2768,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(hg, new THREE.CylinderGeometry(0.06, 0.08, 1.98, 6), mBark, -0.82, 1.04, 0.46, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(hg, new THREE.TorusGeometry(0.12, 0.020, 4, 6), mCopper, -0.82, 1.94, 0.46, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(hg, new THREE.OctahedronGeometry(0.17, 0), hi % 2 ? glEm : glWarm, -0.82, 2.12, 0.46, 0, 0.28, 0, 0.85, 1.30, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(hg, 'prop_rack', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(hg);
   });
   [[14.8, 12.6, 0.22], [53.2, 12.6, -0.22], [22.6, 13.8, -0.16], [45.4, 13.8, 0.16]].forEach(([bx, by, byaw], bi) => {
@@ -2934,6 +2790,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(bg, new THREE.CylinderGeometry(0.06, 0.08, 2.04, 6), mBark, -0.92, 1.08, 0.62, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(bg, new THREE.TorusGeometry(0.12, 0.020, 4, 6), mCopper, -0.92, 2.00, 0.62, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(bg, new THREE.OctahedronGeometry(0.17, 0), bi % 2 ? glEm : glWarm, -0.92, 2.18, 0.62, 0, 0.32, 0, 0.85, 1.30, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_bench', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(bg);
   });
   [[26.4, 15.8, 0.22], [41.6, 15.8, -0.22], [26.4, 29.8, -0.18], [41.6, 29.8, 0.18]].forEach(([wx, wy, wyaw], wi) => {
@@ -2953,6 +2810,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     [-0.06, 0.06].forEach((qx) => rig.addG(wg, new THREE.ConeGeometry(0.045, 0.18, 4), mBanG, 0.56 + qx, 0.74, 0.24, 0.12, 0, qx * 1.6, 1, 1, 1, 0.006));
     rig.addG(wg, new THREE.CylinderGeometry(0.055, 0.075, 1.92, 6), mBark, -0.84, 1.02, 0.52, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(wg, new THREE.OctahedronGeometry(0.16, 0), wi % 2 ? glEm : glWarm, -0.84, 2.08, 0.52, 0, 0.28, 0, 0.85, 1.30, 0.85, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(wg, 'prop_table', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(wg);
   });
   [[19.2, 22.8, 0.14], [48.8, 22.8, -0.14], [19.2, 28.4, -0.14], [48.8, 28.4, 0.14]].forEach(([rx, ry, ryaw], ri) => {
@@ -2972,6 +2830,7 @@ function buildReachTownSetDressing(mapId, mod, api, rig, mkM, geo) {
     rig.addG(rg, new THREE.TorusGeometry(0.20, 0.024, 4, 8), mCopper, 0.52, 0.48, 0.36, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(rg, new THREE.CylinderGeometry(0.055, 0.07, 1.82, 6), mBark, -0.84, 0.96, 0.46, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(rg, new THREE.OctahedronGeometry(0.15, 0), ri % 2 ? glWarm : glEm, -0.84, 1.98, 0.46, 0, 0.28, 0, 0.85, 1.30, 0.85, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, 'prop_target', { zone: 'seerwood', source: 'buildReachTownSetDressing' });
     sGrp.add(rg);
   });
   syncCol('seerwood', '_swTownColV3', swH, [[40.2, 11.4, 0.8, 1.8], [39.0, 35.8, 0.9, 0.9], [21.5, 38.6, 0.6, 0.5], [46.5, 38.6, 0.6, 0.5]]); batchStaticGroup25D(sGrp); return true; }
@@ -3028,6 +2887,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
       rig.addG(tg, new THREE.BoxGeometry(0.08, 1.75, 0.14), glViolet, 1.62, 3.85, 0.46, 0, 0, 0, 1, 1, 1, 0.006);
       rig.addG(tg, new THREE.BoxGeometry(0.08, 1.75, 0.14), glViolet, 1.62, 3.85, -0.46, 0, 0, 0, 1, 1, 1, 0.006);
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'tower_bastion', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(tg); }); const wgp = api.tileToWorld(3.8, 23.0);
   rig.addG(grp, new THREE.BoxGeometry(1.8 * TILE_W, 1.38, 7.6 * TILE_Z), mFrostStone, wgp.x, 4.35, wgp.z, 0, 0, 0, 1, 1, 1, 0.024);
   rig.addG(grp, new THREE.BoxGeometry(1.98 * TILE_W, 0.16, 7.75 * TILE_Z), mBrass, wgp.x, 3.68, wgp.z, 0, 0, 0, 1, 1, 1, 0.014);
@@ -3084,6 +2944,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(og, new THREE.BoxGeometry(0.62, 2.35, 0.62), mObsid, px, 1.32, pz, -Math.sin(a) * 0.14, 0, Math.cos(a) * 0.14, 1, 1, 1, 0.018);
     rig.addG(og, new THREE.TorusGeometry(0.34, 0.044, 5, 10), mBrass, px * 0.94, 2.40, pz * 0.94, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     rig.addG(og, new THREE.OctahedronGeometry(0.28, 0), k % 2 ? glViolet : glCyan, px * 0.92, 2.68, pz * 0.92, 0, 0, 0, 0.9, 1.4, 0.9, 0.012); }
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(og, 'trim_landmark', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
   grp.add(og); const cpN = api.tileToWorld(28.0, 14.1), cpS = api.tileToWorld(28.0, 18.8), cMidZ = (cpN.z + cpS.z) * 0.5, cSpanZ = Math.abs(cpS.z - cpN.z);
   [cpN, cpS].forEach((p, ci) => {
     rig.addG(grp, new THREE.BoxGeometry(1.88, 0.28, 1.88), mObsid, p.x, 0.14, p.z, 0, 0, 0, 1, 1, 1, 0.014);
@@ -3099,7 +2960,9 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
   rig.addG(grp, new THREE.OctahedronGeometry(0.18, 0), glCyan, cpN.x, 4.52, cMidZ, 0, 0, 0, 0.85, 1.25, 0.85, 0.008);
   const gsP = api.tileToWorld(40.0, 35.0), gsG = new THREE.Group(); gsG.position.set(gsP.x, 0, gsP.z);
   rig.addG(gsG, new THREE.CylinderGeometry(1.45, 1.78, 4.58, 8), mFrostStone, 0, 2.29, 0, 0, 0, 0, 1, 1, 1.12, 0.022);
-  [-1.2, 1.2].forEach((sx) => rig.addG(gsG, new THREE.BoxGeometry(0.32, 2.1, 0.62), glCyan, sx, 2.35, 0, 0, 0, 0, 1, 1, 1, 0.012)); grp.add(gsG);
+  [-1.2, 1.2].forEach((sx) => rig.addG(gsG, new THREE.BoxGeometry(0.32, 2.1, 0.62), glCyan, sx, 2.35, 0, 0, 0, 0, 1, 1, 1, 0.012));
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(gsG, 'structure_gate', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
+  grp.add(gsG);
   [[24.6, 19.4, 0.35, mAwnSapph], [42.2, 26.0, -2.75, mAwnViolet], [30.2, 31.2, 0.15, mAwnSapph]].forEach(([sx, sy, rot, mAwn], si) => {
     const sp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z); sg.rotation.y = rot;
     rig.addG(sg, new THREE.BoxGeometry(3.12, 0.14, 1.32), mIron, 0, 0.07, 0.2, 0, 0, 0, 1, 1, 1, 0.014);
@@ -3121,7 +2984,9 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(sg, new THREE.ConeGeometry(0.11, 0.18, 6), mBrass, 1.48, 2.22, 0.78, 0, 0, 0, 1, 1, 1, 0.006);
     rig.addG(sg, new THREE.BoxGeometry(0.68, 0.36, 0.56), mCrate, 1.88, 0.18, 0.18, 0, 0.18, 0, 1, 1, 1, 0.012);
     rig.addG(sg, new THREE.BoxGeometry(0.46, 0.12, 0.36), mBanner, 1.88, 0.42, 0.18, 0, 0.32, 0, 1, 1, 1, 0.008);
-    [-0.65, 0, 0.65].forEach((gx, gi) => rig.addG(sg, new THREE.OctahedronGeometry(0.18, 0), (si + gi) % 2 ? glCyan : glViolet, gx, 1.22, 0.2, 0, 0, 0, 0.85, 1.4, 0.85, 0.010)); grp.add(sg); });
+    [-0.65, 0, 0.65].forEach((gx, gi) => rig.addG(sg, new THREE.OctahedronGeometry(0.18, 0), (si + gi) % 2 ? glCyan : glViolet, gx, 1.22, 0.2, 0, 0, 0, 0.85, 1.4, 0.85, 0.010));
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'prop_stall', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
+    grp.add(sg); });
   [[26.2, 26.2], [41.8, 19.8]].forEach(([ax, ay], ai) => {
     const ap = api.tileToWorld(ax, ay), ag = new THREE.Group(); ag.position.set(ap.x, 0, ap.z); rig.addG(ag, new THREE.CylinderGeometry(1.05, 1.25, 0.42, 8), mGlacier, 0, 0.21, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(ag, new THREE.TorusGeometry(1.22, 0.055, 5, 14), mIron, 0, 0.08, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
@@ -3135,7 +3000,9 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(ag, new THREE.TorusGeometry(0.46, 0.04, 5, 12), mBrass, 0, 1.15, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     rig.addG(ag, new THREE.TorusGeometry(0.56, 0.06, 7, 16), mBrass, 0, 1.75, 0, 0.45, ai ? -0.4 : 0.4, 0, 1, 1, 1, 0.012);
     rig.addG(ag, new THREE.TorusGeometry(0.42, 0.04, 6, 14), ai ? glCyan : glViolet, 0, 1.75, 0, -0.52, ai ? 0.5 : -0.5, 0.22, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.OctahedronGeometry(0.24, 0), ai ? glViolet : glCyan, 0, 1.75, 0, 0, 0, 0, 1, 1.3, 1, 0.010); grp.add(ag); });
+    rig.addG(ag, new THREE.OctahedronGeometry(0.24, 0), ai ? glViolet : glCyan, 0, 1.75, 0, 0, 0, 0, 1, 1.3, 1, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(ag, 'trim_landmark', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
+    grp.add(ag); });
   [[10.5, 20.4], [17.5, 20.4], [24.5, 20.4], [10.5, 25.6], [17.5, 25.6], [24.5, 25.6], [29.0, 18.2], [39.0, 18.2], [29.0, 27.2], [39.0, 27.2]].forEach(([lx, ly], li) => {
     const lp = api.tileToWorld(lx, ly), lg = new THREE.Group(); lg.position.set(lp.x, 0, lp.z);
     const cMain = li % 2 ? glViolet : glCyan, cSub = li % 2 ? glCyan : glViolet;
@@ -3156,6 +3023,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     }
     rig.addG(lg, new THREE.OctahedronGeometry(0.10, 0), cSub, 0.36, 2.98, 0, 0, 0, 0, 0.85, 1.35, 0.85, 0.008);
     rig.addG(lg, new THREE.OctahedronGeometry(0.10, 0), cSub, -0.36, 2.98, 0, 0, 0, 0, 0.85, 1.35, 0.85, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(lg, 'trim_lamp', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(lg);
   });
   [[6.4, 18.8], [6.4, 27.2], [23.8, 30.2], [44.2, 30.2], [14.5, 16.5], [53.5, 18.2]].forEach(([rx, ry], ri) => {
@@ -3182,36 +3050,8 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
       rig.addG(rg, new THREE.OctahedronGeometry(0.15, 0), cAlt, 0.26, 0.62, 0.14, -0.22, ri * 0.8, 0.28, 0.68, 1.48, 0.68, 0.010);
       rig.addG(rg, new THREE.TorusGeometry(0.34, 0.032, 5, 10), mBrass, -0.12, 0.64, 0.04, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, 'prop_crystal', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(rg);
-  });
-  // Pass 4: Frosthold outer corner mage shrines (focus spires, astrolabe rings & grimoire lecterns)
-  [[7.5, 6.8], [60.8, 6.8], [7.5, 39.2], [60.8, 39.2]].forEach(([fx, fy], fi) => {
-    if (!isFree(fx, fy, 2.0, 1.6)) return;
-    const fp = api.tileToWorld(fx, fy), fg = new THREE.Group(); fg.position.set(fp.x, 0, fp.z); fg.rotation.y = fi * 0.6;
-    const cGlow = fi % 2 ? glViolet : glCyan, cAlt = fi % 2 ? glCyan : glViolet;
-    rig.addG(fg, new THREE.CylinderGeometry(1.12, 1.28, 0.24, 6), mObsid, 0, 0.12, 0, 0, 0, 0, 1, 1, 1, 0.022);
-    rig.addG(fg, new THREE.TorusGeometry(1.26, 0.048, 5, 12), mIron, 0, 0.08, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(fg, new THREE.CylinderGeometry(0.86, 0.98, 0.20, 6), mFrostStone, 0, 0.34, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(fg, new THREE.TorusGeometry(0.99, 0.036, 5, 12), mIron, 0, 0.25, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(fg, new THREE.CylinderGeometry(0.20, 0.34, 1.55, 6), mObsid, 0.42, 1.20, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(fg, new THREE.TorusGeometry(0.35, 0.04, 5, 10), mBrass, 0.42, 0.54, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(fg, new THREE.TorusGeometry(0.22, 0.028, 5, 10), mBrass, 0.42, 1.98, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(fg, new THREE.OctahedronGeometry(0.32, 0), cGlow, 0.42, 2.38, 0, 0, fi * 0.5, 0, 0.82, 1.52, 0.82, 0.014);
-    rig.addG(fg, new THREE.TorusGeometry(0.58, 0.045, 6, 14), fi % 2 ? mIce : mBrass, 0.42, 2.38, 0, 0.48, fi * 0.6, 0.22, 1, 1, 1, 0.012);
-    rig.addG(fg, new THREE.TorusGeometry(0.42, 0.036, 5, 12), cAlt, 0.42, 2.38, 0, -0.52, -fi * 0.4, -0.26, 1, 1, 1, 0.008);
-    rig.addG(fg, new THREE.CylinderGeometry(0.14, 0.20, 0.92, 6), mFrostStone, -0.46, 0.88, 0.12, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(fg, new THREE.BoxGeometry(0.66, 0.10, 0.50), mBrass, -0.46, 1.38, 0.12, 0.38, 0.18, 0, 1, 1, 1, 0.012);
-    rig.addG(fg, new THREE.BoxGeometry(0.56, 0.08, 0.42), mBanner, -0.46, 1.44, 0.12, 0.38, 0.18, 0, 1, 1, 1, 0.010);
-    rig.addG(fg, new THREE.BoxGeometry(0.46, 0.06, 0.34), mSnow, -0.46, 1.48, 0.12, 0.38, 0.18, 0, 1, 1, 1, 0.010);
-    rig.addG(fg, new THREE.BoxGeometry(0.06, 0.08, 0.36), mBrass, -0.46, 1.50, 0.12, 0.38, 0.18, 0, 1, 1, 1, 0.006);
-    rig.addG(fg, new THREE.OctahedronGeometry(0.10, 0), cGlow, -0.18, 1.56, 0.04, 0, 0.4, 0, 0.9, 1.15, 0.9, 0.006);
-    rig.addG(fg, new THREE.CylinderGeometry(0.08, 0.08, 0.42, 6), mSnow, -0.82, 0.58, 0.42, 0.15, 0.4, Math.PI * 0.5, 1, 1, 1, 0.008);
-    rig.addG(fg, new THREE.CylinderGeometry(0.08, 0.08, 0.42, 6), mBanner, -0.82, 0.72, 0.38, -0.2, 0.6, Math.PI * 0.46, 1, 1, 1, 0.008);
-    rig.addG(fg, new THREE.CylinderGeometry(0.06, 0.08, 1.92, 6), mIron, -0.82, 1.18, -0.48, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(fg, new THREE.TorusGeometry(0.13, 0.024, 5, 8), mBrass, -0.82, 2.14, -0.48, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(fg, new THREE.OctahedronGeometry(0.18, 0), cAlt, -0.82, 2.26, -0.48, 0, 0, 0, 0.85, 1.35, 0.85, 0.010);
-    rig.addG(fg, new THREE.ConeGeometry(0.13, 0.22, 6), mBrass, -0.82, 2.54, -0.48, 0, 0, 0, 1, 1, 1, 0.006);
-    grp.add(fg);
   });
   [[8.8, 19.6, 1], [8.8, 26.4, -1]].forEach(([gx, gy, dir]) => {
     if (!isFree(gx, gy, 1.2, 1.2)) return;
@@ -3228,6 +3068,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(sg, new THREE.TorusGeometry(0.16, 0.024, 5, 8), mBrass, 0, 2.42, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     rig.addG(sg, new THREE.OctahedronGeometry(0.20, 0), cGlow, 0, 2.66, 0, 0, 0.35, 0, 0.82, 1.42, 0.82, 0.010);
     rig.addG(sg, new THREE.TorusGeometry(0.32, 0.028, 5, 10), dir > 0 ? mBrass : mIce, 0, 2.66, 0, 0.48, 0.25, 0, 1, 1, 1, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'signpost', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(sg);
   });
   [[21.0, 12.6], [47.0, 12.6]].forEach(([cxG, cyG], ci) => {
@@ -3245,6 +3086,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(cg, new THREE.OctahedronGeometry(0.28, 0), cMain, 0, 1.88, 0, 0, 0.25, 0, 0.84, 1.42, 0.84, 0.014);
     rig.addG(cg, new THREE.TorusGeometry(0.48, 0.036, 5, 12), mBrass, 0, 1.88, 0, 0.48, ci * 0.6, 0.20, 1, 1, 1, 0.010);
     rig.addG(cg, new THREE.TorusGeometry(0.62, 0.028, 5, 14), cAlt, 0, 1.88, 0, -0.52, ci * 0.4, -0.22, 1, 1, 1, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(cg, 'prop_crystal', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(cg);
   });
   const rawFh = [[27.6, 9.8, 5.0, 3.6, 1, 0], [40.2, 10.2, 4.8, 3.6, 0, 0], [18.5, 13.8, 5.0, 3.6, 2, 0.08], [49.8, 13.8, 5.0, 3.6, 0, -0.08], [52.5, 22.8, 4.8, 3.6, 1, -Math.PI * 0.5], [18.2, 32.8, 5.2, 3.6, 0, 0], [29.2, 35.8, 5.2, 3.6, 2, 0], [49.5, 34.8, 5.0, 3.6, 1, 0], [59.8, 15.5, 5.0, 3.6, 2, 0], [59.8, 29.5, 5.0, 3.6, 0, 0]];
@@ -3302,7 +3144,9 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     });
     [-W * 0.38, W * 0.38].forEach((ex) => rig.addG(hg, new THREE.BoxGeometry(0.14, 0.62, 0.24), mBrass, ex, 2.74, D * 0.50, 0.32, 0, 0, 1, 1, 1, 0.008));
     [-W * 0.52, W * 0.52].forEach((bx) => rig.addG(hg, new THREE.OctahedronGeometry(0.38, 0), mIce, bx, 1.35, 0, 0, 0, 0, 0.7, 3.2, 0.8, 0.014)); }
-    [-W * 0.26, W * 0.26].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.78, 0.82, 0.16), idx % 2 ? glWarm : glCyan, wx, 1.48, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); grp.add(hg); });
+    [-W * 0.26, W * 0.26].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.78, 0.82, 0.16), idx % 2 ? glWarm : glCyan, wx, 1.48, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012));
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(hg, 'building_house', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
+    grp.add(hg); });
   [[10.5, 5.5], [22.5, 5.2], [45.5, 5.2], [58.0, 5.8], [9.5, 39.5], [22.0, 41.2], [43.5, 41.2], [58.5, 40.5]].forEach(([tx, ty], i) => { if (!isFree(tx, ty, 1.2, 1.2)) return;
     const tp = api.tileToWorld(tx, ty), sc = 1.02 + (i % 3) * 0.16, tg = new THREE.Group(); tg.position.set(tp.x, 0, tp.z);
     rig.addG(tg, new THREE.CylinderGeometry(0.68 * sc, 0.88 * sc, 0.22 * sc, 6), mObsid, 0, 0.11 * sc, 0, 0, i * 0.5, 0, 1, 1, 1, 0.012);
@@ -3314,7 +3158,9 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     if (i % 2 === 0) rig.addG(tg, new THREE.OctahedronGeometry(0.15 * sc, 0), glCyan, 0.58 * sc, 1.56 * sc, 0.20 * sc, 0, 0.3, 0, 0.85, 1.3, 0.85, 0.008);
     [[1.85, 2.2, 2.0], [1.42, 1.9, 3.2], [0.95, 1.55, 4.2]].forEach(([r, h, y]) => {
     rig.addG(tg, new THREE.ConeGeometry(r * sc, h * sc, 7), mPine, 0, y * sc, 0, 0, 0, 0, 1, 1, 1, 0.020);
-    rig.addG(tg, new THREE.ConeGeometry(r * 0.86 * sc, h * 0.42 * sc, 7), mPineSnow, 0, (y + h * 0.28) * sc, 0, 0, 0, 0, 1, 1, 1, 0.012); }); grp.add(tg); });
+    rig.addG(tg, new THREE.ConeGeometry(r * 0.86 * sc, h * 0.42 * sc, 7), mPineSnow, 0, (y + h * 0.28) * sc, 0, 0, 0, 0, 1, 1, 1, 0.012); });
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'foliage_tree', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
+    grp.add(tg); });
   // Frosthold mystic mage guild dressing: rune pylons, spellbook lecterns, arcane braziers & celestial orreries
   [[22.8, 18.2], [45.2, 18.2], [22.8, 27.6], [45.2, 27.6]].forEach(([px, py], pi) => {
     if (!isFree(px, py, 1.4, 1.4)) return;
@@ -3346,6 +3192,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
       rig.addG(pg, new THREE.TorusGeometry(0.10, 0.018, 4, 8), mBrass, rx, 1.24 + si * 0.22, rz, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.005);
       rig.addG(pg, new THREE.OctahedronGeometry(0.11, 0), si % 2 ? pAlt : pMain, rx, 1.42 + si * 0.22, rz, 0.2, ang, 0.15, 0.8, 1.5, 0.8, 0.008);
     });
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(pg, 'prop_pylon', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(pg);
   });
   [[31.0, 14.5, 0], [37.0, 14.5, 0], [31.0, 30.8, Math.PI], [37.0, 30.8, Math.PI]].forEach(([lx, ly, rotL], li) => {
@@ -3377,6 +3224,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(lg, new THREE.OctahedronGeometry(0.055, 0), glWarm, 0.14, 1.50, 0.12, 0, 0, 0, 0.85, 1.2, 0.85, 0.005);
     rig.addG(lg, new THREE.TorusGeometry(0.26, 0.024, 5, 12), lAlt, 0, 1.72, 0.04, 0.48, li * 0.6, 0.2, 1, 1, 1, 0.008);
     rig.addG(lg, new THREE.OctahedronGeometry(0.13, 0), lMain, 0, 1.72, 0.04, 0, 0, 0, 0.9, 1.35, 0.9, 0.010);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(lg, 'prop_lectern', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(lg);
   });
   [[16.8, 20.2], [16.8, 25.8], [48.0, 17.5], [48.0, 29.0]].forEach(([bx, by], bi) => {
@@ -3404,6 +3252,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(bg, new THREE.ConeGeometry(0.18, 0.48, 6), glWarm, 0, 1.56, 0, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(bg, new THREE.TorusGeometry(0.42, 0.032, 5, 12), mBrass, 0, 1.88, 0, 0.55, bi * 0.6, 0, 1, 1, 1, 0.008);
     rig.addG(bg, new THREE.OctahedronGeometry(0.16, 0), cAlt, 0, 1.98, 0, 0, bi, 0, 0.85, 1.4, 0.85, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(bg, 'prop_brazier', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(bg);
   });
   [[12.0, 12.2], [55.8, 12.2]].forEach(([ox, oy], oi) => {
@@ -3440,23 +3289,8 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
       rig.addG(og, new THREE.TorusGeometry(0.10, 0.018, 4, 8), mBrass, rx, 2.00 + Math.sin(ang) * 0.22, rz, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.005);
       rig.addG(og, new THREE.OctahedronGeometry(0.12, 0), pi % 2 ? oAlt : oMain, rx, 2.18 + Math.sin(ang) * 0.22, rz, 0.2, ang, 0.1, 0.85, 1.25, 0.85, 0.008);
     });
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(og, 'prop_orrery', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(og);
-  });
-  // Pass 2: Frosthold Runecrafting Conduit & north approach mage dressing
-  [[36.8, 17.8, 0.14], [42.2, 17.8, -0.14], [36.8, 21.8, -0.10]].forEach(([wx, wy, rotW], wi) => {
-    if (!isFree(wx, wy, 1.4, 1.2)) return;
-    const wp = api.tileToWorld(wx, wy), wg = new THREE.Group(); wg.position.set(wp.x, 0, wp.z); wg.rotation.y = rotW;
-    const wMain = wi % 2 ? glViolet : glCyan, wAlt = wi % 2 ? glCyan : glViolet;
-    rig.addG(wg, new THREE.CylinderGeometry(0.44, 0.56, 0.34, 6), mObsid, 0, 0.17, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(wg, new THREE.TorusGeometry(0.54, 0.034, 5, 12), mIron, 0, 0.08, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(wg, new THREE.TorusGeometry(0.50, 0.036, 5, 12), wMain, 0, 0.35, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(wg, new THREE.CylinderGeometry(0.14, 0.22, 1.25, 6), mFrostStone, 0, 0.92, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(wg, new THREE.TorusGeometry(0.23, 0.026, 5, 8), mIron, 0, 0.32, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(wg, new THREE.TorusGeometry(0.22, 0.026, 5, 8), mBrass, 0, 0.96, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(wg, new THREE.CylinderGeometry(0.24, 0.18, 0.12, 6), mBrass, 0, 1.50, 0, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(wg, new THREE.TorusGeometry(0.36, 0.028, 5, 12), wAlt, 0, 1.82, 0, 0.45, wi * 0.5, 0.18, 1, 1, 1, 0.008);
-    rig.addG(wg, new THREE.OctahedronGeometry(0.24, 0), wMain, 0, 1.82, 0, 0, wi * 0.4, 0, 0.85, 1.4, 0.85, 0.012);
-    grp.add(wg);
   });
   [[28.5, 11.8], [39.5, 11.8]].forEach(([sx, sy], si) => {
     if (!isFree(sx, sy, 1.4, 1.4)) return;
@@ -3480,6 +3314,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(sg, new THREE.OctahedronGeometry(0.14, 0), cAlt, 0, 2.52, 0, 0, si, 0, 0.85, 1.45, 0.85, 0.008);
     rig.addG(sg, new THREE.TorusGeometry(0.28, 0.024, 5, 12), mBrass, 0, 2.52, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     [-0.58, 0.58].forEach((ox, oi) => rig.addG(sg, new THREE.OctahedronGeometry(0.10, 0), oi ? cMain : cAlt, ox, 1.98 + oi * 0.14, 0, 0.2, ox, 0, 0.8, 1.45, 0.8, 0.008));
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(sg, 'prop_spire', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(sg);
   });
   // Arcanist open-air study tables with glowing spellbooks, mana phials & focus spires
@@ -3502,6 +3337,7 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     rig.addG(tg, new THREE.CylinderGeometry(0.06, 0.09, 1.85, 6), mIron, -0.92, 1.02, -0.58, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(tg, new THREE.TorusGeometry(0.18, 0.024, 5, 10), mBrass, -0.92, 2.02, -0.58, 0.45, ti * 0.6, 0, 1, 1, 1, 0.006);
     rig.addG(tg, new THREE.OctahedronGeometry(0.16, 0), cMain, -0.92, 2.06, -0.58, 0, 0, 0, 0.85, 1.38, 0.85, 0.008);
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') window.RS25D_BLUEPRINT_BUILDERS.tagRole(tg, 'prop_table', { zone: 'frosthold', source: 'buildFrostholdAndHarborTowns' });
     grp.add(tg);
   });
   // Floating crystal rune-circles filling open northern snow courtyards
@@ -3509,169 +3345,33 @@ function buildFrostholdAndHarborTowns(mapId, mod, api, rig, mkM, geo) {
     if (!isFree(rx, ry, 2.6, 2.6)) return;
     const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, 0, rp.z);
     const cMain = ri % 2 ? glCyan : glViolet, cAlt = ri % 2 ? glViolet : glCyan;
-    rig.addG(rg, new THREE.CylinderGeometry(1.72, 1.92, 0.12, 12), mObsid, 0, 0.06, 0, 0, 0, 0, 1, 1, 1, 0.018);
-    rig.addG(rg, new THREE.TorusGeometry(1.62, 0.048, 5, 20), cMain, 0, 0.13, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(rg, new THREE.TorusGeometry(0.92, 0.036, 5, 16), mBrass, 0, 0.14, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
+    const fhSpec = {
+      id: 'frosthold_rune_monolith',
+      role: 'trim_landmark',
+      owner: 'frosthold:rune_monolith',
+      parts: [
+        { geo: 'cyl', args: [1.72, 1.92, 0.12, 12], mat: 'mObsid', pos: [0, 0.06, 0], outline: 0.018 },
+        { geo: 'torus', args: [1.62, 0.048, 5, 20], mat: 'cMain', pos: [0, 0.13, 0], rot: [Math.PI * 0.5, 0, 0], outline: 0.010 },
+        { geo: 'torus', args: [0.92, 0.036, 5, 16], mat: 'mBrass', pos: [0, 0.14, 0], rot: [Math.PI * 0.5, 0, 0], outline: 0.008 },
+        { geo: 'torus', args: [0.72, 0.048, 6, 16], mat: 'mBrass', pos: [0, 1.92, 0], rot: [0.42, ri * 0.5, 0.22], outline: 0.010 },
+        { geo: 'torus', args: [0.52, 0.036, 5, 14], mat: 'cAlt', pos: [0, 1.92, 0], rot: [-0.55, ri * 0.4, -0.25], outline: 0.008 },
+        { geo: 'oct', args: [0.38, 0], mat: 'cMain', pos: [0, 1.92, 0], rot: [0, ri * 0.6, 0], scale: [0.85, 1.48, 0.85], outline: 0.014 }
+      ]
+    };
     for (let si = 0; si < 4; si++) {
       const sa = si * (Math.PI * 0.5) + Math.PI * 0.25, sx = Math.cos(sa) * 1.32, sz = Math.sin(sa) * 1.32;
-      rig.addG(rg, new THREE.BoxGeometry(0.28, 1.24, 0.22), mFrostStone, sx, 0.62, sz, Math.sin(sa) * 0.14, -sa, -Math.cos(sa) * 0.14, 1, 1, 1, 0.012);
-      rig.addG(rg, new THREE.BoxGeometry(0.32, 0.09, 0.26), mBrass, sx, 0.88, sz, Math.sin(sa) * 0.14, -sa, -Math.cos(sa) * 0.14, 1, 1, 1, 0.006);
-      rig.addG(rg, new THREE.OctahedronGeometry(0.14, 0), si % 2 ? cAlt : cMain, sx, 1.38, sz, 0, sa, 0, 0.8, 1.5, 0.8, 0.008);
+      fhSpec.parts.push(
+        { geo: 'box', args: [0.28, 1.24, 0.22], mat: 'mFrostStone', pos: [sx, 0.62, sz], rot: [Math.sin(sa) * 0.14, -sa, -Math.cos(sa) * 0.14], outline: 0.012 },
+        { geo: 'box', args: [0.32, 0.09, 0.26], mat: 'mBrass', pos: [sx, 0.88, sz], rot: [Math.sin(sa) * 0.14, -sa, -Math.cos(sa) * 0.14], outline: 0.006 },
+        { geo: 'oct', args: [0.14, 0], mat: si % 2 ? 'cAlt' : 'cMain', pos: [sx, 1.38, sz], rot: [0, sa, 0], scale: [0.8, 1.5, 0.8], outline: 0.008 }
+      );
     }
-    rig.addG(rg, new THREE.TorusGeometry(0.72, 0.048, 6, 16), mBrass, 0, 1.92, 0, 0.42, ri * 0.5, 0.22, 1, 1, 1, 0.010);
-    rig.addG(rg, new THREE.TorusGeometry(0.52, 0.036, 5, 14), cAlt, 0, 1.92, 0, -0.55, ri * 0.4, -0.25, 1, 1, 1, 0.008);
-    rig.addG(rg, new THREE.OctahedronGeometry(0.38, 0), cMain, 0, 1.92, 0, 0, ri * 0.6, 0, 0.85, 1.48, 0.85, 0.014);
-    grp.add(rg);
-  });
-  [[9.2, 22.4, 0.14], [58.8, 22.4, -0.14], [9.2, 28.8, -0.12], [58.8, 28.8, 0.12]].forEach(([ax, ay, ayaw], ai) => {
-    if (!isFree(ax, ay, 2.2, 2.0)) return;
-    const ap = api.tileToWorld(ax, ay), ag = new THREE.Group();
-    ag.position.set(ap.x, 0, ap.z);
-    ag.rotation.y = ayaw;
-    const cMain = ai % 2 ? glViolet : glCyan, cAlt = ai % 2 ? glCyan : glViolet;
-    rig.addG(ag, new THREE.CylinderGeometry(1.12, 1.28, 0.14, 8), mFrostStone, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(ag, new THREE.TorusGeometry(1.18, 0.034, 5, 14), cMain, 0, 0.15, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.CylinderGeometry(0.34, 0.42, 0.36, 7), mObsid, -0.44, 0.32, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(ag, new THREE.TorusGeometry(0.36, 0.030, 4, 10), mBrass, -0.44, 0.50, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.OctahedronGeometry(0.24, 0), cMain, -0.44, 0.78, 0, 0, ai * 0.5, 0, 0.92, 1.32, 0.92, 0.010);
-    rig.addG(ag, new THREE.CylinderGeometry(0.06, 0.08, 1.62, 6), mIron, 0.44, 0.94, -0.26, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(ag, new THREE.BoxGeometry(0.46, 0.64, 0.06), mBanner, 0.44, 1.48, -0.18, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.BoxGeometry(0.50, 0.06, 0.08), mBrass, 0.44, 1.80, -0.18, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.BoxGeometry(0.50, 0.06, 0.08), mBrass, 0.44, 1.16, -0.18, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.OctahedronGeometry(0.14, 0), cAlt, 0.44, 1.98, -0.26, 0, 0, 0, 0.85, 1.35, 0.85, 0.008);
-    rig.addG(ag, new THREE.BoxGeometry(0.52, 0.24, 0.34), mObsid, 0.38, 0.26, 0.36, 0, -0.18, 0, 1, 1, 1, 0.010);
-    rig.addG(ag, new THREE.CylinderGeometry(0.05, 0.05, 0.34, 5), mSnow, 0.38, 0.42, 0.36, 0, 0.25, Math.PI * 0.5, 1, 1, 1, 0.006);
-    grp.add(ag);
-  });
-  [[16.8, 34.4, 0.16], [51.2, 34.4, -0.16], [24.2, 36.2, -0.12], [43.8, 36.2, 0.12]].forEach(([mx, my, myaw], mi) => {
-    if (!isFree(mx, my, 2.4, 2.2)) return;
-    const mp = api.tileToWorld(mx, my), mg = new THREE.Group();
-    mg.position.set(mp.x, 0, mp.z);
-    mg.rotation.y = myaw;
-    const cMain = mi % 2 ? glCyan : glViolet, cAlt = mi % 2 ? glViolet : glCyan;
-    rig.addG(mg, new THREE.CylinderGeometry(1.18, 1.38, 0.16, 8), mFrostStone, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(mg, new THREE.TorusGeometry(1.24, 0.036, 5, 16), cMain, 0, 0.17, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(mg, new THREE.BoxGeometry(0.46, 0.28, 0.46), mObsid, -0.34, 0.30, -0.12, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(mg, new THREE.BoxGeometry(0.32, 1.38, 0.32), mFrostStone, -0.34, 1.08, -0.12, 0, 0.2, 0, 1, 1, 1, 0.012);
-    rig.addG(mg, new THREE.ConeGeometry(0.24, 0.54, 4), cMain, -0.34, 2.02, -0.12, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.010);
-    rig.addG(mg, new THREE.TorusGeometry(0.42, 0.028, 5, 12), mBrass, -0.34, 1.72, -0.12, Math.PI * 0.5 + 0.22, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(mg, new THREE.CylinderGeometry(0.32, 0.38, 0.18, 8), mObsid, 0.44, 0.25, 0.24, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(mg, new THREE.CylinderGeometry(0.08, 0.12, 0.58, 6), mBrass, 0.44, 0.62, 0.24, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(mg, new THREE.TorusGeometry(0.24, 0.026, 5, 12), mBrass, 0.44, 0.94, 0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(mg, new THREE.OctahedronGeometry(0.20, 0), cAlt, 0.44, 1.12, 0.24, 0, mi * 0.4, 0, 1.0, 1.12, 1.0, 0.010);
-    rig.addG(mg, new THREE.BoxGeometry(0.76, 0.10, 0.28), mObsid, 0.32, 0.38, -0.52, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(mg, new THREE.CylinderGeometry(0.05, 0.07, 0.26, 5), mIron, 0.06, 0.24, -0.52, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(mg, new THREE.CylinderGeometry(0.05, 0.07, 0.26, 5), mIron, 0.58, 0.24, -0.52, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(mg, new THREE.CylinderGeometry(0.04, 0.04, 0.28, 5), mSnow, 0.32, 0.46, -0.52, 0, 0.2, Math.PI * 0.5, 1, 1, 1, 0.006);
-    grp.add(mg);
-  });
-  [[26.4, 15.8, 0.22], [41.6, 15.8, -0.22], [26.4, 29.8, -0.18], [41.6, 29.8, 0.18]].forEach(([ox, oy, oyaw], oi) => {
-    if (!isFree(ox, oy, 2.2, 2.0)) return;
-    const op = api.tileToWorld(ox, oy), og = new THREE.Group();
-    og.position.set(op.x, 0, op.z);
-    og.rotation.y = oyaw;
-    const cMain = oi % 2 ? glViolet : glCyan, cAlt = oi % 2 ? glCyan : glViolet;
-    rig.addG(og, new THREE.CylinderGeometry(1.06, 1.24, 0.18, 8), mFrostStone, 0, 0.09, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(og, new THREE.TorusGeometry(1.12, 0.034, 5, 14), cMain, 0, 0.19, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.CylinderGeometry(0.36, 0.46, 0.52, 8), mObsid, 0, 0.44, 0, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(og, new THREE.CylinderGeometry(0.10, 0.14, 0.68, 6), mBrass, 0, 1.00, 0, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.TorusGeometry(0.54, 0.032, 5, 14), mBrass, 0, 1.62, 0, 0.34, oi * 0.4, 0.22, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.TorusGeometry(0.38, 0.026, 5, 12), mBrass, 0, 1.62, 0, Math.PI * 0.5 - 0.28, 0.2, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.OctahedronGeometry(0.24, 0), cMain, 0, 1.62, 0, 0, oi * 0.5, 0, 0.92, 1.28, 0.92, 0.010);
-    rig.addG(og, new THREE.OctahedronGeometry(0.11, 0), cAlt, -0.58, 1.48, 0.26, 0.2, 0.4, 0, 1, 1.15, 1, 0.006);
-    rig.addG(og, new THREE.OctahedronGeometry(0.11, 0), cAlt, 0.58, 1.80, -0.24, -0.2, 0.1, 0, 1, 1.15, 1, 0.006);
-    rig.addG(og, new THREE.CylinderGeometry(0.055, 0.075, 1.56, 6), mIron, -0.68, 0.92, -0.44, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(og, new THREE.BoxGeometry(0.42, 0.56, 0.06), mBanner, -0.46, 1.38, -0.44, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.BoxGeometry(0.46, 0.06, 0.08), mBrass, -0.46, 1.66, -0.44, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.BoxGeometry(0.44, 0.22, 0.28), mObsid, 0.52, 0.28, 0.42, 0, -0.24, 0, 1, 1, 1, 0.010);
-    rig.addG(og, new THREE.CylinderGeometry(0.045, 0.045, 0.28, 5), mSnow, 0.52, 0.42, 0.42, 0, 0.2, Math.PI * 0.5, 1, 1, 1, 0.006);
-    grp.add(og);
-  });
-  [[14.8, 12.6, 0.22], [53.2, 12.6, -0.22], [22.6, 13.8, -0.16], [45.4, 13.8, 0.16]].forEach(([rx, ry, ryaw], ri) => {
-    if (!isFree(rx, ry, 2.3, 1.9)) return;
-    const rp = api.tileToWorld(rx, ry), rg = new THREE.Group();
-    rg.position.set(rp.x, 0, rp.z);
-    rg.rotation.y = ryaw;
-    const cMain = ri % 2 ? glCyan : glViolet, cAlt = ri % 2 ? glViolet : glCyan;
-    rig.addG(rg, new THREE.BoxGeometry(2.22, 0.16, 1.48), mFrostStone, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(rg, new THREE.TorusGeometry(0.92, 0.030, 5, 14), cMain, 0, 0.17, 0.06, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    [-0.78, 0.78].forEach((px) => {
-      rig.addG(rg, new THREE.CylinderGeometry(0.16, 0.22, 2.08, 6), mObsid, px, 1.18, -0.24, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(rg, new THREE.TorusGeometry(0.20, 0.026, 4, 8), mBrass, px, 0.56, -0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(rg, new THREE.TorusGeometry(0.18, 0.026, 4, 8), mBrass, px, 1.72, -0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(rg, new THREE.CylinderGeometry(0.20, 0.14, 0.22, 6), mBrass, px, 0.28, 0.34, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(rg, new THREE.OctahedronGeometry(0.14, 0), cAlt, px, 0.48, 0.34, 0, ri * 0.4, 0, 0.9, 1.25, 0.9, 0.006);
-    });
-    rig.addG(rg, new THREE.BoxGeometry(2.04, 0.20, 0.30), mFrostStone, 0, 2.24, -0.24, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(rg, new THREE.BoxGeometry(2.10, 0.06, 0.34), mBrass, 0, 2.36, -0.24, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(rg, new THREE.OctahedronGeometry(0.26, 0), cMain, 0, 1.56, -0.24, 0, ri * 0.5, 0, 0.88, 1.38, 0.88, 0.010);
-    rig.addG(rg, new THREE.TorusGeometry(0.40, 0.024, 5, 12), mBrass, 0, 1.56, -0.24, 0.36, 0.2, 0.18, 1, 1, 1, 0.006);
-    grp.add(rg);
-  });
-  [[14.8, 33.8, 0.18], [53.2, 33.8, -0.18], [22.6, 35.6, -0.14], [45.4, 35.6, 0.14]].forEach(([lx, ly, lyaw], li) => {
-    if (!isFree(lx, ly, 2.2, 1.9)) return;
-    const sp = api.tileToWorld(lx, ly), lg = new THREE.Group();
-    lg.position.set(sp.x, 0, sp.z);
-    lg.rotation.y = lyaw;
-    const cMain = li % 2 ? glCyan : glViolet, cAlt = li % 2 ? glViolet : glCyan;
-    rig.addG(lg, new THREE.CylinderGeometry(1.04, 1.20, 0.16, 8), mFrostStone, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(lg, new THREE.TorusGeometry(1.08, 0.032, 5, 14), cMain, 0, 0.17, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(lg, new THREE.BoxGeometry(0.62, 0.78, 0.42), mObsid, -0.44, 0.54, 0.06, 0, 0.14, 0, 1, 1, 1, 0.012);
-    rig.addG(lg, new THREE.BoxGeometry(0.76, 0.09, 0.56), mBrass, -0.44, 0.94, 0.06, 0.24, 0.14, 0, 1, 1, 1, 0.008);
-    rig.addG(lg, new THREE.BoxGeometry(0.46, 0.07, 0.34), cAlt, -0.44, 1.01, 0.05, 0.24, 0.14, 0, 1, 1, 1, 0.006);
-    rig.addG(lg, new THREE.CylinderGeometry(0.045, 0.045, 0.28, 5), mSnow, -0.66, 0.96, 0.16, 0, 0.1, Math.PI * 0.5, 1, 1, 1, 0.006);
-    rig.addG(lg, new THREE.CylinderGeometry(0.18, 0.24, 0.62, 6), mObsid, 0.46, 0.46, 0.08, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(lg, new THREE.TorusGeometry(0.22, 0.026, 4, 8), mBrass, 0.46, 0.78, 0.08, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(lg, new THREE.OctahedronGeometry(0.22, 0), cMain, 0.46, 1.24, 0.08, 0, li * 0.4, 0, 0.96, 1.12, 0.96, 0.010);
-    rig.addG(lg, new THREE.TorusGeometry(0.36, 0.024, 5, 12), mBrass, 0.46, 1.24, 0.08, 0.42, li * 0.3, 0.24, 1, 1, 1, 0.006);
-    rig.addG(lg, new THREE.TorusGeometry(0.30, 0.020, 5, 10), mBrass, 0.46, 1.24, 0.08, Math.PI * 0.5 - 0.32, 0.2, 0, 1, 1, 1, 0.006);
-    rig.addG(lg, new THREE.CylinderGeometry(0.055, 0.075, 1.68, 6), mIron, -0.78, 0.98, -0.42, 0, 0, 0, 1, 1, 1, 0.010);
-    rig.addG(lg, new THREE.BoxGeometry(0.42, 0.62, 0.06), mBanner, -0.56, 1.44, -0.42, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(lg, new THREE.BoxGeometry(0.46, 0.06, 0.08), mBrass, -0.56, 1.74, -0.42, 0, 0, 0, 1, 1, 1, 0.006);
-    grp.add(lg);
-  });
-  [[19.2, 22.8, 0.14], [48.8, 22.8, -0.14], [19.2, 28.4, -0.14], [48.8, 28.4, 0.14]].forEach(([ox, oy, oyaw], oi) => {
-    if (!isFree(ox, oy, 2.0, 1.8)) return;
-    const op = api.tileToWorld(ox, oy), og = new THREE.Group();
-    og.position.set(op.x, 0, op.z);
-    og.rotation.y = oyaw;
-    const cMain = oi % 2 ? glCyan : glViolet, cAlt = oi % 2 ? glViolet : glCyan;
-    rig.addG(og, new THREE.CylinderGeometry(0.94, 1.08, 0.14, 8), mFrostStone, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(og, new THREE.TorusGeometry(0.96, 0.026, 5, 14), cMain, 0, 0.15, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.CylinderGeometry(0.18, 0.28, 1.42, 6), mObsid, -0.36, 0.82, -0.14, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(og, new THREE.TorusGeometry(0.24, 0.024, 4, 8), mBrass, -0.36, 0.56, -0.14, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.ConeGeometry(0.20, 0.34, 6), mBrass, -0.36, 1.66, -0.14, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.OctahedronGeometry(0.16, 0), cMain, -0.36, 2.02, -0.14, 0, oi * 0.4, 0, 0.88, 1.30, 0.88, 0.008);
-    rig.addG(og, new THREE.BoxGeometry(0.76, 0.08, 0.46), mObsid, 0.36, 0.54, 0.16, 0, -0.18, 0, 1, 1, 1, 0.010);
-    [0.08, 0.64].forEach((lx) => rig.addG(og, new THREE.CylinderGeometry(0.05, 0.06, 0.44, 6), mBrass, lx, 0.30, 0.16, 0, 0, 0, 1, 1, 1, 0.008));
-    rig.addG(og, new THREE.BoxGeometry(0.36, 0.06, 0.26), cAlt, 0.28, 0.61, 0.14, 0.06, -0.18, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.CylinderGeometry(0.05, 0.06, 0.18, 6), mSnow, 0.58, 0.66, 0.20, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(og, new THREE.CylinderGeometry(0.05, 0.07, 1.62, 6), mIron, 0.66, 0.92, -0.34, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.BoxGeometry(0.38, 0.58, 0.06), mBanner, 0.46, 1.36, -0.34, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(og, new THREE.BoxGeometry(0.42, 0.05, 0.08), mBrass, 0.46, 1.64, -0.34, 0, 0, 0, 1, 1, 1, 0.006);
-    grp.add(og);
-  });
-  [[26.4, 15.8, 0.22], [41.6, 15.8, -0.22], [26.4, 29.8, -0.18], [41.6, 29.8, 0.18]].forEach(([ax, ay, ayaw], ai) => {
-    if (!isFree(ax, ay, 2.0, 1.8)) return;
-    const ap = api.tileToWorld(ax, ay), ag = new THREE.Group();
-    ag.position.set(ap.x, 0, ap.z);
-    ag.rotation.y = ayaw;
-    const cMain = ai % 2 ? glViolet : glCyan, cAlt = ai % 2 ? glCyan : glViolet;
-    rig.addG(ag, new THREE.CylinderGeometry(0.92, 1.08, 0.14, 8), mFrostStone, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(ag, new THREE.TorusGeometry(0.96, 0.028, 5, 14), cMain, 0, 0.15, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.CylinderGeometry(0.24, 0.34, 0.72, 6), mObsid, -0.18, 0.50, -0.04, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(ag, new THREE.TorusGeometry(0.28, 0.026, 4, 8), mBrass, -0.18, 0.32, -0.04, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.TorusGeometry(0.26, 0.026, 4, 8), mBrass, -0.18, 0.84, -0.04, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.OctahedronGeometry(0.20, 0), cMain, -0.18, 1.32, -0.04, 0, ai * 0.45, 0, 0.90, 1.24, 0.90, 0.010);
-    rig.addG(ag, new THREE.TorusGeometry(0.38, 0.024, 5, 12), mBrass, -0.18, 1.32, -0.04, 0.46, ai * 0.35, 0.22, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.TorusGeometry(0.32, 0.020, 5, 10), mBrass, -0.18, 1.32, -0.04, -0.52, 0.24, Math.PI * 0.38, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.CylinderGeometry(0.05, 0.07, 0.66, 6), mIron, 0.46, 0.46, 0.14, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.BoxGeometry(0.46, 0.07, 0.34), mBrass, 0.46, 0.82, 0.14, 0.26, -0.24, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.BoxGeometry(0.34, 0.06, 0.24), cAlt, 0.46, 0.88, 0.13, 0.26, -0.24, 0, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.CylinderGeometry(0.04, 0.04, 0.26, 5), mSnow, 0.32, 0.84, 0.24, 0, -0.24, Math.PI * 0.5, 1, 1, 1, 0.006);
-    rig.addG(ag, new THREE.CylinderGeometry(0.045, 0.065, 1.18, 6), mIron, -0.66, 0.72, -0.32, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(ag, new THREE.OctahedronGeometry(0.11, 0), cAlt, -0.66, 1.42, -0.32, 0, ai * 0.6, 0, 0.9, 1.3, 0.9, 0.006);
-    grp.add(ag);
+    if (typeof window !== 'undefined' && !window.RS25D_BLUEPRINTS?.frosthold) {
+      window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { frosthold: { rune_monolith: fhSpec } });
+    }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(fhSpec, { rig, parent: grp, group: rg, mats: { mObsid, mBrass, mFrostStone, cMain, cAlt }, zone: 'frosthold', fn: 'buildFrostholdAndHarborTowns' });
+    }
   });
   if (fhMap && !fhMap._fhTownColV3) { fhMap._fhTownColV3 = true;
     fhH.forEach(([hx, hy, wT, dT]) => { for (let y = Math.floor(hy - dT * 0.5); y <= Math.ceil(hy + dT * 0.5) - 1; y++) for (let x = Math.floor(hx - wT * 0.5); x <= Math.ceil(hx + wT * 0.5) - 1; x++) fhMap.collision[x + ',' + y] = 1; });
@@ -3696,7 +3396,10 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   const mObj = window.RS_THREE_LAYER_MAP_ENGINE?.maps?.[mapId], l1 = mObj?.layer1 || {}; const isFree = (hx, hy, wT, dT) => { const hw = wT * 0.5 + 1.15, hd = dT * 0.5 + 1.35; if (Math.hypot(hx - 34.0, hy - 22.8) < Math.max(hw, hd) + 4.8) return false;
   if (Math.abs(hx - 34.0) < hw + 3.4 && hy < 24.5) return false; if (portals.some((p) => Math.abs(hx - p.gx) < hw + (p.wTiles || 5) * 0.55 + 1.1 && Math.abs(hy - p.gy) < hd + (p.dTiles || 4) * 0.55 + 1.7)) return false;
   if (actNodes.some((n) => Math.abs(hx - n.gx) < hw + 1.8 && Math.abs(hy - n.gy) < hd + 1.8)) return false; if ((rLayout.rooftops?.obstacles || []).some((o) => Math.abs(hx - o.gx) < hw + 1.4 && Math.abs(hy - o.gy) < hd + 1.4)) return false;
-  for (let ty = Math.floor(hy - dT * 0.5); ty <= Math.ceil(hy + dT * 0.5); ty++) { for (let tx = Math.floor(hx - wT * 0.5); tx <= Math.ceil(hx + wT * 0.5); tx++) { if (l1[tx + ',' + ty]) return false; } } return true; }; const seaWallY1 = isRift ? 29.0 : 30.0;
+  const maxLandY = (isRift ? 29.0 : 30.0) - dT * 0.5 - 0.6;
+  if (hy > maxLandY) return false;
+  const l0 = mObj?.layer0 || {}, colGrid = mObj?.collision || null;
+  for (let ty = Math.floor(hy - dT * 0.5); ty <= Math.ceil(hy + dT * 0.5); ty++) { for (let tx = Math.floor(hx - wT * 0.5); tx <= Math.ceil(hx + wT * 0.5); tx++) { const tk = tx + ',' + ty; if (l1[tk]) return false; const st0 = l0[tk]; if ((colGrid && colGrid[ty] && colGrid[ty][tx] === 2) || (Array.isArray(st0) && st0[0] === 'starter_ref_32' && (st0[1] === 8 || st0[1] === 9) && st0[2] === 0)) return false; } } return true; }; const seaWallY1 = isRift ? 29.0 : 30.0;
   const addWall = (x0, y0, x1, y1) => { const w = Math.max(1.2, Math.abs(x1 - x0) * TILE_W), d = Math.max(1.2, Math.abs(y1 - y0) * TILE_Z); const wx = (x0 + x1) * 0.5 * TILE_W, wz = (y0 + y1) * 0.5 * TILE_Z;
   rig.addG(grp, mod.boxUV(w, 3.45, d), isRift ? mBasalt : mSeaStone, wx, 1.72, wz, 0, 0, 0, 1, 1, 1, 0.024); rig.addG(grp, new THREE.BoxGeometry(w + 0.22, 0.28, d + 0.22), mIron, wx, 3.56, wz, 0, 0, 0, 1, 1, 1, 0.018); };
   addWall(0.5, 0.8, 30.2, 1.8); addWall(37.8, 0.8, 67.5, 1.8); addWall(0.5, 1.8, 1.4, seaWallY1); addWall(66.6, 1.8, 67.5, seaWallY1); [[1.5, 1.6], [66.5, 1.6], [1.5, seaWallY1], [66.5, seaWallY1], [30.2, 3.8], [37.8, 3.8]].forEach(([tx, ty]) => {
@@ -3752,16 +3455,29 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(grp, new THREE.TorusGeometry(0.26, 0.032, 5, 10), mBrass, ngp.x, 5.18, ngp.z + 2.2, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     rig.addG(grp, new THREE.OctahedronGeometry(0.32, 0), glWarm, ngp.x, 5.42, ngp.z + 2.2, 0, 0, 0, 0.92, 1.32, 0.92, 0.012);
   }
-  for (let b = -2; b <= 2; b++) rig.addG(grp, new THREE.CylinderGeometry(0.08, 0.08, 1.25, 6), mIron, ngp.x + b * 1.25, 3.08, ngp.z, 0, 0, 0, 1, 1, 1, 0.010);
+  const ngParts = [];
+  for (let b = -2; b <= 2; b++) {
+    ngParts.push({ geo: 'cyl', args: [0.08, 0.08, 1.25, 6], mat: 'mIron', pos: [ngp.x + b * 1.25, 3.08, ngp.z], outline: 0.010 });
+  }
   [-2.3, 2.3].forEach((bx) => {
-    rig.addG(grp, new THREE.BoxGeometry(0.92, 1.88, 0.16), mBanner, ngp.x + bx, 3.12, ngp.z + 2.65, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(grp, new THREE.BoxGeometry(1.06, 0.10, 0.20), mBrass, ngp.x + bx, 4.06, ngp.z + 2.65, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(grp, new THREE.SphereGeometry(0.08, 6, 5), mBrass, ngp.x + bx - 0.56, 4.06, ngp.z + 2.65, 0, 0, 0, 1, 1, 1, 0.005);
-    rig.addG(grp, new THREE.SphereGeometry(0.08, 6, 5), mBrass, ngp.x + bx + 0.56, 4.06, ngp.z + 2.65, 0, 0, 0, 1, 1, 1, 0.005);
-    rig.addG(grp, new THREE.BoxGeometry(1.00, 0.08, 0.18), mBrass, ngp.x + bx, 2.18, ngp.z + 2.65, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(grp, new THREE.TorusGeometry(0.28, 0.044, 5, 10), mBrass, ngp.x + bx, 3.30, ngp.z + 2.76, 0, 0, 0, 1, 1, 1, 0.008);
-    rig.addG(grp, new THREE.OctahedronGeometry(0.14, 0), isRift ? glRuby : glTeal, ngp.x + bx, 3.30, ngp.z + 2.80, 0, 0, 0, 0.85, 1.2, 0.85, 0.006);
-  }); const apW = api.tileToWorld(31.2, 11.5), apE = api.tileToWorld(36.8, 11.5), apMidX = (apW.x + apE.x) * 0.5;
+    ngParts.push(
+      { geo: 'box', args: [0.92, 1.88, 0.16], mat: 'mBanner', pos: [ngp.x + bx, 3.12, ngp.z + 2.65], outline: 0.012 },
+      { geo: 'box', args: [1.06, 0.10, 0.20], mat: 'mBrass', pos: [ngp.x + bx, 4.06, ngp.z + 2.65], outline: 0.008 },
+      { geo: 'sphere', args: [0.08, 6, 5], mat: 'mBrass', pos: [ngp.x + bx - 0.56, 4.06, ngp.z + 2.65], outline: 0.005 },
+      { geo: 'sphere', args: [0.08, 6, 5], mat: 'mBrass', pos: [ngp.x + bx + 0.56, 4.06, ngp.z + 2.65], outline: 0.005 },
+      { geo: 'box', args: [1.00, 0.08, 0.18], mat: 'mBrass', pos: [ngp.x + bx, 2.18, ngp.z + 2.65], outline: 0.006 },
+      { geo: 'torus', args: [0.28, 0.044, 5, 10], mat: 'mBrass', pos: [ngp.x + bx, 3.30, ngp.z + 2.76], outline: 0.008 },
+      { geo: 'oct', args: [0.14, 0], mat: 'glGem', pos: [ngp.x + bx, 3.30, ngp.z + 2.80], scale: [0.85, 1.2, 0.85], outline: 0.006 }
+    );
+  });
+  const ngSpec = { id: 'harbor_north_gate_banners', role: 'gate_banner', parts: ngParts };
+  if (typeof window !== 'undefined' && !window.RS25D_BLUEPRINTS?.harbor_towns) {
+    window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { harbor_towns: { north_gate_banners: ngSpec } });
+  }
+  if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+    window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(ngSpec, { rig, parent: grp, mats: { mIron, mBanner, mBrass, glGem: isRift ? glRuby : glTeal }, zone: mapId, fn: 'buildHarborTowns25D' });
+  }
+  const apW = api.tileToWorld(31.2, 11.5), apE = api.tileToWorld(36.8, 11.5), apMidX = (apW.x + apE.x) * 0.5;
   [apW, apE].forEach((p, pi) => {
     rig.addG(grp, new THREE.CylinderGeometry(0.44, 0.56, 4.05, 8), isRift ? mHullTar : mSeaStone, p.x, 2.02, p.z, 0, 0, 0, 1, 1, 1, 0.018);
     rig.addG(grp, new THREE.CylinderGeometry(0.64, 0.68, 0.28, 8), isRift ? mIron : mBrass, p.x, 0.14, p.z, 0, 0, 0, 1, 1, 1, 0.012);
@@ -3835,7 +3551,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   rig.addG(hg, new THREE.CylinderGeometry(0.08, 0.15, 0.22, 7), mBrass, 0, 2.34, D * 0.5 + 0.28, 0, 0, 0, 1, 1, 1, 0.008);
   [-1, 1].forEach((s) => rig.addG(hg, new THREE.BoxGeometry(1.55, 0.10, 0.12), mDeck, 0, 3.65, D * 0.5 + 0.22, 0, 0, s * 0.58, 1, 1, 1, 0.010)); }
   rig.addG(hg, new THREE.BoxGeometry(2.25, 0.18, 1.12), idx % 2 ? awnGold : awnPort, 0, 2.08, D * 0.5 + 0.48, 0.20, 0, 0, 1, 1, 1, 0.014);
-  [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.82, 0.80, 0.14), glWarm, wx, 1.38, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); grp.add(hg); }; const addRiftHouse = (hx, hy, wT, dT, kind, rotY, idx) => {
+  [-W * 0.28, W * 0.28].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.82, 0.80, 0.14), glWarm, wx, 1.38, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); hg.userData.role = 'building_house'; hg.userData.zone = mapId; grp.add(hg); }; const addRiftHouse = (hx, hy, wT, dT, kind, rotY, idx) => {
   const wp = api.tileToWorld(hx, hy), hg = new THREE.Group(); hg.position.set(wp.x, 0, wp.z); hg.rotation.y = rotY || 0; const W = wT * TILE_W, D = dT * TILE_Z; if (kind === 0) {
   [[-W * 0.42, -D * 0.40], [W * 0.42, -D * 0.40], [-W * 0.42, D * 0.40], [W * 0.42, D * 0.40]].forEach(([px, pz]) => { rig.addG(hg, new THREE.CylinderGeometry(0.18, 0.22, 0.78, 6), mHullTar, px, 0.39, pz, 0, 0, 0, 1, 1, 1, 0.014); });
   rig.addG(hg, mod.boxUV(W + 0.48, 0.20, D + 0.48), mDeck, 0, 0.78, 0, 0, 0, 0, 1, 1, 1, 0.018); rig.addG(hg, mod.boxUV(W, 2.15, D), mTimberPort, 0, 1.95, 0, 0, 0, 0, 1, 1, 1, 0.022);
@@ -3909,7 +3625,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   [-1, 1].forEach((s) => rig.addG(hg, new THREE.BoxGeometry(1.15, 0.10, 0.12), mIron, 0, 2.42, D * 0.5 + 0.14, 0, 0, s * 0.65, 1, 1, 1, 0.010));
   rig.addG(hg, new THREE.TorusGeometry(0.18, 0.026, 4, 8), mIron, 0, 4.74, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
   rig.addG(hg, new THREE.OctahedronGeometry(0.28, 0), glRuby, 0, 5.05, 0, 0, 0, 0, 0.9, 1.35, 0.9, 0.012); }
-  [-W * 0.26, W * 0.26].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.76, 0.76, 0.14), idx % 2 ? glViolet : glWarm, wx, 1.65, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); grp.add(hg); }; const rawHouses = isRift
+  [-W * 0.26, W * 0.26].forEach((wx) => rig.addG(hg, new THREE.BoxGeometry(0.76, 0.76, 0.14), idx % 2 ? glViolet : glWarm, wx, 1.65, D * 0.5 + 0.06, 0, 0, 0, 1, 1, 1, 0.012)); hg.userData.role = 'building_house'; hg.userData.zone = mapId; grp.add(hg); }; const rawHouses = isRift
   ? [[25.2, 9.8, 5.0, 3.6, 0, 0], [42.0, 10.2, 4.8, 3.6, 1, 0], [15.8, 11.8, 4.8, 3.6, 2, 0.10], [52.2, 11.8, 4.8, 3.6, 0, -0.10], [8.2, 10.2, 5.0, 3.6, 1, 0], [59.8, 10.2, 5.0, 3.6, 2, 0], [16.5, 20.5, 4.8, 3.6, 1, 0.06], [51.5, 20.5, 4.8, 3.6, 2, -0.06], [25.0, 22.4, 4.6, 3.4, 0, 0], [43.0, 22.4, 4.6, 3.4, 1, 0], [10.8, 25.5, 4.8, 3.6, 2, 0], [57.2, 25.5, 4.8, 3.6, 0, 0]]
   : [[25.2, 9.8, 5.0, 3.6, 0, 0], [41.8, 10.2, 4.8, 3.6, 1, 0], [15.5, 11.8, 5.0, 3.6, 2, 0.06], [52.5, 11.8, 5.0, 3.6, 0, -0.06], [8.2, 10.2, 5.0, 3.6, 2, 0], [59.8, 10.2, 5.0, 3.6, 0, 0], [16.8, 20.2, 4.8, 3.6, 1, 0], [51.2, 20.2, 4.8, 3.6, 2, 0], [25.0, 22.5, 4.6, 3.4, 0, 0], [43.0, 22.5, 4.6, 3.4, 1, 0], [10.5, 26.2, 4.8, 3.6, 2, 0], [57.5, 26.2, 4.8, 3.6, 1, 0]];
   const hList = rawHouses.filter((h) => isFree(h[0], h[1], h[2], h[3])); hList.forEach((h, i) => (isRift ? addRiftHouse : addMarinerHouse)(h[0], h[1], h[2], h[3], h[4], h[5], i)); const placedStalls = []; const addStall = (sx, sy, yBase, rotY = 0) => {
@@ -3963,7 +3679,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(sg, new THREE.TorusGeometry(0.10, 0.022, 4, 8), mBrass, -1.86, 0.72, 0.16, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(sg, new THREE.OctahedronGeometry(0.14, 0), glRuby, -1.86, 0.82, 0.16, 0, 0.2, 0, 0.85, 1.2, 0.85, 0.008);
   }
-  grp.add(sg); }; const addShip = (gx, gy, rotY, sc, pirate, idx) => {
+  sg.userData.role = 'prop_stall'; sg.userData.zone = mapId; grp.add(sg); }; const addShip = (gx, gy, rotY, sc, pirate, idx) => {
   const wp = api.tileToWorld(gx, gy), sg = new THREE.Group(); sg.position.set(wp.x, -0.04, wp.z); sg.rotation.y = rotY;
   const mHull = pirate ? mHullTar : (idx === 1 ? mClinkerTeal : mHullDark), mSail = pirate ? (idx === 1 ? mSailBlack : mSailCrim) : mSailCream; rig.addG(sg, new THREE.BoxGeometry(8.6 * sc, 1.45 * sc, 3.2 * sc), mHull, 0, 0.65 * sc, 0, 0, 0, 0, 1, 1, 1, 0.024);
   rig.addG(sg, new THREE.BoxGeometry(8.2 * sc, 0.16 * sc, 2.95 * sc), mDeck, 0, 1.42 * sc, 0, 0, 0, 0, 1, 1, 1, 0.016); rig.addG(sg, new THREE.ConeGeometry(1.65 * sc, 2.8 * sc, 4), mHull, 5.2 * sc, 0.78 * sc, 0, 0, 0, -Math.PI * 0.5, 1, 1, 0.92, 0.022);
@@ -4008,7 +3724,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   rig.addG(sg, new THREE.CylinderGeometry(0.10 * sc, 0.14 * sc, 4.2 * sc, 6), mIron, -1.6 * sc, 3.1 * sc, 0, 0, 0, 0.45, 1, 1, 1, 0.014);
   rig.addG(sg, new THREE.BoxGeometry(0.92 * sc, 0.56 * sc, 0.72 * sc), mCrate, 2.2 * sc, 1.76 * sc, 0.55 * sc, 0, 0.18, 0, 1, 1, 1, 0.012);
   rig.addG(sg, new THREE.TorusGeometry(0.32 * sc, 0.06 * sc, 5, 10), mBrass, 3.4 * sc, 1.56 * sc, -0.45 * sc, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-  [-1.6, 1.6].forEach((bx) => rig.addG(sg, new THREE.TorusGeometry(0.24 * sc, 0.06 * sc, 5, 10), mLighthouseRed, bx * sc, 1.52 * sc, -1.60 * sc, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.008)); } grp.add(sg); }; const mpP = api.tileToWorld(34.0, 22.8), mpG = new THREE.Group(); mpG.position.set(mpP.x, 0, mpP.z);
+  [-1.6, 1.6].forEach((bx) => rig.addG(sg, new THREE.TorusGeometry(0.24 * sc, 0.06 * sc, 5, 10), mLighthouseRed, bx * sc, 1.52 * sc, -1.60 * sc, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.008)); } sg.userData.role = 'prop_ship'; sg.userData.zone = mapId; grp.add(sg); }; const mpP = api.tileToWorld(34.0, 22.8), mpG = new THREE.Group(); mpG.position.set(mpP.x, 0, mpP.z);
   if (!isRift) {
     rig.addG(mpG, new THREE.CylinderGeometry(3.25, 3.55, 0.30, 12), mSeaStone, 0, 0.15, 0, 0, 0, 0, 1, 1, 1.12, 0.022);
     rig.addG(mpG, new THREE.TorusGeometry(3.16, 0.10, 6, 18), mBrass, 0, 0.32, 0, Math.PI * 0.5, 0, 0, 1, 1.12, 1, 0.012);
@@ -4058,7 +3774,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(mpG, new THREE.OctahedronGeometry(0.42, 0), glRuby, 0, 3.55, 0, 0, 0, 0, 0.9, 1.45, 0.9, 0.014);
     rig.addG(mpG, new THREE.ConeGeometry(0.32, 0.26, 6), mIron, 0, 4.32, 0, 0, 0, 0, 1, 1, 1, 0.014);
     rig.addG(mpG, new THREE.BoxGeometry(0.96, 0.44, 0.08), mSailCrim, 0.54, 4.02, 0, 0, 0, 0, 1, 1, 1, 0.008);
-  } grp.add(mpG);
+  } mpG.userData.role = 'trim_landmark'; mpG.userData.zone = mapId; grp.add(mpG);
   [[31.2, 9.5], [36.8, 9.5], [29.0, 16.5], [39.0, 16.5], [29.0, 26.8], [39.0, 26.8], [21.5, 16.5], [46.5, 16.5]].forEach(([lx, ly], li) => {
     const lp = api.tileToWorld(lx, ly), side = li % 2 ? -1 : 1, lg = new THREE.Group(); lg.position.set(lp.x, 0, lp.z);
     if (!isRift) {
@@ -4092,7 +3808,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(lg, new THREE.CylinderGeometry(0.18, 0.21, 0.44, 7), mHullTar, -side * 0.34, 0.22, 0.14, 0, 0, 0, 1, 1, 1, 0.008);
       [0.14, 0.34].forEach((hy) => rig.addG(lg, new THREE.TorusGeometry(0.20, 0.022, 4, 8), mIron, -side * 0.34, hy, 0.14, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006));
     }
-    grp.add(lg);
+    lg.userData.role = 'trim_lamp'; lg.userData.zone = mapId; grp.add(lg);
   });
   [[29.6, 5.8], [38.4, 5.8], [21.0, 26.8], [47.0, 26.8]].forEach(([rx, ry], ri) => {
     const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, 0, rp.z);
@@ -4160,6 +3876,12 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
         rig.addG(rg, new THREE.TorusGeometry(0.21, 0.026, 5, 8), mIron, 0.48, 0.90, 0.16, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
       }
     }
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.tagRole === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.tagRole(rg, ri < 2 ? 'prop_gate_rig' : 'prop_dock_bollard', { zone: mapId, owner: 'harbor_towns', fn: 'buildHarborTowns25D' });
+    } else {
+      rg.userData.role = ri < 2 ? 'prop_gate_rig' : 'prop_dock_bollard';
+      rg.userData.zone = mapId;
+    }
     grp.add(rg);
   }); if (!isRift) {
   [15.0, 34.0, 53.0].forEach((sx, si) => addShip(sx, si === 1 ? 40.2 : 39.4, si === 2 ? Math.PI - 0.12 : 0.10, 0.92, false, si));
@@ -4186,7 +3908,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   rig.addG(lhG, new THREE.ConeGeometry(1.05, 1.15, 10), mIron, 0, 9.95, 0, 0, 0, 0, 1, 1, 1, 0.018);
   rig.addG(lhG, new THREE.CylinderGeometry(0.07, 0.09, 0.65, 6), mBrass, 0, 10.72, 0, 0, 0, 0, 1, 1, 1, 0.008);
   rig.addG(lhG, new THREE.TorusGeometry(0.12, 0.024, 4, 8), mBrass, 0, 10.94, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.005);
-  rig.addG(lhG, new THREE.OctahedronGeometry(0.22, 0), glWarm, 0, 11.14, 0, 0, 0, 0, 0.85, 1.35, 0.85, 0.008); grp.add(lhG); [[22.0, 30.7], [48.0, 30.7]].forEach(([cx, cy]) => {
+  rig.addG(lhG, new THREE.OctahedronGeometry(0.22, 0), glWarm, 0, 11.14, 0, 0, 0, 0, 0.85, 1.35, 0.85, 0.008); lhG.userData.role = 'building_lighthouse'; lhG.userData.zone = mapId; grp.add(lhG); [[22.0, 30.7], [48.0, 30.7]].forEach(([cx, cy]) => {
   const cp = api.tileToWorld(cx, cy), cg = new THREE.Group(); cg.position.set(cp.x, 0.14, cp.z); rig.addG(cg, new THREE.CylinderGeometry(0.22, 0.28, 4.2, 7), mHullDark, 0, 2.1, 0, 0, 0, 0, 1, 1, 1, 0.018);
   rig.addG(cg, new THREE.ConeGeometry(0.32, 0.24, 7), mLighthouseRed, 0, 4.30, 0, 0, 0, 0, 1, 1, 1, 0.012);
   rig.addG(cg, new THREE.TorusGeometry(0.30, 0.04, 5, 10), mBrass, 0, 0.42, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
@@ -4203,7 +3925,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   rig.addG(cg, new THREE.TorusGeometry(0.14, 0.03, 5, 8), mBrass, 0, 1.98, 2.85, 0, Math.PI * 0.5, 0, 1, 1, 1, 0.008);
   rig.addG(cg, new THREE.BoxGeometry(0.92, 0.85, 0.85), mCrate, 0, 1.45, 2.85, 0, 0, 0, 1, 1, 1, 0.020);
   rig.addG(cg, new THREE.BoxGeometry(0.98, 0.12, 0.91), mLighthouseRed, 0, 1.88, 2.85, 0, 0, 0, 1, 1, 1, 0.012);
-  rig.addG(cg, new THREE.BoxGeometry(0.98, 0.12, 0.91), mIron, 0, 1.45, 2.85, 0, 0, 0, 1, 1, 1, 0.014); grp.add(cg); });
+  rig.addG(cg, new THREE.BoxGeometry(0.98, 0.12, 0.91), mIron, 0, 1.45, 2.85, 0, 0, 0, 1, 1, 1, 0.014); cg.userData.role = 'prop_crane'; cg.userData.zone = mapId; grp.add(cg); });
   [[9.5, 30.7], [28.5, 30.7], [56.5, 30.7]].forEach(([rx, ry]) => { const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, 0.14, rp.z);
   [-1.1, 1.1].forEach((px) => rig.addG(rg, new THREE.CylinderGeometry(0.08, 0.10, 2.15, 6), mHullDark, px, 1.05, 0, 0.18, 0, 0, 1, 1, 1, 0.012));
   rig.addG(rg, new THREE.BoxGeometry(2.5, 0.12, 0.12), mDeck, 0, 1.95, 0, 0, 0, 0, 1, 1, 1, 0.012);
@@ -4220,10 +3942,14 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   [-0.82, -0.40, 0, 0.40, 0.82].forEach((fx, fi) => rig.addG(rg, new THREE.ConeGeometry(0.16, 0.64, 6), glTeal, fx, fi % 2 ? 1.08 : 1.48, fi % 2 ? -0.18 : 0, Math.PI, 0, 0, 1, 1, 0.5, 0.010));
   rig.addG(rg, new THREE.BoxGeometry(0.95, 0.62, 0.72), mCrate, 1.65, 0.31, 0.15, 0, 0, 0, 1, 1, 1, 0.012);
   rig.addG(rg, new THREE.BoxGeometry(1.00, 0.10, 0.78), mLighthouseRed, 1.65, 0.64, 0.15, 0, 0, 0, 1, 1, 1, 0.010);
-  rig.addG(rg, new THREE.TorusGeometry(0.22, 0.042, 5, 10), mLighthouseRed, 1.65, 0.34, 0.54, 0, 0, 0, 1, 1, 1, 0.008); grp.add(rg); });
+  rig.addG(rg, new THREE.TorusGeometry(0.22, 0.042, 5, 10), mLighthouseRed, 1.65, 0.34, 0.54, 0, 0, 0, 1, 1, 1, 0.008); rg.userData.role = 'prop_rack'; rg.userData.zone = mapId; grp.add(rg); });
   [8, 18, 28, 38, 48, 58].forEach((bx, bi) => {
-    if (!isFree(bx, 33.6, 1.4, 1.2)) return;
-    const bp = api.tileToWorld(bx, 33.6), dg = new THREE.Group(); dg.position.set(bp.x, 0.14, bp.z); dg.rotation.y = (bi % 2 ? -1 : 1) * 0.24;
+    const _tyD = 33, _txD = Math.floor(bx), _tkD = _txD + ',' + _tyD;
+    const _stD = mObj?.layer0?.[_tkD];
+    const _colD = mObj?.collision;
+    const _isWaterD = (_colD && _colD[_tyD] && _colD[_tyD][_txD] === 2) || (Array.isArray(_stD) && _stD[0] === 'starter_ref_32' && (_stD[1] === 8 || _stD[1] === 9) && _stD[2] === 0);
+    if (_isWaterD || mObj?.layer1?.[_tkD]) return;
+    const bp = api.tileToWorld(bx, 33.2), dg = new THREE.Group(); dg.position.set(bp.x, 0.14, bp.z); dg.rotation.y = (bi % 2 ? -1 : 1) * 0.24;
     rig.addG(dg, new THREE.CylinderGeometry(0.20, 0.26, 0.78, 7), mDeck, 0, 0.39, 0, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(dg, new THREE.BoxGeometry(0.64, 0.09, 0.09), mIron, 0, 0.62, 0, 0, 0, 0, 1, 1, 1, 0.008);
     rig.addG(dg, new THREE.TorusGeometry(0.30, 0.048, 5, 10), mDeck, 0, 0.08, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
@@ -4236,7 +3962,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(dg, new THREE.BoxGeometry(0.56, 0.38, 0.44), mCrate, -0.46, 0.19, 0.08, 0, 0.18, 0, 1, 1, 1, 0.012);
       rig.addG(dg, new THREE.TorusGeometry(0.18, 0.032, 5, 8), mBrass, -0.46, 0.40, 0.08, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
     }
-    grp.add(dg);
+    dg.userData.role = 'prop_dock_lantern'; dg.userData.zone = mapId; grp.add(dg);
   });
   [[30.8, 6.4, 1], [37.2, 6.4, -1]].forEach(([sx, sy, dir]) => {
     if (!isFree(sx, sy, 1.2, 1.2)) return;
@@ -4248,7 +3974,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(sg, new THREE.TorusGeometry(0.10, 0.022, 4, 8), mBrass, dir * 0.82, 1.66, 0.10, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
     rig.addG(sg, new THREE.OctahedronGeometry(0.16, 0), glWarm, dir * 0.82, 1.50, 0.10, 0, 0.25, 0, 0.85, 1.2, 0.85, 0.008);
     rig.addG(sg, new THREE.TorusGeometry(0.22, 0.042, 5, 10), mLighthouseRed, -dir * 0.18, 1.24, 0.10, 0, 0, 0, 1, 1, 1, 0.008);
-    grp.add(sg);
+    sg.userData.role = 'signpost'; sg.userData.zone = mapId; grp.add(sg);
   });
   [[4.8, 32.6], [34.0, 33.4], [62.2, 32.6]].forEach(([mx, my]) => {
     const mp = api.tileToWorld(mx, my), mg = new THREE.Group(); mg.position.set(mp.x, 0.14, mp.z);
@@ -4257,7 +3983,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(mg, new THREE.TorusGeometry(0.34, 0.036, 5, 10), mBrass, 0.48, 0.62, 0.12, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     rig.addG(mg, new THREE.TorusGeometry(0.26, 0.046, 5, 10), mLighthouseRed, 0.48, 0.84, 0.12, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     rig.addG(mg, new THREE.OctahedronGeometry(0.15, 0), glTeal, -0.35, 0.36, 0, 0, 0.3, 0, 0.85, 1.2, 0.85, 0.008);
-    grp.add(mg);
+    mg.userData.role = 'prop_mooring'; mg.userData.zone = mapId; grp.add(mg);
   }); } else {
   [13.0, 34.0, 55.0].forEach((sx, si) => addShip(sx, 40.9, 0, 1.02, true, si)); [[21.5, 29.8, 0], [46.5, 29.8, 0], [28.2, 18.4, 0.35], [39.8, 18.4, -0.35]].forEach(([sx, sy, rot]) => addStall(sx, sy, sy > 28 ? 0.14 : 0, rot));
   [[10.4, 30.2], [31.4, 30.2], [52.4, 30.2]].forEach(([gx, gy]) => {
@@ -4278,7 +4004,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
   rig.addG(gg, new THREE.TorusGeometry(0.27, 0.032, 5, 8), mBrass, -0.46, 0.46, 0.22, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
   rig.addG(gg, new THREE.TorusGeometry(0.10, 0.022, 4, 8), mBrass, -0.46, 0.62, 0.22, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.004);
   rig.addG(gg, new THREE.OctahedronGeometry(0.14, 0), glRuby, -0.46, 0.72, 0.22, 0, 0.2, 0, 0.85, 1.2, 0.85, 0.008);
-  grp.add(gg); });
+  gg.userData.role = 'trim_lamp'; gg.userData.zone = mapId; grp.add(gg); });
   [[5.2, 37.5], [23.5, 38.5], [44.5, 38.5], [63.2, 37.5]].forEach(([rx, ry], ri) => {
     const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, -0.1, rp.z);
     const tilt = ri % 2 ? -0.18 : 0.18, fMat = ri % 2 ? mSailBlack : mSailCrim, bGlow = ri % 2 ? glViolet : glRuby;
@@ -4301,7 +4027,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(rg, new THREE.BoxGeometry(0.14, 1.55, 0.14), mIron, -0.78, 1.72, 0.82, 0.22, 0, 0.35, 1, 1, 1, 0.012);
       rig.addG(rg, new THREE.TorusGeometry(0.42, 0.075, 5, 8, Math.PI), mIron, -0.98, 1.25, 0.88, 0.22, 0, Math.PI + 0.35, 1, 1, 1, 0.010);
     }
-    grp.add(rg);
+    rg.userData.role = 'prop_wreck'; rg.userData.zone = mapId; grp.add(rg);
   });
   // Pass 5: Riftway pier cannons & contraband loot/powder-keg stacks
   [[10.6, 34.2, -1], [15.4, 35.6, 1], [31.6, 34.2, -1], [36.4, 35.6, 1], [52.6, 35.6, -1], [57.4, 34.2, 1]].forEach(([px, py, side], pi) => { const cp = api.tileToWorld(px, py), cg = new THREE.Group(); cg.position.set(cp.x, 0.16, cp.z); if (pi % 2 === 0) {
@@ -4321,28 +4047,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(cg, new THREE.CylinderGeometry(0.32, 0.36, 0.82, 8), mHullTar, 0, 0.41, 0.88, 0, 0, 0, 1, 1, 1, 0.012);
     rig.addG(cg, new THREE.TorusGeometry(0.34, 0.032, 5, 10), mBrass, 0, 0.62, 0.88, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
     rig.addG(cg, new THREE.CylinderGeometry(0.20, 0.22, 0.30, 8), mHullDark, 0, 0.96, 0.88, 0, 0, 0, 1, 1, 1, 0.010);
-  } grp.add(cg); });
-  // Pass 5: Riftway outer flank pirate cove smuggler caches (kegs, loot chest, skull pennant & gibbet lantern)
-  [[6.5, 5.8], [61.5, 5.8], [6.5, 20.5], [61.5, 20.5]].forEach(([rx, ry], ri) => {
-    if (!isFree(rx, ry, 2.0, 1.6)) return;
-    const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, 0, rp.z); rg.rotation.y = ri % 2 ? -0.18 : 0.18;
-    rig.addG(rg, new THREE.BoxGeometry(2.05, 0.16, 1.48), mDeck, 0, 0.08, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    rig.addG(rg, new THREE.BoxGeometry(0.92, 0.56, 0.72), mHullDark, -0.44, 0.44, 0.08, 0, 0.12, 0, 1, 1, 1, 0.016);
-    rig.addG(rg, new THREE.BoxGeometry(0.98, 0.10, 0.78), mBrass, -0.44, 0.70, 0.08, 0, 0.12, 0, 1, 1, 1, 0.012);
-    rig.addG(rg, new THREE.BoxGeometry(0.16, 0.16, 0.08), mBrass, -0.44, 0.56, 0.46, 0, 0.12, 0, 1, 1, 1, 0.008);
-    rig.addG(rg, new THREE.OctahedronGeometry(0.16, 0), glWarm, -0.44, 0.86, 0.12, 0, 0.3, 0, 1.1, 0.75, 0.9, 0.010);
-    [[-0.94, -0.66], [0.94, -0.66], [-0.94, 0.66], [0.94, 0.66]].forEach(([cx, cz]) => rig.addG(rg, new THREE.BoxGeometry(0.16, 0.22, 0.16), mIron, cx, 0.11, cz, 0, 0, 0, 1, 1, 1, 0.008));
-    [0.42, 0.62].forEach((kx, ki) => {
-      rig.addG(rg, new THREE.CylinderGeometry(0.28, 0.32, 0.78, 8), mHullTar, kx, 0.55, ki ? -0.26 : 0.28, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(rg, new THREE.TorusGeometry(0.30, 0.032, 5, 10), mBrass, kx, 0.72, ki ? -0.26 : 0.28, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-    });
-    rig.addG(rg, new THREE.CylinderGeometry(0.08, 0.11, 2.75, 6), mHullTar, -0.78, 1.48, -0.48, 0, 0, 0, 1, 1, 1, 0.014);
-    rig.addG(rg, new THREE.BoxGeometry(0.92, 0.52, 0.08), ri % 2 ? mSailBlack : mSailCrim, -0.32, 2.42, -0.44, 0, 0, 0, 1, 1, 1, 0.012);
-    rig.addG(rg, new THREE.DodecahedronGeometry(0.16, 0), mIvory, -0.32, 2.44, -0.38, 0, 0, 0, 1.0, 1.05, 0.65, 0.010);
-    rig.addG(rg, new THREE.BoxGeometry(0.38, 0.07, 0.38), mIron, -0.78, 2.76, -0.48, 0, 0, 0, 1, 1, 1, 0.006);
-    rig.addG(rg, new THREE.BoxGeometry(0.32, 0.42, 0.32), ri % 2 ? glRuby : glViolet, -0.78, 3.00, -0.48, 0, 0, 0, 1, 1, 1, 0.012);
-    grp.add(rg);
-  });
+  } cg.userData.role = 'prop_cannon'; cg.userData.zone = mapId; grp.add(cg); });
   [[30.8, 6.8, 1], [37.2, 6.8, -1]].forEach(([sx, sy, dir]) => {
     if (!isFree(sx, sy, 1.2, 1.2)) return;
     const sp = api.tileToWorld(sx, sy), sg = new THREE.Group(); sg.position.set(sp.x, 0, sp.z);
@@ -4355,10 +4060,10 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(sg, new THREE.BoxGeometry(0.28, 0.38, 0.28), dir > 0 ? glRuby : glViolet, dir * 0.84, 1.52, 0.10, 0, 0, 0, 1, 1, 1, 0.010);
     rig.addG(sg, new THREE.CylinderGeometry(0.24, 0.28, 0.58, 8), mHullDark, -dir * 0.48, 0.29, 0.24, 0, 0, 0, 1, 1, 1, 0.012);
     rig.addG(sg, new THREE.TorusGeometry(0.26, 0.030, 5, 8), mBrass, -dir * 0.48, 0.46, 0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.008);
-    grp.add(sg);
+    sg.userData.role = 'signpost'; sg.userData.zone = mapId; grp.add(sg);
   });
   [[25.5, 25.0], [42.5, 25.0], [16.5, 29.6], [51.5, 29.6]].forEach(([cx, cy], ci) => {
-    if (cy < 28 && !isFree(cx, cy, 2.2, 1.6)) return;
+    if (!isFree(cx, cy, 2.2, 1.6)) return;
     // Pass 5: Harbor-themed dockside cargo (fisherman catch-boxes & buoys vs pirate powder-kegs & loot)
     const cp = api.tileToWorld(cx, cy), cg = new THREE.Group(); cg.position.set(cp.x, cy > 28 ? 0.14 : 0, cp.z); cg.rotation.y = ci % 2 ? -0.22 : 0.22;
     if (!isRift) {
@@ -4383,24 +4088,26 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
         rig.addG(cg, new THREE.OctahedronGeometry(0.22, 0), glRuby, 0.58, 1.12, 0.12, 0, 0, 0, 0.9, 1.3, 0.9, 0.012);
       }
     }
-    grp.add(cg);
+    cg.userData.role = 'prop_cargo'; cg.userData.zone = mapId; grp.add(cg);
   }); }
   if (!isRift) {
     // Mariner's Port friendly fishermen town dressing: drying fish racks, rope/buoy bollards & warm dockside benches
     [[19.5, 31.2, 0.08], [48.5, 31.2, -0.08], [28.5, 29.5, 0], [39.5, 29.5, 0]].forEach(([fx, fy, rotF]) => {
+      if (!isFree(fx, fy, 2.2, 1.0)) return;
       const fp = api.tileToWorld(fx, fy), fg = new THREE.Group(); fg.position.set(fp.x, 0.14, fp.z); fg.rotation.y = rotF;
       [-0.95, 0.95].forEach((px) => rig.addG(fg, new THREE.CylinderGeometry(0.07, 0.09, 1.85, 6), mHullDark, px, 0.92, 0, 0, 0, 0, 1, 1, 1, 0.012));
       rig.addG(fg, new THREE.BoxGeometry(2.15, 0.12, 0.14), mDeck, 0, 1.72, 0, 0, 0, 0, 1, 1, 1, 0.012);
       [-0.56, -0.18, 0.20, 0.58].forEach((hx, hi) => rig.addG(fg, new THREE.BoxGeometry(0.16, 0.52, 0.10), hi % 2 ? mClinkerTeal : mIvory, hx, 1.34, 0.04, 0, 0, (hi % 2 ? 0.08 : -0.08), 1, 1, 1, 0.010));
       rig.addG(fg, new THREE.CylinderGeometry(0.28, 0.32, 0.62, 8), mCrate, 1.28, 0.31, 0.12, 0, 0, 0, 1, 1, 1, 0.012);
-      grp.add(fg);
+      fg.userData.role = 'prop_rack'; fg.userData.zone = mapId; grp.add(fg);
     });
     [[12.5, 30.8], [22.5, 30.8], [45.5, 30.8], [55.5, 30.8]].forEach(([bx, by]) => {
+      if (!isFree(bx, by, 1.0, 1.0)) return;
       const bp = api.tileToWorld(bx, by), bg = new THREE.Group(); bg.position.set(bp.x, 0.14, bp.z);
       rig.addG(bg, new THREE.CylinderGeometry(0.26, 0.32, 0.95, 8), mHullDark, 0, 0.48, 0, 0, 0, 0, 1, 1, 1, 0.014);
       rig.addG(bg, new THREE.TorusGeometry(0.32, 0.07, 6, 12), mCrate, 0, 0.18, 0, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.012);
       rig.addG(bg, new THREE.TorusGeometry(0.34, 0.08, 6, 12), mLighthouseRed, 0, 0.62, 0.30, 0.15, 0, 0, 1, 1, 1, 0.012);
-      grp.add(bg);
+      bg.userData.role = 'prop_mooring'; bg.userData.zone = mapId; grp.add(bg);
     });
     [[31.0, 18.2, 0], [37.0, 18.2, 0], [31.0, 26.8, Math.PI], [37.0, 26.8, Math.PI]].forEach(([lx, ly, rotL], li) => {
       if (!isFree(lx, ly, 1.6, 1.2)) return;
@@ -4413,12 +4120,12 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(lg, new THREE.BoxGeometry(0.42, 0.07, 0.42), mBrass, li % 2 ? 1.02 : -1.02, 2.13, -0.14, 0, 0, 0, 1, 1, 1, 0.006);
       rig.addG(lg, new THREE.BoxGeometry(0.36, 0.42, 0.36), glWarm, li % 2 ? 1.02 : -1.02, 2.36, -0.14, 0, 0, 0, 1, 1, 1, 0.012);
       rig.addG(lg, new THREE.ConeGeometry(0.28, 0.20, 4), mBrass, li % 2 ? 1.02 : -1.02, 2.66, -0.14, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
-      grp.add(lg);
+      lg.userData.role = 'prop_bench'; lg.userData.zone = mapId; grp.add(lg);
     });
   } else {
     // Riftway pirate cove dressing: skull-flag masts, broadside cannons & contraband rum/treasure hoards
     [[12.2, 13.8, 0.14], [55.8, 13.8, -0.14], [21.2, 28.8, 0.22], [46.8, 28.8, -0.22]].forEach(([mx, my, rotM], mi) => {
-      if (my < 28 && !isFree(mx, my, 1.6, 1.6)) return;
+      if (!isFree(mx, my, 1.6, 1.6)) return;
       const mp = api.tileToWorld(mx, my), mg = new THREE.Group(); mg.position.set(mp.x, my > 28 ? 0.14 : 0, mp.z); mg.rotation.y = rotM;
       rig.addG(mg, new THREE.CylinderGeometry(0.18, 0.26, 4.45, 7), mHullTar, 0, 2.22, 0, 0, 0, 0.06, 1, 1, 1, 0.018);
       rig.addG(mg, new THREE.BoxGeometry(2.25, 0.16, 0.16), mHullDark, 0.12, 3.65, 0.10, 0, 0, -0.10, 1, 1, 1, 0.014);
@@ -4427,7 +4134,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(mg, new THREE.BoxGeometry(0.38, 0.07, 0.38), mIron, 0.12, 4.33, 0, 0, 0, 0, 1, 1, 1, 0.006);
       rig.addG(mg, new THREE.BoxGeometry(0.32, 0.38, 0.32), mi % 2 ? glRuby : glViolet, 0.12, 4.55, 0, 0, 0, 0, 1, 1, 1, 0.010);
       rig.addG(mg, new THREE.ConeGeometry(0.26, 0.20, 4), mIron, 0.12, 4.82, 0, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
-      grp.add(mg);
+      mg.userData.role = 'trim_banner'; mg.userData.zone = mapId; grp.add(mg);
     });
     [[27.8, 30.8], [40.2, 30.8], [14.2, 30.8], [53.8, 30.8]].forEach(([cx, cy]) => {
       const cp = api.tileToWorld(cx, cy), cg = new THREE.Group(); cg.position.set(cp.x, 0.14, cp.z);
@@ -4436,7 +4143,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(cg, new THREE.TorusGeometry(0.26, 0.04, 5, 10), mBrass, 0, 0.77, 1.00, 0, 0, 0, 1, 1, 1, 0.010);
       rig.addG(cg, new THREE.TorusGeometry(0.28, 0.04, 5, 10), mBrass, 0, 0.74, -0.35, 0, 0, 0, 1, 1, 1, 0.012);
       [[-0.58, -0.22], [0.58, -0.22]].forEach(([wx, wz]) => rig.addG(cg, new THREE.CylinderGeometry(0.26, 0.26, 0.14, 8), mHullTar, wx, 0.26, wz, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.012));
-      grp.add(cg);
+      cg.userData.role = 'prop_cannon'; cg.userData.zone = mapId; grp.add(cg);
     });
     [[22.5, 21.8, 0.24], [45.5, 21.8, -0.24]].forEach(([tx, ty, rotT]) => {
       if (!isFree(tx, ty, 1.8, 1.4)) return;
@@ -4446,79 +4153,9 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(tg, new THREE.CylinderGeometry(0.24, 0.26, 0.06, 6), mBrass, 0, 0.72, 0.08, 0, 0, 0, 1, 1, 1, 0.009);
       rig.addG(tg, new THREE.OctahedronGeometry(0.20, 0), glWarm, 0, 0.82, 0.08, 0, 0.3, 0, 1.15, 0.75, 0.9, 0.010);
       [-0.86, 0.86].forEach((rx) => rig.addG(tg, new THREE.CylinderGeometry(0.32, 0.36, 0.82, 8), mHullTar, rx, 0.41, -0.18, 0, 0, 0, 1, 1, 1, 0.014));
-      grp.add(tg);
+      tg.userData.role = 'prop_cargo'; tg.userData.zone = mapId; grp.add(tg);
     });
   }
-  // Guild-themed harbor courtyard vignettes: Mariner's Port fisherman patios & Riftway pirate stashes
-  [[18.6, 22.8, 0.18], [18.6, 27.6, -0.14], [24.2, 28.8, 0.08], [49.4, 28.8, -0.12]].forEach(([vx, vy, rotV], vi) => {
-    if (!isFree(vx, vy, 2.2, 1.8)) return;
-    const vp = api.tileToWorld(vx, vy), vg = new THREE.Group(); vg.position.set(vp.x, 0, vp.z); vg.rotation.y = rotV;
-    if (!isRift) {
-      rig.addG(vg, new THREE.BoxGeometry(2.10, 0.14, 1.48), mDeck, 0, 0.07, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(vg, new THREE.BoxGeometry(1.12, 0.56, 0.58), mClinkerTeal, -0.34, 0.42, -0.18, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(vg, new THREE.BoxGeometry(1.20, 0.09, 0.66), mDeck, -0.34, 0.72, -0.18, 0, 0, 0, 1, 1, 1, 0.010);
-      [-0.62, -0.26, 0.04].forEach((fx, fi) => rig.addG(vg, new THREE.OctahedronGeometry(0.11, 0), fi % 2 ? glTeal : glWarm, fx, 0.84, -0.18, 0, 0.4 + fi, 0, 1.4, 0.65, 0.8, 0.008));
-      rig.addG(vg, new THREE.BoxGeometry(0.62, 0.36, 0.48), mLighthouseRed, 0.58, 0.32, -0.22, 0, -0.18, 0, 1, 1, 1, 0.012);
-      rig.addG(vg, new THREE.BoxGeometry(0.56, 0.30, 0.42), mCrate, 0.56, 0.64, -0.20, 0, 0.14, 0, 1, 1, 1, 0.010);
-      rig.addG(vg, new THREE.TorusGeometry(0.24, 0.06, 6, 10), mCrate, -0.78, 0.18, 0.42, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(vg, new THREE.BoxGeometry(1.06, 0.10, 0.34), mDeck, 0.08, 0.36, 0.46, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(vg, new THREE.BoxGeometry(1.06, 0.28, 0.07), mLighthouseRed, 0.08, 0.56, 0.60, 0.12, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(vg, new THREE.CylinderGeometry(0.06, 0.08, 1.92, 6), mHullDark, -0.88, 1.04, -0.52, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(vg, new THREE.BoxGeometry(0.32, 0.06, 0.32), mBrass, -0.88, 1.92, -0.52, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(vg, new THREE.BoxGeometry(0.24, 0.30, 0.24), glWarm, -0.88, 2.08, -0.52, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(vg, new THREE.ConeGeometry(0.24, 0.16, 4), mBrass, -0.88, 2.30, -0.52, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
-    } else {
-      rig.addG(vg, new THREE.BoxGeometry(2.05, 0.12, 1.44), mHullTar, 0, 0.06, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(vg, new THREE.BoxGeometry(0.96, 0.56, 0.64), mHullDark, -0.40, 0.40, -0.14, 0, 0.12, 0, 1, 1, 1, 0.014);
-      rig.addG(vg, new THREE.BoxGeometry(1.02, 0.10, 0.70), mBrass, -0.40, 0.66, -0.14, 0, 0.12, 0, 1, 1, 1, 0.010);
-      rig.addG(vg, new THREE.OctahedronGeometry(0.11, 0), vi % 2 ? glRuby : glWarm, -0.40, 0.78, -0.14, 0, 0.4, 0, 0.9, 1.1, 0.9, 0.008);
-      rig.addG(vg, new THREE.CylinderGeometry(0.24, 0.28, 0.68, 8), mHullDark, 0.52, 0.46, -0.22, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(vg, new THREE.TorusGeometry(0.27, 0.03, 5, 10), mIron, 0.52, 0.64, -0.22, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
-      rig.addG(vg, new THREE.CylinderGeometry(0.22, 0.25, 0.58, 8), mHullTar, 0.80, 0.40, 0.22, 0, 0, 0.16, 1, 1, 1, 0.012);
-      [[-0.08, 0.42], [0.12, 0.42], [0.02, 0.58]].forEach(([bx, bz], bi) => rig.addG(vg, new THREE.SphereGeometry(0.11, 7, 6), mIron, bx, bi === 2 ? 0.34 : 0.20, bz, 0, 0, 0, 1, 1, 1, 0.008));
-      rig.addG(vg, new THREE.CylinderGeometry(0.07, 0.10, 2.08, 6), mIron, -0.84, 1.10, -0.50, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(vg, new THREE.BoxGeometry(0.36, 0.07, 0.36), mIron, -0.84, 2.02, -0.50, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(vg, new THREE.BoxGeometry(0.26, 0.32, 0.26), vi % 2 ? glViolet : glRuby, -0.84, 2.20, -0.50, 0, 0, 0, 1, 1, 1, 0.008);
-      rig.addG(vg, new THREE.ConeGeometry(0.26, 0.16, 4), mIron, -0.84, 2.42, -0.50, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
-    }
-    grp.add(vg);
-  });
-  // Pass 2: Courtyard framing around Smokehouse & Aludel / Salvage Workbench (43.2, 20.8) without blocking walkability
-  [[40.4, 18.8, 0.14], [46.0, 18.8, -0.14], [40.4, 23.0, -0.10], [46.0, 23.0, 0.10]].forEach(([cx, cy, rotC], ci) => {
-    const cp = api.tileToWorld(cx, cy), cg = new THREE.Group(); cg.position.set(cp.x, 0, cp.z); cg.rotation.y = rotC;
-    if (!isRift) {
-      rig.addG(cg, new THREE.BoxGeometry(1.18, 0.44, 0.62), mClinkerTeal, 0, 0.22, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(cg, new THREE.BoxGeometry(1.06, 0.14, 0.50), mDeck, 0, 0.48, 0, 0, 0, 0, 1, 1, 1, 0.012);
-      [-0.32, 0, 0.32].forEach((fx, fi) => rig.addG(cg, new THREE.OctahedronGeometry(0.14, 0), fi % 2 ? glWarm : glTeal, fx, 0.60, 0, 0, fi, 0, 1.0, 0.9, 1.0, 0.010));
-      rig.addG(cg, new THREE.CylinderGeometry(0.06, 0.08, 1.85, 6), mHullDark, ci % 2 ? 0.72 : -0.72, 0.92, -0.16, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(cg, new THREE.BoxGeometry(0.36, 0.07, 0.36), mBrass, ci % 2 ? 0.72 : -0.72, 1.71, -0.16, 0, 0, 0, 1, 1, 1, 0.009);
-      rig.addG(cg, new THREE.BoxGeometry(0.28, 0.34, 0.28), glWarm, ci % 2 ? 0.72 : -0.72, 1.88, -0.16, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(cg, new THREE.ConeGeometry(0.26, 0.16, 4), mBrass, ci % 2 ? 0.72 : -0.72, 2.13, -0.16, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.009);
-    } else {
-      rig.addG(cg, new THREE.BoxGeometry(0.96, 0.62, 0.76), mHullTar, -0.22, 0.31, 0, 0, 0.16, 0, 1, 1, 1, 0.016);
-      rig.addG(cg, new THREE.BoxGeometry(1.02, 0.10, 0.82), mBrass, -0.22, 0.56, 0, 0, 0.16, 0, 1, 1, 1, 0.012);
-      rig.addG(cg, new THREE.CylinderGeometry(0.28, 0.32, 0.74, 8), mHullDark, 0.54, 0.37, 0.12, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(cg, new THREE.CylinderGeometry(0.07, 0.10, 2.05, 6), mIron, ci % 2 ? 0.82 : -0.82, 1.02, -0.24, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(cg, new THREE.BoxGeometry(0.38, 0.07, 0.38), mIron, ci % 2 ? 0.82 : -0.82, 1.90, -0.24, 0, 0, 0, 1, 1, 1, 0.009);
-      rig.addG(cg, new THREE.BoxGeometry(0.30, 0.36, 0.30), ci % 2 ? glRuby : glViolet, ci % 2 ? 0.82 : -0.82, 2.08, -0.24, 0, 0, 0, 1, 1, 1, 0.010);
-      rig.addG(cg, new THREE.ConeGeometry(0.28, 0.16, 4), mIron, ci % 2 ? 0.82 : -0.82, 2.34, -0.24, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.009);
-    }
-    grp.add(cg);
-  });
-  [[40.6, 27.6], [45.8, 27.6]].forEach(([rx, ry], ri) => {
-    const rp = api.tileToWorld(rx, ry), rg = new THREE.Group(); rg.position.set(rp.x, 0, rp.z);
-    if (!isRift) {
-      [-0.55, 0.55].forEach((px) => rig.addG(rg, new THREE.CylinderGeometry(0.06, 0.08, 1.45, 6), mHullDark, px, 0.72, 0, 0, 0, 0, 1, 1, 1, 0.012));
-      rig.addG(rg, new THREE.BoxGeometry(1.38, 0.10, 0.14), mDeck, 0, 1.32, 0, 0, 0, 0, 1, 1, 1, 0.012);
-      [-0.36, 0.36].forEach((ox) => rig.addG(rg, new THREE.BoxGeometry(0.14, 1.25, 0.06), mCrate, ox, 0.84, 0.12, -0.18, 0, 0, 1, 1, 1, 0.010));
-      rig.addG(rg, new THREE.TorusGeometry(0.28, 0.07, 6, 10), mCrate, 0, 0.22, 0.24, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.012);
-    } else {
-      rig.addG(rg, new THREE.CylinderGeometry(0.10, 0.12, 1.55, 6), mIron, 0, 0.78, 0, 0, 0, ri ? -0.18 : 0.18, 1, 1, 1, 0.014);
-      rig.addG(rg, new THREE.BoxGeometry(0.95, 0.12, 0.12), mIron, 0, 1.28, 0, 0, 0, ri ? -0.18 : 0.18, 1, 1, 1, 0.012);
-      rig.addG(rg, new THREE.TorusGeometry(0.48, 0.09, 6, 12, Math.PI), mIron, 0, 0.52, 0, 0, 0, Math.PI, 1, 1, 1, 0.014);
-    }
-    grp.add(rg);
-  });
   const wingClusters = [[11.5, 16.2], [56.5, 16.2]];
   const placedWings = [];
   wingClusters.forEach(([wxT, wyT], wi) => {
@@ -4550,7 +4187,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(wg, new THREE.BoxGeometry(0.34, 0.38, 0.34), wi % 2 ? glRuby : glViolet, -0.92, 2.40, -0.28, 0, 0.35, 0, 1, 1, 1, 0.012);
       rig.addG(wg, new THREE.ConeGeometry(0.30, 0.16, 4), mIron, -0.92, 2.66, -0.28, 0, 0.35 + Math.PI * 0.25, 0, 1, 1, 1, 0.009);
     }
-    grp.add(wg);
+    wg.userData.role = 'prop_cargo'; wg.userData.zone = mapId; grp.add(wg);
   });
   [[11.5, 22.8, 0.18], [56.5, 22.8, -0.18], [16.2, 11.4, 0.24], [51.8, 11.4, -0.24]].forEach(([hx, hy, hyaw], hi) => {
     if (!isFree(hx, hy, 2.2, 1.8)) return;
@@ -4582,7 +4219,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(hg, new THREE.BoxGeometry(0.30, 0.34, 0.30), hi % 2 ? glRuby : glViolet, -0.82, 2.16, -0.34, 0, 0.3, 0, 1, 1, 1, 0.010);
       rig.addG(hg, new THREE.ConeGeometry(0.26, 0.16, 4), mIron, -0.82, 2.40, -0.34, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
     }
-    grp.add(hg);
+    hg.userData.role = 'prop_cargo'; hg.userData.zone = mapId; grp.add(hg);
   });
   [[25.5, 31.8, 0.14], [42.5, 31.8, -0.14]].forEach(([dxG, dyG, rotD], di) => {
     if (!isFree(dxG, dyG, 1.4, 1.2)) return;
@@ -4591,7 +4228,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(dg, new THREE.CylinderGeometry(0.28, 0.32, 0.68, 8), isRift ? mHullTar : mHullDark, 0.72, 0.34, 0.06, 0, 0, 0, 1, 1, 1, 0.016);
     rig.addG(dg, new THREE.CylinderGeometry(0.20, 0.22, 0.06, 6), isRift ? mIron : mBrass, 0, 0.60, 0, 0, 0, 0, 1, 1, 1, 0.009);
     rig.addG(dg, new THREE.OctahedronGeometry(0.16, 0), isRift ? glViolet : glTeal, 0, 0.74, 0, 0, 0.2, 0, 0.85, 1.25, 0.85, 0.012);
-    grp.add(dg);
+    dg.userData.role = 'prop_cargo'; dg.userData.zone = mapId; grp.add(dg);
   });
   [[20.8, 13.8, 0.16], [47.2, 13.8, -0.16]].forEach(([hkX, hkY, rotK], ki) => {
     if (!isFree(hkX, hkY, 1.4, 1.1)) return;
@@ -4601,7 +4238,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
     rig.addG(kg, new THREE.BoxGeometry(0.46, 0.12, 0.38), mIron, 0.34, 0.18, 0.12, 0, 0, 0, 1, 1, 1, 0.014);
     rig.addG(kg, new THREE.CylinderGeometry(0.19, 0.21, 0.06, 6), isRift ? mIron : mBrass, 0.34, 0.27, 0.12, 0, 0, 0, 1, 1, 1, 0.009);
     rig.addG(kg, new THREE.OctahedronGeometry(0.15, 0), ki === 0 ? (isRift ? glViolet : glTeal) : glWarm, 0.34, 0.42, 0.12, 0, 0.3, 0, 0.85, 1.2, 0.85, 0.010);
-    grp.add(kg);
+    kg.userData.role = 'prop_cargo'; kg.userData.zone = mapId; grp.add(kg);
   });
   [[11.8, 28.4, 0.22], [56.2, 28.4, -0.22], [11.8, 11.8, 0.16], [56.2, 11.8, -0.16]].forEach(([sx, sy, syaw], si) => {
     if (!isFree(sx, sy, 2.2, 1.8)) return;
@@ -4635,7 +4272,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(sg, new THREE.BoxGeometry(0.32, 0.32, 0.32), si % 2 ? glRuby : glViolet, -0.84, 2.18, -0.40, 0, 0.3, 0, 1, 1, 1, 0.010);
       rig.addG(sg, new THREE.ConeGeometry(0.24, 0.16, 4), mIron, -0.84, 2.40, -0.40, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.008);
     }
-    grp.add(sg);
+    sg.userData.role = 'prop_cargo'; sg.userData.zone = mapId; grp.add(sg);
   });
   [[22.4, 24.4, 0.16], [45.6, 24.4, -0.16], [19.4, 34.4, 0.20], [48.6, 34.4, -0.20]].forEach(([kx, ky, kyaw], ki) => {
     if (!isFree(kx, ky, 2.3, 1.9)) return;
@@ -4674,7 +4311,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(kg, new THREE.CylinderGeometry(0.06, 0.08, 1.88, 6), mIron, -0.90, 1.00, 0.52, 0, 0, 0, 1, 1, 1, 0.010);
       rig.addG(kg, new THREE.OctahedronGeometry(0.18, 0), ki % 2 ? glRuby : glViolet, -0.90, 2.08, 0.52, 0, 0.3, 0, 0.9, 1.25, 0.9, 0.008);
     }
-    grp.add(kg);
+    kg.userData.role = 'prop_stall'; kg.userData.zone = mapId; grp.add(kg);
   });
   [[16.8, 30.8, 0.0], [27.2, 30.8, 0.0], [40.8, 30.8, 0.0], [51.2, 30.8, 0.0]].forEach(([bx, by, byaw], bi) => {
     if (!isFree(bx, by, 1.8, 1.6)) return;
@@ -4702,7 +4339,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(bg, new THREE.OctahedronGeometry(0.20, 0), bi % 2 ? glRuby : glViolet, 0, 2.18, -0.28, 0, 0.3, 0, 0.92, 1.28, 0.92, 0.010);
       rig.addG(bg, new THREE.TorusGeometry(0.24, 0.024, 4, 8), mIron, 0, 2.18, -0.28, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.006);
     }
-    grp.add(bg);
+    bg.userData.role = 'prop_mooring'; bg.userData.zone = mapId; grp.add(bg);
   });
   [[26.4, 15.8, 0.22], [41.6, 15.8, -0.22], [26.4, 29.8, -0.18], [41.6, 29.8, 0.18]].forEach(([px, py, pyaw], pi) => {
     if (!isFree(px, py, 2.0, 1.8)) return;
@@ -4733,7 +4370,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(pg, new THREE.OctahedronGeometry(0.18, 0), pi % 2 ? glViolet : glRuby, -0.78, 1.78, -0.34, 0, 0.3, 0, 0.9, 1.25, 0.9, 0.008);
       rig.addG(pg, new THREE.ConeGeometry(0.20, 0.14, 4), mIron, -0.78, 1.98, -0.34, 0, Math.PI * 0.25, 0, 1, 1, 1, 0.006);
     }
-    grp.add(pg);
+    pg.userData.role = 'prop_stall'; pg.userData.zone = mapId; grp.add(pg);
   });
   [[14.8, 12.6, 0.22], [53.2, 12.6, -0.22], [22.6, 13.8, -0.16], [45.4, 13.8, 0.16]].forEach(([nx, ny, nyaw], ni) => {
     if (!isFree(nx, ny, 2.2, 1.8)) return;
@@ -4765,7 +4402,7 @@ function buildHarborTowns25D(mapId, mod, api, rig, mkM, geo) { window._rsCustomR
       rig.addG(ng, new THREE.CylinderGeometry(0.028, 0.032, 1.08, 5), mIron, 0.54, 0.68, -0.22, -0.18, 0, 0.20, 1, 1, 1, 0.006);
       rig.addG(ng, new THREE.OctahedronGeometry(0.18, 0), ni % 2 ? glViolet : glRuby, -0.82, 1.88, -0.24, 0, 0.28, 0, 0.9, 1.25, 0.9, 0.008);
     }
-    grp.add(ng);
+    ng.userData.role = 'prop_cargo'; ng.userData.zone = mapId; grp.add(ng);
   });
   const colTag = '_harborColV3'; if (mObj && !mObj[colTag]) { mObj[colTag] = true; hList.forEach(([hx, hy, wT, dT]) => {
   for (let y = Math.floor(hy - dT * 0.5); y <= Math.ceil(hy + dT * 0.5) - 1; y++) for (let x = Math.floor(hx - wT * 0.5); x <= Math.ceil(hx + wT * 0.5) - 1; x++) mObj.collision[x + ',' + y] = 1; });
@@ -4880,63 +4517,93 @@ function buildCabinInteriorSetDressing(st, mod, api, rig, mkM, bY0) {
   });
 
   const decorGrp = new THREE.Group(); decorGrp.userData._noBatch = true; grp.add(decorGrp);
+  const cabinMats = { mStone, mDarkStone, mTimber, mBeam, mOak, mMahog, mIron, mBrass, mBone, mPelt, mCrim, mRoyal, mLeaf, glWarm, glFire, glBlue, glHerb };
+  const CABIN_DECOR_SPECS = {
+    hearth_fire: { id: 'cabin_hearth_fire', role: 'furniture_hearth', parts: [
+      { geo: 'cyl', args: [0.95, 1.08, 0.32, 10], mat: 'mDarkStone', pos: [0, 0.16, 0], outline: 0.016 },
+      { geo: 'cone', args: [0.48, 0.95, 7], mat: 'glFire', pos: [0, 0.68, 0], outline: 0.012 },
+      { geo: 'cyl', args: [0.06, 0.06, 1.45, 5], mat: 'mIron', pos: [0.45, 0.72, 0], rot: [0, 0, 0.32], outline: 0.010 }
+    ] },
+    bear_rug: { id: 'cabin_bear_rug', role: 'carpet_rug', parts: [
+      { geo: 'cyl', args: [1.35, 1.38, 0.06, 10], mat: 'mPelt', pos: [0, 0.03, 0], scale: [1.15, 1, 1.35], outline: 0.012 },
+      { geo: 'dod', args: [0.36, 0], mat: 'mPelt', pos: [0, 0.22, 1.55], scale: [1, 0.75, 1.15], outline: 0.014 }
+    ] },
+    oak_table: { id: 'cabin_oak_table', role: 'furniture_table', parts: [
+      { geo: 'box', args: [1.98, 0.18, 1.38], mat: 'mOak', pos: [0, 0.86, 0], outline: 0.022 },
+      { geo: 'box', args: [0.18, 0.84, 0.18], mat: 'mIron', pos: [-0.78, 0.42, -0.48], outline: 0.016 },
+      { geo: 'box', args: [0.18, 0.84, 0.18], mat: 'mIron', pos: [0.78, 0.42, -0.48], outline: 0.016 },
+      { geo: 'box', args: [0.18, 0.84, 0.18], mat: 'mIron', pos: [-0.78, 0.42, 0.48], outline: 0.016 },
+      { geo: 'box', args: [0.18, 0.84, 0.18], mat: 'mIron', pos: [0.78, 0.42, 0.48], outline: 0.016 },
+      { geo: 'cyl', args: [0.14, 0.16, 0.28, 7], mat: 'mBrass', pos: [-0.45, 1.08, 0], outline: 0.014 },
+      { geo: 'cyl', args: [0.14, 0.16, 0.28, 7], mat: 'mBrass', pos: [0.45, 1.08, 0], outline: 0.014 }
+    ] },
+    weapon_rack: { id: 'cabin_weapon_rack', role: 'furniture_rack', parts: [
+      { geo: 'box', args: [1.72, 0.22, 0.76], mat: 'mIron', pos: [0, 0.11, 0], outline: 0.020 },
+      { geo: 'box', args: [0.18, 1.95, 0.20], mat: 'mOak', pos: [-0.68, 1.05, 0], rot: [-0.10, 0, 0], outline: 0.020 },
+      { geo: 'box', args: [0.18, 1.95, 0.20], mat: 'mOak', pos: [0.68, 1.05, 0], rot: [-0.10, 0, 0], outline: 0.020 },
+      { geo: 'box', args: [1.70, 0.18, 0.24], mat: 'mIron', pos: [0, 1.55, -0.08], outline: 0.016 },
+      { geo: 'box', args: [0.12, 1.65, 0.08], mat: 'mStone', pos: [-0.42, 1.12, 0.04], rot: [0.12, 0, 0], outline: 0.012 },
+      { geo: 'box', args: [0.12, 1.65, 0.08], mat: 'mBrass', pos: [0, 1.12, 0.04], rot: [0.12, 0, 0], outline: 0.012 },
+      { geo: 'box', args: [0.12, 1.65, 0.08], mat: 'glBlue', pos: [0.42, 1.12, 0.04], rot: [0.12, 0, 0], outline: 0.012 }
+    ] },
+    herb_planter: { id: 'cabin_herb_planter', role: 'foliage_planter', parts: [
+      { geo: 'box', args: [1.58, 0.68, 0.88], mat: 'mOak', pos: [0, 0.34, 0], outline: 0.016 },
+      { geo: 'cone', args: [0.28, 0.72, 6], mat: 'mLeaf', pos: [-0.45, 0.92, 0], rot: [0, 0, 0], outline: 0.014 },
+      { geo: 'oct', args: [0.16, 0], mat: 'glHerb', pos: [-0.45, 1.32, 0], scale: [1, 1.2, 1], outline: 0.010 },
+      { geo: 'cone', args: [0.28, 0.72, 6], mat: 'mLeaf', pos: [0, 0.92, 0], rot: [0, 1, 0], outline: 0.014 },
+      { geo: 'oct', args: [0.16, 0], mat: 'mCrim', pos: [0, 1.32, 0], scale: [1, 1.2, 1], outline: 0.010 },
+      { geo: 'cone', args: [0.28, 0.72, 6], mat: 'mLeaf', pos: [0.45, 0.92, 0], rot: [0, 2, 0], outline: 0.014 },
+      { geo: 'oct', args: [0.16, 0], mat: 'glHerb', pos: [0.45, 1.32, 0], scale: [1, 1.2, 1], outline: 0.010 }
+    ] },
+    arcane_brazier: { id: 'cabin_arcane_brazier', role: 'trim_brazier', parts: [
+      { geo: 'cyl', args: [0.42, 0.62, 1.15, 8], mat: 'mStone', pos: [0, 0.58, 0], outline: 0.016 },
+      { geo: 'cyl', args: [0.58, 0.38, 0.28, 8], mat: 'mBrass', pos: [0, 1.22, 0], outline: 0.014 },
+      { geo: 'oct', args: [0.38, 0], mat: 'glBlue', pos: [0, 1.78, 0], rot: [0, 0.4, 0], scale: [0.85, 1.45, 0.85], outline: 0.014 }
+    ] },
+    gilded_chest: { id: 'cabin_gilded_chest', role: 'furniture_chest', parts: [
+      { geo: 'box', args: [1.42, 0.76, 0.92], mat: 'mMahog', pos: [0, 0.38, 0], outline: 0.016 },
+      { geo: 'cyl', args: [0.46, 0.46, 1.42, 8, 1, false, 0, Math.PI], mat: 'mBrass', pos: [0, 0.76, 0], rot: [0, 0, Math.PI * 0.5], outline: 0.016 },
+      { geo: 'box', args: [0.24, 0.28, 0.16], mat: 'glWarm', pos: [0, 0.66, 0.48], outline: 0.010 }
+    ] },
+    prayer_cushion: { id: 'cabin_prayer_cushion', role: 'furniture_shrine', parts: [
+      { geo: 'box', args: [1.05, 0.24, 0.72], mat: 'mCrim', pos: [0, 0.12, 0.32], outline: 0.012 },
+      { geo: 'cyl', args: [0.22, 0.34, 1.18, 8], mat: 'mBrass', pos: [0, 0.59, -0.35], outline: 0.014 },
+      { geo: 'cone', args: [0.22, 0.48, 6], mat: 'glWarm', pos: [0, 1.38, -0.35], outline: 0.010 }
+    ] },
+    astronomy_globe: { id: 'cabin_astronomy_globe', role: 'furniture_globe', parts: [
+      { geo: 'cyl', args: [0.20, 0.52, 1.05, 7], mat: 'mMahog', pos: [0, 0.52, 0], outline: 0.014 },
+      { geo: 'torus', args: [0.62, 0.06, 6, 16], mat: 'mBrass', pos: [0, 1.58, 0], rot: [0.45, 0.25, 0], outline: 0.012 },
+      { geo: 'torus', args: [0.48, 0.05, 6, 14], mat: 'mBrass', pos: [0, 1.58, 0], rot: [-0.55, 0.85, 0], outline: 0.010 },
+      { geo: 'oct', args: [0.22, 0], mat: 'glWarm', pos: [0, 1.58, 0], outline: 0.010 }
+    ] },
+    boss_head_plinth: { id: 'cabin_boss_plinth', role: 'prop_trophy', parts: [
+      { geo: 'box', args: [1.18, 1.25, 1.18], mat: 'mDarkStone', pos: [0, 0.62, 0], outline: 0.018 },
+      { geo: 'dod', args: [0.48, 0], mat: 'mCrim', pos: [0, 1.62, 0.08], scale: [1, 0.95, 1.15], outline: 0.016 },
+      { geo: 'cone', args: [0.12, 0.68, 6], mat: 'mBone', pos: [-0.38, 1.98, 0.12], rot: [0.35, 0, 0.48], outline: 0.012 },
+      { geo: 'cone', args: [0.12, 0.68, 6], mat: 'mBone', pos: [0.38, 1.98, 0.12], rot: [0.35, 0, -0.48], outline: 0.012 }
+    ] },
+    guthrik_statue: { id: 'cabin_guthrik_statue', role: 'prop_statue', parts: [
+      { geo: 'cyl', args: [0.56, 0.66, 1.12, 8], mat: 'mDarkStone', pos: [0, 0.56, 0], outline: 0.018 },
+      { geo: 'box', args: [0.76, 0.92, 0.56], mat: 'mStone', pos: [0, 1.56, 0], outline: 0.016 },
+      { geo: 'dod', args: [0.34, 0], mat: 'mStone', pos: [0, 2.25, 0], scale: [0.95, 1.1, 0.95], outline: 0.016 },
+      { geo: 'box', args: [0.14, 1.35, 0.22], mat: 'mBrass', pos: [0.48, 1.65, 0.18], rot: [0.2, 0, -0.18], outline: 0.012 }
+    ] },
+    default_trophy: { id: 'cabin_default_trophy', role: 'prop_trophy', parts: [
+      { geo: 'box', args: [1.45, 0.96, 1.45], mat: 'mDarkStone', pos: [0, 0.48, 0], outline: 0.018 },
+      { geo: 'cone', args: [0.68, 1.65, 6], mat: 'mBone', pos: [0, 1.45, 0.15], rot: [Math.PI * 0.42, 0, 0], scale: [1, 1, 0.82], outline: 0.020 },
+      { geo: 'cone', args: [0.16, 1.15, 6], mat: 'mBone', pos: [-0.48, 1.95, -0.35], rot: [-0.55, 0, 0.52], outline: 0.014 },
+      { geo: 'cone', args: [0.16, 1.15, 6], mat: 'mBone', pos: [0.48, 1.95, -0.35], rot: [-0.55, 0, -0.52], outline: 0.014 },
+      { geo: 'oct', args: [0.14, 0], mat: 'glFire', pos: [-0.22, 1.52, 0.48], outline: 0.008 },
+      { geo: 'oct', args: [0.14, 0], mat: 'glFire', pos: [0.22, 1.52, 0.48], outline: 0.008 }
+    ] }
+  };
+  if (typeof window !== 'undefined') window.RS25D_BLUEPRINTS = Object.assign(window.RS25D_BLUEPRINTS || {}, { cabin_decor: CABIN_DECOR_SPECS });
   const buildDecorItem = (id, gx, gy) => {
     const wp = api.tileToWorld(gx, gy), dg = new THREE.Group(); dg.position.set(wp.x, 0, wp.z);
-    if (id === 'hearth_fire') {
-      rig.addG(dg, new THREE.CylinderGeometry(0.95, 1.08, 0.32, 10), mDarkStone, 0, 0.16, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.ConeGeometry(0.48, 0.95, 7), glFire, 0, 0.68, 0, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.CylinderGeometry(0.06, 0.06, 1.45, 5), mIron, 0.45, 0.72, 0, 0, 0, 0.32, 1, 1, 1, 0.010);
-    } else if (id === 'bear_rug') {
-      rig.addG(dg, new THREE.CylinderGeometry(1.35, 1.38, 0.06, 10), mPelt, 0, 0.03, 0, 0, 0, 0, 1.15, 1, 1.35, 0.012);
-      rig.addG(dg, new THREE.DodecahedronGeometry(0.36, 0), mPelt, 0, 0.22, 1.55, 0, 0, 0, 1, 0.75, 1.15, 0.014);
-    } else if (id === 'oak_table') {
-      rig.addG(dg, new THREE.BoxGeometry(1.98, 0.18, 1.38), mOak, 0, 0.86, 0, 0, 0, 0, 1, 1, 1, 0.022);
-      [[-0.78, -0.48], [0.78, -0.48], [-0.78, 0.48], [0.78, 0.48]].forEach(([lx, lz]) => rig.addG(dg, new THREE.BoxGeometry(0.18, 0.84, 0.18), mIron, lx, 0.42, lz, 0, 0, 0, 1, 1, 1, 0.016));
-      [-0.45, 0.45].forEach(tx => rig.addG(dg, new THREE.CylinderGeometry(0.14, 0.16, 0.28, 7), mBrass, tx, 1.08, 0, 0, 0, 0, 1, 1, 1, 0.014));
-    } else if (id === 'weapon_rack') {
-      rig.addG(dg, new THREE.BoxGeometry(1.72, 0.22, 0.76), mIron, 0, 0.11, 0, 0, 0, 0, 1, 1, 1, 0.020);
-      [-0.68, 0.68].forEach(px => rig.addG(dg, new THREE.BoxGeometry(0.18, 1.95, 0.20), mOak, px, 1.05, 0, -0.10, 0, 0, 1, 1, 1, 0.020));
-      rig.addG(dg, new THREE.BoxGeometry(1.70, 0.18, 0.24), mIron, 0, 1.55, -0.08, 0, 0, 0, 1, 1, 1, 0.016);
-      [-0.42, 0, 0.42].forEach((wx, wi) => rig.addG(dg, new THREE.BoxGeometry(0.12, 1.65, 0.08), wi === 1 ? mBrass : (wi === 2 ? glBlue : mStone), wx, 1.12, 0.04, 0.12, 0, 0, 1, 1, 1, 0.012));
-    } else if (id === 'herb_planter') {
-      rig.addG(dg, new THREE.BoxGeometry(1.58, 0.68, 0.88), mOak, 0, 0.34, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      [-0.45, 0, 0.45].forEach((hx, hi) => {
-        rig.addG(dg, new THREE.ConeGeometry(0.28, 0.72, 6), mLeaf, hx, 0.92, 0, 0, hi, 0, 1, 1, 1, 0.014);
-        rig.addG(dg, new THREE.OctahedronGeometry(0.16, 0), hi === 1 ? mCrim : glHerb, hx, 1.32, 0, 0, 0, 0, 1, 1.2, 1, 0.010);
-      });
-    } else if (id === 'arcane_brazier') {
-      rig.addG(dg, new THREE.CylinderGeometry(0.42, 0.62, 1.15, 8), mStone, 0, 0.58, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.CylinderGeometry(0.58, 0.38, 0.28, 8), mBrass, 0, 1.22, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(dg, new THREE.OctahedronGeometry(0.38, 0), glBlue, 0, 1.78, 0, 0, 0.4, 0, 0.85, 1.45, 0.85, 0.014);
-    } else if (id === 'gilded_chest') {
-      rig.addG(dg, new THREE.BoxGeometry(1.42, 0.76, 0.92), mMahog, 0, 0.38, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.CylinderGeometry(0.46, 0.46, 1.42, 8, 1, false, 0, Math.PI), mBrass, 0, 0.76, 0, 0, 0, Math.PI * 0.5, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.BoxGeometry(0.24, 0.28, 0.16), glWarm, 0, 0.66, 0.48, 0, 0, 0, 1, 1, 1, 0.010);
-    } else if (id === 'prayer_cushion') {
-      rig.addG(dg, new THREE.BoxGeometry(1.05, 0.24, 0.72), mCrim, 0, 0.12, 0.32, 0, 0, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.CylinderGeometry(0.22, 0.34, 1.18, 8), mBrass, 0, 0.59, -0.35, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(dg, new THREE.ConeGeometry(0.22, 0.48, 6), glWarm, 0, 1.38, -0.35, 0, 0, 0, 1, 1, 1, 0.010);
-    } else if (id === 'astronomy_globe') {
-      rig.addG(dg, new THREE.CylinderGeometry(0.20, 0.52, 1.05, 7), mMahog, 0, 0.52, 0, 0, 0, 0, 1, 1, 1, 0.014);
-      rig.addG(dg, new THREE.TorusGeometry(0.62, 0.06, 6, 16), mBrass, 0, 1.58, 0, 0.45, 0.25, 0, 1, 1, 1, 0.012);
-      rig.addG(dg, new THREE.TorusGeometry(0.48, 0.05, 6, 14), mBrass, 0, 1.58, 0, -0.55, 0.85, 0, 1, 1, 1, 0.010);
-      rig.addG(dg, new THREE.OctahedronGeometry(0.22, 0), glWarm, 0, 1.58, 0, 0, 0, 0, 1, 1, 1, 0.010);
-    } else if (id === 'boss_head_plinth') {
-      rig.addG(dg, new THREE.BoxGeometry(1.18, 1.25, 1.18), mDarkStone, 0, 0.62, 0, 0, 0, 0, 1, 1, 1, 0.018);
-      rig.addG(dg, new THREE.DodecahedronGeometry(0.48, 0), mCrim, 0, 1.62, 0.08, 0, 0, 0, 1, 0.95, 1.15, 0.016);
-      [-0.38, 0.38].forEach(hx => rig.addG(dg, new THREE.ConeGeometry(0.12, 0.68, 6), mBone, hx, 1.98, 0.12, 0.35, 0, hx < 0 ? 0.48 : -0.48, 1, 1, 1, 0.012));
-    } else if (id === 'guthrik_statue') {
-      rig.addG(dg, new THREE.CylinderGeometry(0.56, 0.66, 1.12, 8), mDarkStone, 0, 0.56, 0, 0, 0, 0, 1, 1, 1, 0.018);
-      rig.addG(dg, new THREE.BoxGeometry(0.76, 0.92, 0.56), mStone, 0, 1.56, 0, 0, 0, 0, 1, 1, 1, 0.016);
-      rig.addG(dg, new THREE.DodecahedronGeometry(0.34, 0), mStone, 0, 2.25, 0, 0, 0, 0, 0.95, 1.1, 0.95, 0.016);
-      rig.addG(dg, new THREE.BoxGeometry(0.14, 1.35, 0.22), mBrass, 0.48, 1.65, 0.18, 0.2, 0, -0.18, 1, 1, 1, 0.012);
-    } else {
-      rig.addG(dg, new THREE.BoxGeometry(1.45, 0.96, 1.45), mDarkStone, 0, 0.48, 0, 0, 0, 0, 1, 1, 1, 0.018);
-      rig.addG(dg, new THREE.ConeGeometry(0.68, 1.65, 6), mBone, 0, 1.45, 0.15, Math.PI * 0.42, 0, 0, 1, 1, 0.82, 0.020);
-      [-0.48, 0.48].forEach(hx => rig.addG(dg, new THREE.ConeGeometry(0.16, 1.15, 6), mBone, hx, 1.95, -0.35, -0.55, 0, hx < 0 ? 0.52 : -0.52, 1, 1, 1, 0.014));
-      [-0.22, 0.22].forEach(ex => rig.addG(dg, new THREE.OctahedronGeometry(0.14, 0), glFire, ex, 1.52, 0.48, 0, 0, 0, 1, 1, 1, 0.008));
+    const spec = CABIN_DECOR_SPECS[id] || CABIN_DECOR_SPECS.default_trophy;
+    if (window.RS25D_BLUEPRINT_BUILDERS && typeof window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint === 'function') {
+      window.RS25D_BLUEPRINT_BUILDERS.compileBlueprint(spec, { rig, parent: decorGrp, group: dg, mats: cabinMats, zone: 'tpl_cabin', fn: 'buildCabinInteriorSetDressing' });
     }
-    decorGrp.add(dg);
   };
 
   const wGeo = new THREE.PlaneGeometry(3.2, 2.2); wGeo.userData._rsOwned = true; const wMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.18, depthWrite: false }); wMat._rsOwnedMat = true; const watchMesh = new THREE.Mesh(wGeo, wMat);
@@ -4963,20 +4630,81 @@ function buildCabinInteriorSetDressing(st, mod, api, rig, mkM, bY0) {
 
 if (!window.RS25D_BLUEPRINT_BUILDERS && typeof THREE !== 'undefined') {
   window.RS25D_BLUEPRINT_BUILDERS = {
-    tagRole(obj, role) {
+    tagRole(obj, role, meta = null) {
       if (!obj || !role) return obj;
       const r = String(role);
+      const m = meta && typeof meta === 'object' ? meta : null;
+      const apply = (ud) => {
+        if (!ud.role) ud.role = r;
+        if (m) {
+          if (m.zone && !ud.zone) ud.zone = String(m.zone);
+          if (m.source && !ud.source) ud.source = String(m.source);
+          if (m.owner && !ud.owner) ud.owner = String(m.owner);
+          if (m.specId && !ud.specId) ud.specId = String(m.specId);
+          if (m.file && !ud.file) ud.file = String(m.file);
+          if (m.fn && !ud.fn) ud.fn = String(m.fn);
+        }
+      };
       obj.userData = obj.userData || {};
       obj.userData.role = r;
+      apply(obj.userData);
       if (typeof obj.traverse === 'function') {
         obj.traverse((ch) => {
           if (ch && ch.isMesh) {
             ch.userData = ch.userData || {};
-            if (!ch.userData.role) ch.userData.role = r;
+            apply(ch.userData);
           }
         });
       }
+      if (typeof window !== 'undefined' && window.RS25D_OBJECT_INDEX instanceof Map) {
+        const ud = obj.userData;
+        const zone = String(ud.zone || (typeof window.RS25D_MAP === 'object' && window.RS25D_MAP && window.RS25D_MAP._setDressMapId) || 'global');
+        const key = ud.specId ? `spec:${zone}:${ud.specId}` : `uid:${zone}:${obj.uuid || r}`;
+        window.RS25D_OBJECT_INDEX.set(key, {
+          mapId: zone,
+          role: r,
+          zone: ud.zone || zone,
+          source: ud.source || '',
+          owner: ud.owner || '',
+          specId: ud.specId || '',
+          file: ud.file || 'world_25d/world_25d_map.js',
+          fn: ud.fn || ''
+        });
+      }
       return obj;
+    },
+    compileBlueprint(spec, ctx = {}) {
+      if (!spec || !Array.isArray(spec.parts) || !ctx.rig || !ctx.parent) return null;
+      const g = ctx.group || new THREE.Group();
+      const mats = ctx.mats || {};
+      const mkGeo = (type, a = []) => {
+        if (type === 'cyl') return new THREE.CylinderGeometry(...a);
+        if (type === 'cone') return new THREE.ConeGeometry(...a);
+        if (type === 'oct') return new THREE.OctahedronGeometry(...a);
+        if (type === 'dod') return new THREE.DodecahedronGeometry(...a);
+        if (type === 'torus') return new THREE.TorusGeometry(...a);
+        if (type === 'sphere') return new THREE.SphereGeometry(...a);
+        return new THREE.BoxGeometry(...a);
+      };
+      for (let i = 0; i < spec.parts.length; i++) {
+        const p = spec.parts[i];
+        const m = mats[p.mat];
+        if (!m) continue;
+        const pos = p.pos || [0, 0, 0];
+        const rot = p.rot || [0, 0, 0];
+        const scl = p.scale || [1, 1, 1];
+        ctx.rig.addG(g, mkGeo(p.geo, p.args), m, pos[0], pos[1], pos[2], rot[0], rot[1], rot[2], scl[0], scl[1], scl[2], p.outline || 0.014);
+      }
+      this.tagRole(g, spec.role || ctx.role || 'prop', {
+        zone: ctx.zone || spec.zone || '',
+        source: spec.id ? `spec:${spec.id}` : (ctx.source || ''),
+        owner: ctx.owner || spec.owner || '',
+        specId: spec.id || '',
+        file: ctx.file || 'world_25d/world_25d_map.js',
+        fn: ctx.fn || ''
+      });
+      if (ctx.parent && g.parent !== ctx.parent) ctx.parent.add(g);
+      return g;
     },
     getWorldBounds(obj) {
       if (!obj || typeof obj.updateMatrixWorld !== 'function') return null;
@@ -5061,6 +4789,187 @@ if (!window.RS25D_BLUEPRINT_BUILDERS && typeof THREE !== 'undefined') {
         right: (len - s1) > 0.05 ? { s0: s1, s1: len, h: wh, baseY, role: 'wall' } : null,
         lintel: (wh - h) > 0.05 ? { s0, s1, h: wh - h, baseY: baseY + h, role: 'lintel' } : null
       };
+    },
+    auditMapGeometry25D(root, opts = {}) {
+      const target = root || (typeof window !== 'undefined' && window.RS25D_MAP && window.RS25D_MAP.setDressGroup);
+      const mapId = String((typeof window !== 'undefined' && window.RS25D_MAP && window.RS25D_MAP._setDressMapId) || 'unknown');
+      if (!target || typeof THREE === 'undefined' || !Array.isArray(target.children)) {
+        return { ok: true, skipped: true, mapId, checked: 0, floats: [], zFights: [], overlaps: [], totalDefects: 0, summary: 'MAP_AUDIT: SKIPPED (no active setDressGroup)' };
+      }
+      const _tw = (typeof TILE_W === 'number' && TILE_W > 0) ? TILE_W : 2.0;
+      const _tz = (typeof TILE_Z === 'number' && TILE_Z > 0) ? TILE_Z : 3.5901;
+      const maxItems = Math.max(40, Math.min(450, Number(opts.maxItems) || 260));
+      const items = [], floats = [], zFights = [], overlaps = [], scaleAnomalies = [], doorBlocks = [];
+      const waterProps = [], roomBounds = [], walkwayPinches = [];
+      const doors = [];
+      const mObj = (typeof window !== 'undefined' && window.RS_THREE_LAYER_MAP_ENGINE && window.RS_THREE_LAYER_MAP_ENGINE.maps)
+        ? window.RS_THREE_LAYER_MAP_ENGINE.maps[mapId]
+        : null;
+      const mapW = Number(mObj && mObj.w) || 0, mapH = Number(mObj && mObj.h) || 0;
+      const waterOkRe = /\b(?:dock|pier|quay|buoy|boat|ship|bridge|water|pool|fountain|trawl|crane|piling)\b/i;
+      const skipRe = /\b(?:roof|cutaway|lintel|beam|flame|glow|shadow|bunting|banner|smoke|water|sky)\b/i;
+      const flatRe = /\b(?:rug|carpet|floor|slab|deck|road|path|plaza|felt)\b/i;
+      const doorRe = /\b(?:door|arch|gate|stairs|portal|signpost)\b/i;
+      const smallPropRe = /\b(?:crate|barrel|anvil|lamp|brazier|bench|chair|stool|table)\b/i;
+      const bTmp = new THREE.Box3(), szTmp = new THREE.Vector3(), ctrTmp = new THREE.Vector3();
+      const children = target.children;
+      const objIdx = (typeof window !== 'undefined' && window.RS25D_OBJECT_INDEX instanceof Map) ? window.RS25D_OBJECT_INDEX : null;
+      for (let i = 0; i < children.length && items.length < maxItems; i++) {
+        const ch = children[i];
+        if (!ch || !ch.visible) continue;
+        ch.updateMatrixWorld(true);
+        bTmp.setFromObject(ch);
+        if (bTmp.isEmpty()) continue;
+        bTmp.getSize(szTmp);
+        bTmp.getCenter(ctrTmp);
+        if (szTmp.x < 0.08 && szTmp.z < 0.08) continue;
+        const ud = ch.userData || {};
+        const isGroup = Boolean(ch.isGroup || (Array.isArray(ch.children) && ch.children.length > 0));
+        const hasTag = Boolean(ud.role || ud.kind || ch.name);
+        const area = szTmp.x * szTmp.z;
+        const isCityBatch = Boolean(ud._rsBatched || (!ud.role && !ud.kind && (area > 900 || Math.max(szTmp.x, szTmp.z) > 20)));
+        const role = String(ud.role || ud.kind || ch.name || (isCityBatch ? 'city_batch' : (isGroup ? 'prop' : (szTmp.y > 2.4 ? 'structure' : 'trim'))));
+        const source = String(ud.source || ud.specId || '');
+        const zone = String(ud.zone || mapId);
+        const owner = String(ud.owner || '');
+        const specId = String(ud.specId || '');
+        const file = String(ud.file || 'world_25d/world_25d_map.js');
+        const fn = String(ud.fn || '');
+        const gx = +(ctrTmp.x / _tw).toFixed(1), gy = +(ctrTmp.z / _tz).toFixed(1);
+        const rec = {
+          idx: i, role, source, zone, owner, specId, file, fn, gx, gy, isGroup, hasTag, isCityBatch,
+          minX: bTmp.min.x, maxX: bTmp.max.x,
+          minY: bTmp.min.y, maxY: bTmp.max.y,
+          minZ: bTmp.min.z, maxZ: bTmp.max.z,
+          w: szTmp.x, d: szTmp.z, h: szTmp.y, area
+        };
+        items.push(rec);
+        if (objIdx) {
+          const entry = { mapId, role, zone, source, owner, specId, file, fn, gx, gy, h: +rec.h.toFixed(2) };
+          objIdx.set(`${mapId}:${i}`, entry);
+          objIdx.set(`${mapId}|${role}|${Math.round(gx)}|${Math.round(gy)}`, entry);
+        }
+        if (doorRe.test(role)) doors.push(rec);
+        const skipFloat = isCityBatch || skipRe.test(role) || ud._elevated || (!hasTag && !isGroup && rec.minY >= 1.8);
+        if (rec.minY > 0.28 && rec.h > 0.22 && !skipFloat) {
+          floats.push({ idx: rec.idx, role, source, gx, gy, gapY: +rec.minY.toFixed(2), w: +rec.w.toFixed(2), h: +rec.h.toFixed(2), d: +rec.d.toFixed(2) });
+        }
+        if (smallPropRe.test(role) && (Math.max(rec.w, rec.d) < 0.22 || rec.h < 0.22) && scaleAnomalies.length < 16) {
+          scaleAnomalies.push({ role, source, gx, gy, issue: 'shrunken', w: +rec.w.toFixed(2), h: +rec.h.toFixed(2) });
+        } else if (!isCityBatch && !flatRe.test(role) && !skipRe.test(role) && (isGroup || hasTag) && rec.area > 600 && scaleAnomalies.length < 16) {
+          scaleAnomalies.push({ role, source, gx, gy, issue: 'oversized', area: +rec.area.toFixed(0) });
+        }
+      }
+      for (let i = 0; i < items.length; i++) {
+        const a = items[i];
+        if (a.isCityBatch) continue;
+        const aFlat = a.h < 0.16 || flatRe.test(a.role);
+        for (let j = i + 1; j < items.length; j++) {
+          const b = items[j];
+          if (b.isCityBatch) continue;
+          const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+          if (ox <= 0.18) continue;
+          const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
+          if (oz <= 0.18) continue;
+          const bFlat = b.h < 0.16 || flatRe.test(b.role);
+          if (aFlat && bFlat && Math.abs(a.maxY - b.maxY) < 0.014 && zFights.length < 24) {
+            zFights.push({ a: a.role, b: b.role, gx: a.gx, gy: a.gy, dy: +Math.abs(a.maxY - b.maxY).toFixed(3) });
+            continue;
+          }
+          if (aFlat || bFlat || skipRe.test(a.role) || skipRe.test(b.role)) continue;
+          if (!a.isGroup && !b.isGroup && !a.hasTag && !b.hasTag) continue;
+          const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+          if (oy > 0.20 && ox > 0.32 && oz > 0.32 && overlaps.length < 24) {
+            overlaps.push({ a: a.role, b: b.role, gx: +((a.gx + b.gx) * 0.5).toFixed(1), gy: +((a.gy + b.gy) * 0.5).toFixed(1), ox: +ox.toFixed(2), oz: +oz.toFixed(2) });
+          }
+        }
+      }
+      for (const dr of doors) {
+        for (const it of items) {
+          if (it.idx === dr.idx || flatRe.test(it.role) || skipRe.test(it.role) || doorRe.test(it.role)) continue;
+          const dist = Math.hypot(it.gx - dr.gx, it.gy - dr.gy);
+          if (dist < 0.65 && it.h > 0.45 && doorBlocks.length < 16) {
+            doorBlocks.push({ door: dr.role, blocker: it.role, gx: it.gx, gy: it.gy, dist: +dist.toFixed(2) });
+          }
+        }
+      }
+      const l0 = mObj && mObj.layer0;
+      const l1 = mObj && mObj.layer1;
+      const cg = mObj && (mObj.collision || mObj.colGrid);
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.isCityBatch || skipRe.test(it.role)) continue;
+        if (mapW > 0 && mapH > 0 && !flatRe.test(it.role) && (it.gx < -1.5 || it.gy < -1.5 || it.gx > mapW + 1.5 || it.gy > mapH + 1.5) && roomBounds.length < 16) {
+          roomBounds.push({ role: it.role, source: it.source, gx: it.gx, gy: it.gy, mapW, mapH });
+        }
+        if ((l0 || l1 || cg) && !waterOkRe.test(it.role) && !flatRe.test(it.role) && it.h > 0.25 && waterProps.length < 16) {
+          const rtx = Math.round(it.gx), rty = Math.round(it.gy);
+          const cgWater = Array.isArray(cg) && cg[rty] && cg[rty][rtx] === 2;
+          const tk = `${rtx},${rty}`;
+          const st0 = l0 ? l0[tk] : null;
+          const l0AtlasWater = Boolean(Array.isArray(st0) && st0[0] === 'starter_ref_32' && (st0[1] === 8 || st0[1] === 9) && st0[2] === 0);
+          const rawL1 = l1 ? l1[tk] : null;
+          const l1Str = (typeof rawL1 === 'string') ? rawL1.toLowerCase() : '';
+          if (cgWater || l0AtlasWater || l1Str === 'water' || l1Str === 'w' || l1Str === 'sea' || l1Str === 'ocean') {
+            waterProps.push({ role: it.role, source: it.source, gx: it.gx, gy: it.gy, tile: cgWater ? 'collision:2' : (l0AtlasWater ? 'starter_ref_32:water' : l1Str) });
+          }
+        }
+      }
+      for (let i = 0; i < items.length && walkwayPinches.length < 12; i++) {
+        const a = items[i];
+        if (a.isCityBatch || flatRe.test(a.role) || skipRe.test(a.role) || a.h < 0.65) continue;
+        for (let j = i + 1; j < items.length && walkwayPinches.length < 12; j++) {
+          const b = items[j];
+          if (b.isCityBatch || flatRe.test(b.role) || skipRe.test(b.role) || b.h < 0.65) continue;
+          const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
+          const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+          if (oz > 0.55 && ox < -0.12 && ox > -0.72) {
+            walkwayPinches.push({ a: a.role, b: b.role, axis: 'x', gap: +(-ox).toFixed(2), gx: +((a.gx + b.gx) * 0.5).toFixed(1), gy: +((a.gy + b.gy) * 0.5).toFixed(1) });
+          } else if (ox > 0.55 && oz < -0.12 && oz > -0.72) {
+            walkwayPinches.push({ a: a.role, b: b.role, axis: 'z', gap: +(-oz).toFixed(2), gx: +((a.gx + b.gx) * 0.5).toFixed(1), gy: +((a.gy + b.gy) * 0.5).toFixed(1) });
+          }
+        }
+      }
+      const spawnBlocks = [];
+      const obsList = (typeof window !== 'undefined' && typeof window.getRS25DRegisteredObstacles === 'function')
+        ? window.getRS25DRegisteredObstacles(mapId)
+        : [];
+      const spPts = [];
+      const pTile = (typeof state !== 'undefined' && state && state.stage && state.stage.playerTile) ? state.stage.playerTile : null;
+      if (pTile && Number.isFinite(pTile.x) && Number.isFinite(pTile.y)) spPts.push({ label: 'player', gx: pTile.x, gy: pTile.y });
+      if (mObj && mObj.spawn && Number.isFinite(mObj.spawn.x) && Number.isFinite(mObj.spawn.y)) spPts.push({ label: 'map_spawn', gx: mObj.spawn.x, gy: mObj.spawn.y });
+      for (let s = 0; s < spPts.length && spawnBlocks.length < 8; s++) {
+        const sp = spPts[s];
+        for (let k = 0; k < obsList.length; k++) {
+          const ob = obsList[k];
+          if (!ob || !Number.isFinite(ob.gx) || !Number.isFinite(ob.gy)) continue;
+          const hit = ob.shape === 'box'
+            ? (Math.abs(sp.gx - ob.gx) < (ob.hw || 0.5) && Math.abs(sp.gy - ob.gy) < (ob.hh || 0.5))
+            : (Math.hypot(sp.gx - ob.gx, sp.gy - ob.gy) < Math.max(0.35, (ob.r || 0.5) * 0.85));
+          if (hit) {
+            spawnBlocks.push({ spawn: sp.label, gx: +sp.gx.toFixed(1), gy: +sp.gy.toFixed(1), obsRole: String(ob.role || 'obstacle'), obsGx: +ob.gx.toFixed(1), obsGy: +ob.gy.toFixed(1) });
+            break;
+          }
+        }
+      }
+      for (let d = 0; d < doors.length && doorBlocks.length < 16; d++) {
+        const dr = doors[d];
+        for (let k = 0; k < obsList.length; k++) {
+          const ob = obsList[k];
+          if (!ob || !Number.isFinite(ob.gx) || !Number.isFinite(ob.gy)) continue;
+          const obRole = String(ob.role || 'obstacle');
+          if (doorRe.test(obRole)) continue;
+          const dist = Math.hypot(ob.gx - dr.gx, ob.gy - dr.gy);
+          if (dist < 0.55) {
+            doorBlocks.push({ door: dr.role, blocker: `col:${obRole}`, gx: +ob.gx.toFixed(1), gy: +ob.gy.toFixed(1), dist: +dist.toFixed(2) });
+            break;
+          }
+        }
+      }
+      const totalDefects = floats.length + zFights.length + overlaps.length + scaleAnomalies.length + doorBlocks.length + waterProps.length + roomBounds.length + walkwayPinches.length + spawnBlocks.length;
+      const idxCount = objIdx ? objIdx.size : 0;
+      const summary = `MAP_AUDIT[${mapId}]: checked=${items.length} idx=${idxCount} obs=${obsList.length} defects=${totalDefects} (float=${floats.length}, zFight=${zFights.length}, overlap=${overlaps.length}, scale=${scaleAnomalies.length}, doorBlock=${doorBlocks.length}, water=${waterProps.length}, bounds=${roomBounds.length}, pinch=${walkwayPinches.length}, spawnBlock=${spawnBlocks.length})`;
+      return { ok: totalDefects === 0, mapId, checked: items.length, idxCount, obsCount: obsList.length, floats: floats.slice(0, 16), zFights, overlaps, scaleAnomalies, doorBlocks, waterProps, roomBounds, walkwayPinches, spawnBlocks, totalDefects, summary };
     }
   };
   if (typeof window !== 'undefined' && !window.RS25D_PREFABS) {
@@ -5103,6 +5012,132 @@ if (!window.RS25D_BLUEPRINT_BUILDERS && typeof THREE !== 'undefined') {
         const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 0), mGlow);
         flame.position.y = 1.18; g.add(flame);
         b.tagRole(g, opts.role || 'trim_brazier');
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createBench(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.96, metalness: 0.0 });
+        const mI = opts.ironMat || new THREE.MeshStandardMaterial({ color: 0x222028, roughness: 0.96, metalness: 0.0 });
+        const len = Number(opts.len) || 2.1;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.56), mW);
+        seat.position.y = 0.52; g.add(seat);
+        [-len * 0.38, len * 0.38].forEach(lx => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.48), mI);
+          leg.position.set(lx, 0.26, 0); g.add(leg);
+        });
+        b.tagRole(g, opts.role || 'furniture_bench');
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createCrate(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const s = Math.max(0.45, Number(opts.size) || 0.85);
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x6b4b2a, roughness: 0.96, metalness: 0.0 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mW);
+        box.position.y = s * 0.5; g.add(box);
+        b.tagRole(g, opts.role || 'prop_crate');
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createTable(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const w = Number(opts.w) || 1.9, d = Number(opts.d) || 1.1, h = Number(opts.h) || 0.82;
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x563922, roughness: 0.96, metalness: 0.0 });
+        const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), mW);
+        top.position.y = h - 0.06; g.add(top);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, h - 0.12, 0.12), mW);
+          leg.position.set(sx * (w * 0.42), (h - 0.12) * 0.5, sz * (d * 0.40)); g.add(leg);
+        });
+        b.tagRole(g, opts.role || 'furniture_table');
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createLampPost(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const h = Number(opts.h) || 3.4;
+        const mI = opts.ironMat || new THREE.MeshStandardMaterial({ color: 0x1e1a24, roughness: 0.96, metalness: 0.0 });
+        const mG = opts.glowMat || new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.96, metalness: 0.0 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, h, 6), mI);
+        pole.position.y = h * 0.5; g.add(pole);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), mG);
+        lamp.position.y = h + 0.18; g.add(lamp);
+        b.tagRole(g, opts.role || 'trim_lamp', { zone: opts.zone, source: opts.source || 'prefab:lamp', owner: opts.owner, fn: 'RS25D_PREFABS.createLampPost' });
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createBarrel(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const r = Math.max(0.24, Number(opts.radius) || 0.38);
+        const h = Math.max(0.48, Number(opts.height) || 0.92);
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x624227, roughness: 0.96, metalness: 0.0 });
+        const mI = opts.ironMat || new THREE.MeshStandardMaterial({ color: 0x201d26, roughness: 0.96, metalness: 0.0 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.88, h, 8), mW);
+        body.position.y = h * 0.5; g.add(body);
+        [0.24, 0.76].forEach((t) => {
+          const hoop = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.98, r * 0.98, 0.08, 8), mI);
+          hoop.position.y = h * t; g.add(hoop);
+        });
+        b.tagRole(g, opts.role || 'prop_barrel', { zone: opts.zone, source: opts.source || 'prefab:barrel', owner: opts.owner, fn: 'RS25D_PREFABS.createBarrel' });
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createStall(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const w = Math.max(1.8, Number(opts.w) || 3.2);
+        const d = Math.max(1.2, Number(opts.d) || 1.9);
+        const h = Math.max(2.1, Number(opts.h) || 2.55);
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.96, metalness: 0.0 });
+        const mAwn = opts.awningMat || new THREE.MeshStandardMaterial({ color: 0x8f2e2e, roughness: 0.96, metalness: 0.0 });
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(w, 0.88, d * 0.58), mW);
+        counter.position.set(0, 0.44, d * 0.14); g.add(counter);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.14), mW);
+          post.position.set(sx * (w * 0.46), h * 0.5, sz * (d * 0.42)); g.add(post);
+        });
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.36, 0.16, d + 0.42), mAwn);
+        roof.position.set(0, h + 0.06, 0);
+        roof.rotation.x = 0.18; g.add(roof);
+        b.tagRole(g, opts.role || 'structure_stall', { zone: opts.zone, source: opts.source || 'prefab:stall', owner: opts.owner, fn: 'RS25D_PREFABS.createStall' });
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createDockSection(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const w = Math.max(1.2, Number(opts.w) || 2.0);
+        const d = Math.max(1.2, Number(opts.d) || 2.0);
+        const dockY = (typeof RS25D_LAYERS !== 'undefined' && RS25D_LAYERS.dockY) ? RS25D_LAYERS.dockY : 0.14;
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x60432b, roughness: 0.96, metalness: 0.0 });
+        const mP = opts.postMat || new THREE.MeshStandardMaterial({ color: 0x3b281a, roughness: 0.96, metalness: 0.0 });
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), mW);
+        deck.position.y = dockY; g.add(deck);
+        if (opts.pilings !== false) {
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.95, 6), mP);
+            p.position.set(sx * (w * 0.42), dockY - 0.18, sz * (d * 0.42)); g.add(p);
+          });
+        }
+        b.tagRole(g, opts.role || 'dock_plank', { zone: opts.zone, source: opts.source || 'prefab:dock', owner: opts.owner, fn: 'RS25D_PREFABS.createDockSection' });
+        return b.seatOnY(g, Number(opts.y !== undefined ? opts.y : dockY - 0.09));
+      },
+      createSignpost(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const h = Math.max(1.4, Number(opts.h) || 2.1);
+        const mW = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.96, metalness: 0.0 });
+        const mBoard = opts.boardMat || new THREE.MeshStandardMaterial({ color: 0x7b5636, roughness: 0.96, metalness: 0.0 });
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 0.16), mW);
+        post.position.y = h * 0.5; g.add(post);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.46, 0.10), mBoard);
+        board.position.set(0.28, h - 0.36, 0); g.add(board);
+        b.tagRole(g, opts.role || 'signpost', { zone: opts.zone, source: opts.source || 'prefab:signpost', owner: opts.owner, fn: 'RS25D_PREFABS.createSignpost' });
+        return b.seatOnY(g, Number(opts.y) || 0);
+      },
+      createTree(opts = {}) {
+        const b = window.RS25D_BLUEPRINT_BUILDERS, g = new THREE.Group();
+        const h = Math.max(2.0, Number(opts.h) || 3.6);
+        const mT = opts.trunkMat || new THREE.MeshStandardMaterial({ color: 0x4b3320, roughness: 0.96, metalness: 0.0 });
+        const mL = opts.leafMat || new THREE.MeshStandardMaterial({ color: 0x3b5d33, roughness: 0.96, metalness: 0.0 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, h * 0.46, 6), mT);
+        trunk.position.y = h * 0.23; g.add(trunk);
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.25, h * 0.56, 7), mL);
+        c1.position.y = h * 0.62; g.add(c1);
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.88, h * 0.42, 7), mL);
+        c2.position.y = h * 0.92; g.add(c2);
+        b.tagRole(g, opts.role || 'foliage_tree', { zone: opts.zone, source: opts.source || 'prefab:tree', owner: opts.owner, fn: 'RS25D_PREFABS.createTree' });
         return b.seatOnY(g, Number(opts.y) || 0);
       }
     };

@@ -334,7 +334,8 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
     magic:  [['#3b62a6','#172a4f','#ebd082'], ['#7d3c68','#38162e','#f0c8a0'], ['#9c333d','#451218','#f0be75'], ['#2e7d82','#12383b','#ebe08a'], ['#6844a3','#2b184a','#d8c7f5'], ['#452e73','#1a1030','#e3bdf5'], ['#2b7899','#0f3345','#9ef0e6']]
   };
   const aPal = (ARMOR_PALETTES[curStyle] || ARMOR_PALETTES.melee)[effTier - 1];
-  const armTop = aPal[0], armBot = aPal[1], trimHex = aPal[2];
+  const _repMod = (typeof hc.getReputationVisualMod === 'function') ? hc.getReputationVisualMod() : null;
+  const armTop = aPal[0], armBot = aPal[1], trimHex = (_repMod && _repMod.trimTint) ? _repMod.trimTint : aPal[2];
 
   const cTmpR = new THREE.Color(), cTmpM = new THREE.Color(), cTmpT = new THREE.Color(); const makeClumpCage = (pts, widths, thicks, upRef, colRoot, colMid, colTip, opts = {}) => {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))); const segs = opts.segs || 5, isDirRef = !!upRef[3], refV = new THREE.Vector3(upRef[0], upRef[1], upRef[2]), ridgeCrease = opts.ridgeCrease ?? 0.45;
@@ -357,7 +358,8 @@ function buildHeroRig(raceId, gender, style, tier, wepSpec) {
   const plateTex = (!isUnarmored && curStyle !== 'magic') ? makeInkedPlateTex(armTop, armBot, trimHex) : null; const mSteel = makeInkMat({ color: effTier >= 6 ? 0xb8c6d8 : 0x9eaab8, rough: 0.98, metal: 0.0, crease: 0.62 });
   const mTrim  = makeInkMat({ color: trimHex, rough: 0.98, metal: 0.0, crease: 0.62 }); const mLeath = makeInkMat({ color: 0x523624, rough: 0.98, metal: 0.0, crease: 0.60 });
   const mWood  = makeInkMat({ color: effTier >= 5 ? 0x5e3820 : 0x825530, rough: 0.98, metal: 0.0, crease: 0.60 }); const mDark  = makeInkMat({ color: 0x1d1822, rough: 0.98, metal: 0.0, crease: 0.60 });
-  const mGem   = makeInkMat({ color: t.aura, emit: t.aura, emitI: 1.55, rough: 0.96, metal: 0.0, crease: 0.58 }); rig.mTrim = mTrim;
+  const _gemCol = (_repMod && _repMod.auraHex) ? _repMod.auraHex : t.aura;
+  const mGem   = makeInkMat({ color: _gemCol, emit: _gemCol, emitI: 1.55, rough: 0.96, metal: 0.0, crease: 0.58 }); rig.mTrim = mTrim;
 
   const hero = { root: new THREE.Group(), pelvis: new THREE.Group(), legL: null, legR: null, torso: null, cloak: null, tail: null, head: null, armR: null, armL: null, wepSock: null, shdSock: null, wepKind, offKind, armorTier: curTier, combatWepGrp: null, offWepGrp: null, skillTools: {} };
   hero.root.scale.setScalar(1.56 * (r.scale || 1.0)); hero.root.add(hero.pelvis); api.heroGroup.add(hero.root);
@@ -1328,7 +1330,8 @@ function updateHeroFrame(st, now, pwx, pwz) {
   }
   const wepSpec = wepKind + ':' + offKind + ':' + cfg.weaponTier + ':' + cfg.offhandTier;
   const hasVoidCos = Boolean(sLoad.armorCosmetic || sLoad.weaponCosmetic || st?.loadout?.armorCosmetic || st?.loadout?.weaponCosmetic);
-  const sig = cfg.race + '|' + cfg.gender + '|' + cfg.style + '|' + cfg.tier + '|' + wepSpec + '|' + (hasVoidCos ? 'V1' : 'V0') + '|' + (id.hairStyle ?? '') + '|' + (id.hornStyle ?? '') + '|' + (id.eyeStyle || 'B3') + '|' + (id.eyeColor || 'race') + '|' + (id.hairColor || 'race') + '|' + (api?.curLook || 'ink') + '|' + (window.RS25D_HAIR ? 'H' : '0');
+  const _repTierSig = (typeof window.RS25D_HERO?.getReputationVisualMod === 'function') ? window.RS25D_HERO.getReputationVisualMod(st?.reputation).tier : 'unknown';
+  const sig = cfg.race + '|' + cfg.gender + '|' + cfg.style + '|' + cfg.tier + '|' + wepSpec + '|' + (hasVoidCos ? 'V1' : 'V0') + '|' + _repTierSig + '|' + (id.hairStyle ?? '') + '|' + (id.hornStyle ?? '') + '|' + (id.eyeStyle || 'B3') + '|' + (id.eyeColor || 'race') + '|' + (id.hairColor || 'race') + '|' + (api?.curLook || 'ink') + '|' + (window.RS25D_HAIR ? 'H' : '0');
   if (sig !== rig._lastSig || !rig.hero) {
     if (rig.hero && rig.hero.auraRing) {
       try { if (rig.hero.auraRing.parent) rig.hero.auraRing.parent.remove(rig.hero.auraRing); } catch (e) {}
@@ -1348,7 +1351,9 @@ function updateHeroFrame(st, now, pwx, pwz) {
     rig._lastSig = sig; buildHeroRig(cfg.race, cfg.gender, cfg.style, cfg.tier, wepSpec); const h0 = rig.hero, hc = window.RS25D_HERO; if (h0 && h0.pelvis && hc) {
       if (!rig._auraRingGeo) { rig._auraRingGeo = new THREE.RingGeometry(0.38, 0.50, 24); rig._auraRingGeo.userData._rsShared = true; }
       const t = hc.getTierColors(Math.max(1, cfg.tier));
-      const aMat = new THREE.MeshBasicMaterial({ color: hasVoidCos ? 0xc084fc : t.aura, side: THREE.DoubleSide, transparent: true, opacity: hasVoidCos ? 0.88 : 0.78 });
+      const _repRingMod = (typeof hc.getReputationVisualMod === 'function') ? hc.getReputationVisualMod(st?.reputation) : null;
+      const _ringCol = hasVoidCos ? 0xc084fc : ((_repRingMod && _repRingMod.auraHex) ? _repRingMod.auraHex : t.aura);
+      const aMat = new THREE.MeshBasicMaterial({ color: _ringCol, side: THREE.DoubleSide, transparent: true, opacity: hasVoidCos ? 0.88 : 0.78 });
       if (api && typeof api.applyBorderlandsShader === 'function') api.applyBorderlandsShader(aMat, { cel: 0.85, crease: 0.25, noHatch: true });
       h0.auraRing = new THREE.Mesh(rig._auraRingGeo, aMat);
       h0.auraRing.rotation.x = -Math.PI * 0.5; h0.auraRing.position.y = 0.03; h0.auraRing.visible = Boolean(id.showAura || hasVoidCos); h0.pelvis.add(h0.auraRing);

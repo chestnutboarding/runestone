@@ -3642,7 +3642,7 @@ function renderLoadoutTab(tel, paneMode) {
   const gearColHtml = `<div class="space-y-3">
     <div class="ink-card p-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#4a4336] pb-1.5">
-        <span id="rsBagSecTitle_gear" class="font-extrabold uppercase osrs-text-yellow transition-colors duration-700 rounded-sm px-1 -mx-1">⚔️ Equipment (${styleTitle})</span>
+        <div class="flex flex-wrap items-center gap-1.5"><span id="rsBagSecTitle_gear" class="font-extrabold uppercase osrs-text-yellow transition-colors duration-700 rounded-sm px-1 -mx-1">⚔️ Equipment (${styleTitle})</span>${(() => { const rVal = Number.isFinite(state.reputation) ? state.reputation : 0; const rTier = typeof getReputationTier === 'function' ? getReputationTier(rVal) : 'unknown'; const rCls = rTier === 'renowned' ? 'border-amber-400 text-amber-200' : rTier === 'respected' ? 'border-sky-400 text-sky-200' : rTier === 'infamous' ? 'border-red-500 text-red-300' : rTier === 'shady' ? 'border-zinc-400 text-zinc-300' : 'border-[#4a4336] text-stone-300'; return `<span data-tip-title="Reputation: ${String(rTier).toUpperCase()} (${rVal})" data-tip-desc="Town standing (-100 to 100). Moves NPC disposition, barks, and your hero's trim &amp; aura." class="mono text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-sm border bg-[#121015] ${rCls}">Rep: ${rTier} (${rVal})</span>`; })()}</div>
         <div class="flex gap-1">${['melee', 'ranged', 'magic'].map(st => `<button onclick="switchBaseWeaponStyle('${st}')" data-tip-title="${st === 'melee' ? '⚔️ Melee Style Slot' : st === 'ranged' ? '🏹 Archery Style Slot' : '🔮 Magic Style Slot'}" data-tip-desc="Style-Locked Preset: stores independent Gear, Pet Stone, 8 Relics, Void Skins, Prayers &amp; Druid Belt." class="ink-btn px-2 py-0.5 text-[10px] font-extrabold ${activeSlotStyle === st ? 'tab-active' : ''}">${st === 'melee' ? '⚔️ Melee' : st === 'ranged' ? '🏹 Arch' : '🔮 Magic'}</button>`).join('')}</div>
       </div>
       <div class="space-y-1.5">
@@ -3981,7 +3981,7 @@ function enterGuildHall(guildId) {
   if (g.id === 'dark_brethren') {
     state.stage.focusedNodeId = '';
     state.stage.mode = 'guild'; state.stage.guildId = 'dark_brethren'; state.stage._dbEnteredFrom = 'basilica';
-    if (state.stage.playerTile) { state.stage.playerTile.x = 18.0; state.stage.playerTile.y = 12.2; state.stage.playerTile.tx = 18.0; state.stage.playerTile.ty = 9.5; }
+    if (state.stage.playerTile) { state.stage.playerTile.x = 10.5; state.stage.playerTile.y = 13.0; state.stage.playerTile.tx = 10.5; state.stage.playerTile.ty = 13.0; }
     if (typeof saveGameStateToStorage === 'function') saveGameStateToStorage(true);
     showToast('🩸 Entered Basilica Crypt — talk to Speaker Valen or Shadow-Smith Zarik inside!', 'border-rose-500');
   } else if (g.id === 'slayers') {
@@ -8222,7 +8222,8 @@ function manageHansEventAlerts(action, rawInput) {
     (activeList.map(a => '#' + a.id + ' ' + a.label + (a.recurring ? '[R]' : '')).join(', ') || 'None');
 }
 
-async function callInGameHansGemini(userPrompt) {
+async function callInGameHansGemini(userPrompt, opts = {}) {
+  const isSilentBark = Boolean(opts && opts.silentBark);
   const scrub = typeof window.scrubInGameHansSecrets === 'function' ? window.scrubInGameHansSecrets : (s => String(s || ''));
   const cleanPrompt = scrub(String(userPrompt || '')).trim();
   if (!cleanPrompt) return { ok: false, error: 'Empty prompt' };
@@ -8249,17 +8250,22 @@ async function callInGameHansGemini(userPrompt) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const tid = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
     try {
+      const reqBody = isSilentBark
+        ? { prompt: cleanPrompt, mode: 'npc_bark', history: [], liveContext: '' }
+        : { prompt: cleanPrompt, history, liveContext: (String(liveCtx || '').slice(0, 8000) + digestBlk).slice(0, 9400) };
       const resp = await fetch(`${workerBase}/api/hans/guide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         ...(ctrl ? { signal: ctrl.signal } : {}),
-        body: JSON.stringify({ prompt: cleanPrompt, history, liveContext: (String(liveCtx || '').slice(0, 8000) + digestBlk).slice(0, 9400) })
+        body: JSON.stringify(reqBody)
       });
       const data = await resp.json().catch(() => ({}));
       if (resp.ok && data && data.ok && String(data.text || '').trim()) {
         const outTxt = scrub(String(data.text).replace(/\[\[UI_RULE:[^\]]*\]\]/g, '').trim());
-        window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: outTxt }] });
-        if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
+        if (!isSilentBark) {
+          window._inGameHansHistory.push({ role: 'user', parts: [{ text: cleanPrompt }] }, { role: 'model', parts: [{ text: outTxt }] });
+          if (window._inGameHansHistory.length > 16) window._inGameHansHistory = window._inGameHansHistory.slice(-16);
+        }
         return { ok: true, modelUsed: data.modelUsed || 'worker-guide', text: outTxt, wikiId: data.wikiId || null, wikiTitle: data.wikiTitle || null };
       }
       if (resp.status === 429 && data && data.error) {
@@ -8267,6 +8273,7 @@ async function callInGameHansGemini(userPrompt) {
       }
     } catch (e) {} finally { if (tid) clearTimeout(tid); }
   }
+  if (isSilentBark) return { ok: false, error: 'Bark fetch unavailable.' };
   if (window._rsPublicDevDigestObj && /\b(codebase|architecture|roadmap|how\s+many\s+(?:files|functions)|hans_dev_digest|file\s+count|function\s+count|recent\s+updates)\b/i.test(cleanPrompt)) {
     const d = window._rsPublicDevDigestObj;
     const t = d.totals || {};

@@ -105,7 +105,7 @@ function makePropMesh(arch, hTier, obj = {}) {
     g.add(floorG, roofG);
     addTo(floorG, new THREE.BoxGeometry(W + 0.45, 0.18, D + 0.45), mDark, 0, 0.09, 0, 0, 0, 0, 1, 1, 1, 0.024);
     addTo(floorG, new THREE.BoxGeometry(W - 0.12, 0.08, D - 0.12), (arch === 'pub' || obj.subKind === 'slayer_pub_megahall') ? mWood : mStone, 0, 0.20, 0, 0, 0, 0, 1, 1, 1, 0.016);
-    addTo(floorG, new THREE.BoxGeometry(Math.min(W * 0.36, isMega ? 9.6 : 3.6), 0.05, D * 0.78), mk(sp.rugHex, { map: _rugTex, crease: 0.52 }), 0, 0.25, 0.2, 0, 0, 0, 1, 1, 1, 0.012);
+    addTo(floorG, new THREE.BoxGeometry(Math.min(W * 0.36, isMega ? 9.6 : 3.6), 0.05, D * 0.78), mk(sp.rugHex, { map: _rugTex, crease: 0.52 }), 0, 0.268, 0.2, 0, 0, 0, 1, 1, 1, 0.012);
     addTo(floorG, new THREE.BoxGeometry(W, H, th), sp.wallM, 0, H * 0.5 + 0.16, -hD + th * 0.5, 0, 0, 0, 1, 1, 1, 0.026);
     addTo(floorG, new THREE.BoxGeometry(W + 0.16, 0.24, th + 0.16), mDark, 0, H + 0.24, -hD + th * 0.5, 0, 0, 0, 1, 1, 1, 0.020);
     [-1, 1].forEach(sx => {
@@ -975,8 +975,8 @@ function buildWalkInHallPart1Mesh(arch, kind, obj, api, mp, rig) { if (!api || !
   [[-27, -53], [-18, -50], [-25, -33]].forEach(([bx, bz]) => { boxW(g, 4.8, 0.52, 3.2, M.rugRose, bx, 0.48, bz, 0, 0, 0, 0.018); boxW(g, 5.0, 2.45, 0.28, M.mahogany, bx, 1.42, bz - 1.55, 0, 0, 0, 0.016); rig.addG(g, new THREE.OctahedronGeometry(0.34, 0), M.glRuby, bx, 2.35, bz - 1.35, 0, 0, 0, 1, 1.3, 1, 0.014); });
   boxW(g, 5.4, 1.08, 1.25, M.mahogany, 6.0, 0.76, -34.0, 0, 0, 0, 0.020); boxW(g, 5.6, 0.16, 1.42, M.gold, 6.0, 1.36, -34.0, 0, 0, 0, 0.016);
   [-42, -26, -12].forEach(rz => { rig.addG(g, new THREE.CylinderGeometry(0.10, 0.16, 1.15, 7), M.gold, -5.5, 0.78, rz, 0, 0, 0, 1, 1, 1, 0.012); rig.addG(g, new THREE.OctahedronGeometry(0.24, 0), M.glGold, -5.5, 1.52, rz, 0, 0, 0, 1, 1.25, 1, 0.012); });
-  } else if (isBank) { buildShell(M.ashlar, M.ivory, M.darkStone, M.rfBank, 2.35, null); boxW(g, 3.2, 0.06, hD + 1.2, M.rugCrimson, 0, 0.24, hD * 0.42, 0, 0, 0, 0.010);
-  boxW(g, 3.44, 0.07, hD + 1.44, M.gold, 0, 0.235, hD * 0.42, 0, 0, 0, 0.008);
+  } else if (isBank) { buildShell(M.ashlar, M.ivory, M.darkStone, M.rfBank, 2.35, null); boxW(g, 3.2, 0.04, hD + 1.2, M.rugCrimson, 0, 0.285, hD * 0.42, 0, 0, 0, 0.010);
+  boxW(g, 3.44, 0.04, hD + 1.44, M.gold, 0, 0.262, hD * 0.42, 0, 0, 0, 0.008);
   const cntW = W - 4.4; boxW(g, cntW, 1.12, 0.92, M.mahogany, 0.75, 0.76, -1.55, 0, 0, 0, 0.018); boxW(g, cntW + 0.24, 0.14, 1.12, M.ivory, 0.75, 1.38, -1.55, 0, 0, 0, 0.014);
   for (let b = -cntW * 0.44; b <= cntW * 0.45; b += 0.62) rig.addG(g, new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6), M.brass, 0.75 + b, 2.12, -1.55, 0, 0, 0, 1, 1, 1, 0.008);
   rig.addG(g, new THREE.CylinderGeometry(1.52, 1.52, 0.62, 16), M.iron, 0, 1.88, -hD + 0.62, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.022); rig.addG(g, new THREE.CylinderGeometry(1.22, 1.22, 0.68, 16), M.steel, 0, 1.88, -hD + 0.68, Math.PI * 0.5, 0, 0, 1, 1, 1, 0.018);

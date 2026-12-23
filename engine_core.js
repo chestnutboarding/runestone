@@ -270,6 +270,10 @@ const state = {
     }
   },
 
+  // Reputation & NPC Disposition
+  reputation: 0,
+  npcDisposition: {},
+
   // Currencies & Dusts
   gold: 48500,
   escrowGold: 12000,
@@ -1674,6 +1678,15 @@ function getRoomOtherPlayers() {
       mkNpc('seraphina', 'Madame Seraphina', 'Mistress of the Lodge Suites', 48.5, 109.2, '#e879f9', 'highelf', 'female', 'magic', { svcLbl: 'Sovereign Boudoir (+15% HP & +5% Ward 24h • 500k GP)', svcAct: 'velvet:tier_imperial' }),
       mkNpc('vivienne', 'Croupier Vivienne', 'Slayer Lodge Roulette Dealer', 49.5, 95.0, '#fde047', 'darkelf', 'female', 'ranged', { svcLbl: 'Play Slayer Lodge Roulette', svcAct: 'roulette' })
     );
+    const hansRoute = [[50.0, 56.0], [50.0, 68.0], [62.0, 68.0], [68.0, 64.0], [58.0, 60.0]];
+    const hansSegMs = 11000, hansPauseMs = 3000, hansStepMs = hansSegMs + hansPauseMs;
+    const hansCycleMs = hansRoute.length * hansStepMs, hansMod = now % hansCycleMs;
+    const hansIdx = Math.floor(hansMod / hansStepMs), hansLocal = hansMod % hansStepMs;
+    const hansA = hansRoute[hansIdx], hansB = hansRoute[(hansIdx + 1) % hansRoute.length];
+    const hansT = hansLocal < hansSegMs ? (hansLocal / hansSegMs) : 1;
+    const hansGx = +(hansA[0] + (hansB[0] - hansA[0]) * hansT).toFixed(2);
+    const hansGy = +(hansA[1] + (hansB[1] - hansA[1]) * hansT).toFixed(2);
+    baseList.push(mkNpc('hans', 'Hans', 'Wandering Retainer', hansGx, hansGy, '#cbd5e1', 'imperial', 'male', 'melee', { svcLbl: 'Ask Hans (In-Game Chat)', svcAct: 'hans_chat' }));
   } else if (effMode === 'home') {
     const curReach = state.stage.estateBiome || state.stage.kingdomId || state.identity?.biome || 'whitecrag';
     const rLayout = window.FIVE_REACHES_LAYOUTS?.[curReach];
@@ -6827,14 +6840,15 @@ window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx
     const sY = typeof window.getRS25DSurfaceY === 'function' ? window.getRS25DSurfaceY(gx, gy) : 0;
     const v = window._rsHitV || (window._rsHitV = new THREE.Vector3());
     const useExactBox = halfZ > 0;
-    const hw = useExactBox ? Math.max(0.25, halfW) : Math.max(0.16, halfW * 0.58);
-    const hh = useExactBox ? Math.max(0.25, heightY) : Math.max(0.18, heightY * 0.88);
-    const hz = useExactBox ? Math.max(0.25, halfZ) : hw * 0.78;
-    const pts = useExactBox
-      ? [[wp.x - hw, sY + 0.06, wp.z - hz], [wp.x + hw, sY + 0.06, wp.z - hz], [wp.x - hw, sY + 0.06, wp.z + hz], [wp.x + hw, sY + 0.06, wp.z + hz], [wp.x - hw, sY + hh, wp.z - hz], [wp.x + hw, sY + hh, wp.z - hz], [wp.x - hw, sY + hh, wp.z + hz], [wp.x + hw, sY + hh, wp.z + hz]]
-      : (hh <= 0.65
-        ? [[wp.x - hw, sY + 0.06, wp.z], [wp.x + hw, sY + 0.06, wp.z], [wp.x, sY + 0.06, wp.z - hz], [wp.x, sY + 0.06, wp.z + hz], [wp.x, sY + hh, wp.z]]
-        : [[wp.x, sY + 0.05, wp.z], [wp.x, sY + hh, wp.z], [wp.x - hw, sY + hh * 0.48, wp.z], [wp.x + hw, sY + hh * 0.48, wp.z], [wp.x, sY + hh * 0.48, wp.z + hz * 0.45], [wp.x, sY + hh * 0.48, wp.z - hz * 0.45]]);
+    const hw = Math.max(0.24, halfW);
+    const hh = Math.max(0.24, heightY);
+    const hz = useExactBox ? Math.max(0.24, halfZ) : Math.max(0.24, halfW * 0.85);
+    const pts = [
+      [wp.x - hw, sY + 0.04, wp.z - hz], [wp.x + hw, sY + 0.04, wp.z - hz],
+      [wp.x - hw, sY + 0.04, wp.z + hz], [wp.x + hw, sY + 0.04, wp.z + hz],
+      [wp.x - hw, sY + hh, wp.z - hz], [wp.x + hw, sY + hh, wp.z - hz],
+      [wp.x - hw, sY + hh, wp.z + hz], [wp.x + hw, sY + hh, wp.z + hz]
+    ];
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, valid = 0;
     for (let i = 0; i < pts.length; i++) {
       v.set(pts[i][0], pts[i][1], pts[i][2]).project(api3d.camera);
@@ -6845,8 +6859,7 @@ window.hitTestStageEntity3D = function hitTestStageEntity3D(clientX, clientY, gx
       valid++;
     }
     if (valid < 2) return false;
-    const effPad = padPx > 0 ? Math.min(1, padPx) : 0;
-    return rawMx >= minX - effPad && rawMx <= maxX + effPad && rawMy >= minY - effPad && rawMy <= maxY + effPad;
+    return rawMx >= minX && rawMx <= maxX && rawMy >= minY && rawMy <= maxY;
   }
   const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
   const zoom = Math.max(0.55, Math.min(2.25, state?.stage?.zoom || 1.0));
@@ -17602,12 +17615,16 @@ function flushTownPropsUpToY(curY) {
       for (let i = window._rsClickReticles.length - 1; i >= 0; i--) {
         const rc = window._rsClickReticles[i], t = (now - rc.startMs) / Math.max(1, rc.durationMs);
         if (t >= 1) { window._rsClickReticles.splice(i, 1); continue; }
-        const sp = tileToScreen(rc.gx, rc.gy), sz = rc.isGroundWalk ? (6 - t * 2) : (8 + Math.sin(t * Math.PI) * 3);
-        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - t);
-        ctx.strokeStyle = rc.isGroundWalk ? '#fde047' : '#ef4444'; ctx.lineWidth = rc.isGroundWalk ? 2 : 2.5;
-        ctx.beginPath(); ctx.moveTo(sp.x - sz, sp.y - sz); ctx.lineTo(sp.x + sz, sp.y + sz); ctx.moveTo(sp.x + sz, sp.y - sz); ctx.lineTo(sp.x - sz, sp.y + sz); ctx.stroke();
-        if (!rc.isGroundWalk) {
-          ctx.strokeStyle = rc.color || '#f59e0b'; ctx.lineWidth = 1.8;
+        const sp = tileToScreen(rc.gx, rc.gy), sz = rc.isGroundWalk ? (8 - t * 2.5) : (9 + Math.sin(t * Math.PI) * 2.8);
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - t * 0.92); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sp.x - sz, sp.y - sz); ctx.lineTo(sp.x + sz, sp.y + sz); ctx.moveTo(sp.x + sz, sp.y - sz); ctx.lineTo(sp.x - sz, sp.y + sz);
+        ctx.strokeStyle = '#060408'; ctx.lineWidth = rc.isGroundWalk ? 4.6 : 5.2; ctx.stroke();
+        ctx.strokeStyle = rc.isGroundWalk ? '#fde047' : '#ef4444'; ctx.lineWidth = rc.isGroundWalk ? 2.2 : 2.6; ctx.stroke();
+        if (rc.isGroundWalk) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 1, 6 + t * 12, 3 + t * 6, 0, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.strokeStyle = rc.color || '#ef4444'; ctx.lineWidth = 1.8;
           ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2, 12 + t * 22, 6 + t * 11, 0, 0, Math.PI * 2); ctx.stroke();
           if (rc.label) {
             ctx.font = 'bold 9.5px "JetBrains Mono", monospace'; ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2.5; ctx.textAlign = 'center';
@@ -20204,7 +20221,7 @@ function tickCalderonColosseumAndGallery() {
       const mx = canvas.width * 0.50 + (rawMx * scaleX - canvas.width * 0.50) / zoom, my = canvas.height * 0.54 + (rawMy * scaleY - canvas.height * 0.54) / zoom, coords = screenToGridCoords(rawMx * scaleX, rawMy * scaleY);
       if (state.stage.mode === 'crypt' || (state.stage.mode === 'guild' && state.stage.guildId === 'dark_brethren')) {
         if (match3dOr2d(rect, rawMx, rawMy, mx, my, coords, 10.5, 14.5, 46, 1.8)) {
-          e.stopImmediatePropagation(); window.queueWalkToOverworldInteractive(10.5, 14.5, 'enter_calderon', 'calderon', { spawnX: 43.5, spawnY: 44.5 }); return;
+          e.stopImmediatePropagation(); window.queueWalkToOverworldInteractive(10.5, 14.5, 'enter_calderon', 'calderon', { spawnX: 48.5, spawnY: 36.0 }); return;
         }
         const hitShrine = (typeof getDarkBrethrenPrinceShrines === 'function' ? getDarkBrethrenPrinceShrines() : []).find(sh => match3dOr2d(rect, rawMx, rawMy, mx, my, coords, sh.gx, sh.gy, 38, 1.35));
         if (hitShrine) { e.stopImmediatePropagation(); interactDarkBrethrenPrinceShrine(hitShrine.covId); return; }
@@ -20793,7 +20810,7 @@ function ensureSocialHiscoresAndUiState() {
           if (mob) { spawnInteractableClickFeedback(mob.gx, mob.gy, mob.shortName || mob.name, '#ef4444', false); return; }
         }
         const pt = state.stage.playerTile;
-        if (pt && typeof pt.tx === 'number' && Math.hypot(pt.tx - pt.x, pt.ty - pt.y) > 0.25) spawnInteractableClickFeedback(pt.tx, pt.ty, '', '#fde047', true);
+        if (pt && typeof pt.tx === 'number' && Math.hypot(pt.tx - pt.x, pt.ty - pt.y) > 0.08) spawnInteractableClickFeedback(pt.tx, pt.ty, '', '#fde047', true);
       });
     }, false);
   }
@@ -20893,6 +20910,7 @@ function pickpocketStagePlayer(playerName) {
   const mySp = tileToScreen(pt.x, pt.y), tgSp = tileToScreen(partner.gx, partner.gy);
   if (Math.random() > chance) {
     state._pickpocketStunUntilMs = now + 3000; pState.cooldownsByTarget[tKey] = now + 15 * 60 * 1000;
+    if (typeof adjustPlayerReputation === 'function') adjustPlayerReputation(-4);
     const curHp = Number.isFinite(Number(state.combat?.hp)) ? Number(state.combat.hp) : 10;
     const maxHp = Number.isFinite(Number(state.combat?.maxHp)) ? Number(state.combat.maxHp) : 100;
     const slap = Math.max(0, Math.min(Math.max(0, curHp - 1), Math.max(1, Math.round(maxHp * 0.05))));
@@ -20910,6 +20928,7 @@ function pickpocketStagePlayer(playerName) {
   grantSkillXp('thieving', 40 + thvLvl * 4);
   if (Math.random() < 0.35 && typeof routeSecondaryDropToBag === 'function') routeSecondaryDropToBag('wyrmScaleDust', 1);
   if (!state.pvpStats) state.pvpStats = {};
+  if (typeof adjustPlayerReputation === 'function') adjustPlayerReputation(-2);
   state.pvpStats.pvpPickpockets = (Number(state.pvpStats.pvpPickpockets) || 0) + 1;
   state.pvpStats.pvpPickpocketGold = (Number(state.pvpStats.pvpPickpocketGold) || 0) + gpHaul;
   spawnSplat(tgSp.x, tgSp.y - 32, `🗝️ +${gpHaul} GP`, '#c084fc', true, 'heal');
@@ -21262,8 +21281,222 @@ function register25DObstacleList(mapId, items, lazyCellFn, targetStoreName) {
       return (!Number.isFinite(cx) || !Number.isFinite(cy)) ? undefined : (target[prop] = lazyCellFn(cx, cy) || []);
     }
   }) : rawBuckets;
-  window[storeKey][mapId] = { buckets, count: list.length };
+  window[storeKey][mapId] = { buckets, count: list.length, items: list };
+  const colReg = window.RS25D_COLLISION_REGISTRY || (window.RS25D_COLLISION_REGISTRY = {});
+  const mapReg = colReg[mapId] || (colReg[mapId] = {});
+  mapReg[storeKey] = { count: list.length, updatedAt: Date.now() };
+  if (!(window.RS25D_OBJECT_INDEX instanceof Map)) {
+    const prevObj = window.RS25D_OBJECT_INDEX;
+    const nextMap = new Map();
+    if (prevObj && typeof prevObj === 'object') {
+      Object.keys(prevObj).forEach((k) => nextMap.set(k, prevObj[k]));
+    }
+    window.RS25D_OBJECT_INDEX = nextMap;
+  }
+  const objIdx = window.RS25D_OBJECT_INDEX;
+  const defRole = storeKey === '_rs25dMapWallsByMap' ? 'wall' : 'obstacle';
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!it || !Number.isFinite(it.gx) || !Number.isFinite(it.gy)) continue;
+    const role = String(it.role || defRole);
+    const key = `${mapId}|${role}|${Math.round(it.gx)}|${Math.round(it.gy)}`;
+    const prev = objIdx.get(key);
+    if (!prev || (!prev.specId && !prev.fn)) {
+      objIdx.set(key, {
+        mapId,
+        zone: String(it.zone || mapId),
+        role,
+        gx: Number(it.gx.toFixed(2)),
+        gy: Number(it.gy.toFixed(2)),
+        shape: it.shape || 'circle',
+        source: storeKey,
+        owner: String(it.owner || defRole),
+        specId: String(it.specId || ''),
+        file: String(it.file || (storeKey === '_rs25dMapWallsByMap' ? 'world_25d/world_25d_map.js' : 'world_25d/world_25d_props.js')),
+        fn: String(it.fn || 'register25DObstacleList')
+      });
+    }
+  }
+  window.getRS25DRegisteredObstacles = (mId) => {
+    const raw = String(mId || '');
+    const base = raw.includes('|') ? (raw.split('|')[1] || raw) : raw;
+    const p = window._rs25dObstaclesByMap?.[raw]?.items || window._rs25dObstaclesByMap?.[base]?.items || [];
+    const w = window._rs25dMapWallsByMap?.[raw]?.items || window._rs25dMapWallsByMap?.[base]?.items || [];
+    return p.concat(w);
+  };
 }
+
+const NPC_SOCIAL_PROFILES = {
+  aldric: { role: 'banker', tone: 'formal', bias: 'good', baseDisp: 15 },
+  vaelen: { role: 'prelate', tone: 'solemn', bias: 'good', baseDisp: 12 },
+  kaelen: { role: 'slayer', tone: 'gruff', bias: 'pragmatic', baseDisp: 18 },
+  malygos: { role: 'alchemist', tone: 'cryptic', bias: 'evil', baseDisp: 16 },
+  gormund: { role: 'barkeep', tone: 'blunt', bias: 'neutral', baseDisp: 22 },
+  vane: { role: 'scout', tone: 'sharp', bias: 'pragmatic', baseDisp: 15 },
+  lyra: { role: 'hostess', tone: 'velvet', bias: 'neutral', baseDisp: 20 },
+  camilla: { role: 'hostess', tone: 'velvet', bias: 'neutral', baseDisp: 20 },
+  seraphina: { role: 'mistress', tone: 'cool', bias: 'pragmatic', baseDisp: 14 },
+  vivienne: { role: 'croupier', tone: 'sly', bias: 'evil', baseDisp: 18 },
+  borin: { role: 'barkeep', tone: 'gruff', bias: 'good', baseDisp: 18 },
+  elowen: { role: 'innkeeper', tone: 'calm', bias: 'good', baseDisp: 18 },
+  soren: { role: 'hearthkeeper', tone: 'stoic', bias: 'neutral', baseDisp: 16 },
+  barnaby: { role: 'sailor', tone: 'salt', bias: 'pragmatic', baseDisp: 18 },
+  nyx: { role: 'fence', tone: 'sly', bias: 'evil', baseDisp: 14 },
+  hans: { role: 'retainer', tone: 'weathered', bias: 'pragmatic', baseDisp: 15 }
+};
+
+function ensureNpcSocialState() {
+  if (typeof state.reputation !== 'number' || !Number.isFinite(state.reputation)) state.reputation = 0;
+  state.reputation = Math.max(-100, Math.min(100, Math.round(state.reputation)));
+  if (!state.npcDisposition || typeof state.npcDisposition !== 'object') state.npcDisposition = {};
+  if (!window._rsNpcOverheadBarks) window._rsNpcOverheadBarks = {};
+  if (!window._rsNpcBarkCooldowns) window._rsNpcBarkCooldowns = {};
+  if (!window._rsNpcBarkCache) window._rsNpcBarkCache = {};
+  if (!window._rsNpcBarkFetchTs) window._rsNpcBarkFetchTs = {};
+  return state;
+}
+
+function getNpcPersonality(npcId) {
+  const k = String(npcId || '').toLowerCase();
+  if (NPC_SOCIAL_PROFILES[k]) return NPC_SOCIAL_PROFILES[k];
+  if (k.startsWith('guild_dark_brethren')) return { role: 'assassin', tone: 'cryptic', bias: 'evil', baseDisp: 12 };
+  if (k.startsWith('guild_thieves')) return { role: 'fence', tone: 'sly', bias: 'evil', baseDisp: 14 };
+  if (k.startsWith('guild_')) return { role: 'guildmaster', tone: 'stoic', bias: 'pragmatic', baseDisp: 16 };
+  return { role: 'steward', tone: 'blunt', bias: 'neutral', baseDisp: 15 };
+}
+
+function getNpcDisposition(npcId) {
+  ensureNpcSocialState();
+  const k = String(npcId || '').toLowerCase();
+  const p = getNpcPersonality(k);
+  const v = state.npcDisposition[k];
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    state.npcDisposition[k] = p.baseDisp;
+    return p.baseDisp;
+  }
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function adjustNpcDisposition(npcId, delta) {
+  ensureNpcSocialState();
+  const k = String(npcId || '').toLowerCase();
+  const next = Math.max(0, Math.min(100, Math.round(getNpcDisposition(k) + (Number(delta) || 0))));
+  state.npcDisposition[k] = next;
+  return next;
+}
+
+function adjustPlayerReputation(delta) {
+  ensureNpcSocialState();
+  const d = Number(delta) || 0;
+  if (!d) return state.reputation;
+  state.reputation = Math.max(-100, Math.min(100, Math.round(state.reputation + d)));
+  Object.keys(NPC_SOCIAL_PROFILES).forEach((id) => {
+    const b = NPC_SOCIAL_PROFILES[id].bias;
+    const shift = b === 'good' ? Math.round(d * 0.45) : (b === 'evil' ? Math.round(-d * 0.45) : 0);
+    if (shift) adjustNpcDisposition(id, shift);
+  });
+  return state.reputation;
+}
+
+function getReputationTier(rep) {
+  const r = Number.isFinite(rep) ? rep : (state.reputation || 0);
+  if (r <= -55) return 'infamous';
+  if (r <= -15) return 'shady';
+  if (r >= 55) return 'renowned';
+  if (r >= 15) return 'respected';
+  return 'unknown';
+}
+
+function getDispositionTier(disp) {
+  const d = Number.isFinite(disp) ? disp : 15;
+  if (d < 15) return 'cold';
+  if (d < 35) return 'wary';
+  if (d < 60) return 'neutral';
+  if (d < 82) return 'warm';
+  return 'trusted';
+}
+
+function maybeQueueAiNpcBarks(npc, dispTier, repTier) {
+  const k = String(npc?.npcId || npc?.name || '').toLowerCase();
+  const now = Date.now();
+  if (!k || window._rsNpcBarkFetchInFlight || typeof window.callInGameHansGemini !== 'function') return;
+  if ((window._rsNpcBarkFetchTs[k] || 0) > now - 600000) return;
+  window._rsNpcBarkFetchTs[k] = now;
+  window._rsNpcBarkFetchInFlight = true;
+  const p = getNpcPersonality(k);
+  const prompt = `Write exactly 3 short passive overhead remarks (max 9 words each, separated by |||) that ${npc.name || k} (${p.role}, ${p.tone}, bias:${p.bias}) mutters as a player walks past. Player rep:${repTier}. Attitude:${dispTier}. Never state attitude or numbers directly. Grimdark tone, no quotes.`;
+  window.callInGameHansGemini(prompt, { silentBark: true }).then((res) => {
+    if (res && res.ok && res.text) {
+      const lines = String(res.text).split('|||').map(s => s.replace(/["*\r\n]+/g, ' ').trim()).filter(s => s.length >= 6 && s.length <= 72);
+      if (lines.length) window._rsNpcBarkCache[k] = lines.slice(0, 4);
+    }
+  }).catch((e) => { void e; }).finally(() => { window._rsNpcBarkFetchInFlight = false; });
+}
+
+function generateProceduralNpcBark(npcId) {
+  const p = getNpcPersonality(npcId);
+  const dt = getDispositionTier(getNpcDisposition(npcId));
+  const rt = getReputationTier(state.reputation);
+  const cached = window._rsNpcBarkCache?.[String(npcId || '').toLowerCase()];
+  if (Array.isArray(cached) && cached.length) {
+    return cached.shift();
+  }
+  const openers = {
+    cold: ['Keep moving.', 'Hands where I see them.', 'Not here.', 'Save your breath.'],
+    wary: ['Watch your step.', 'Trouble walks light.', 'State it or leave.', 'Mind the cobbles.'],
+    neutral: ['Long road ahead.', 'Still breathing, then.', 'Quiet enough today.', 'Another crater delver.'],
+    warm: ['Good to see a steady face.', 'Safe roads so far?', 'Word travels fast here.', 'Fair wind to you.'],
+    trusted: ['Doors stay open for you.', 'Glad you held the line.', 'Rare to trust someone here.', 'Take care out there.']
+  };
+  const repCoda = {
+    infamous: ['People lock their shutters.', 'Ash follows that name.', 'Blood clings to boots.'],
+    shady: ['Rumors cling tight.', 'Watch who listens.', 'Coins hide most sins.'],
+    unknown: ['Hardly know the face.', 'Name means little yet.', 'Still new stone.'],
+    respected: ['Heard decent things.', 'Folk talk kinder now.', 'Earned some breathing room.'],
+    renowned: ['Even the guards nod.', 'Hard to walk quiet now.', 'Your name carries weight.']
+  };
+  const roleTag = {
+    banker: 'Vault stays sealed.', prelate: 'Light sees plain.', slayer: 'Blade tells true.',
+    alchemist: 'Marrow remembers.', barkeep: 'Tabs stay paid.', fence: 'No names spoken.',
+    croupier: 'Odds never blink.', retainer: 'Stones remember.', scout: 'Gates shift soon.'
+  };
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const roll = Math.random();
+  if (roll < 0.45) return pick(openers[dt] || openers.wary);
+  if (roll < 0.80) return pick(repCoda[rt] || repCoda.unknown);
+  return roleTag[p.role] || pick(openers[dt] || openers.wary);
+}
+
+function tickNpcProximityBarks() {
+  ensureNpcSocialState();
+  const pt = state?.stage?.playerTile;
+  if (!pt || typeof getRoomOtherPlayers !== 'function') return;
+  const now = Date.now(), npcs = getRoomOtherPlayers().filter(p => p && p.isNpc);
+  for (let i = 0; i < npcs.length; i++) {
+    const npc = npcs[i], k = String(npc.npcId || npc.name || '').toLowerCase();
+    if (!k) continue;
+    const dist = Math.hypot((npc.gx || 0) - pt.x, (npc.gy || 0) - pt.y);
+    if (dist > 3.2) continue;
+    if ((window._rsNpcBarkCooldowns[k] || 0) > now) continue;
+    window._rsNpcBarkCooldowns[k] = now + 55000 + Math.floor(Math.random() * 25000);
+    if (Math.random() > 0.28) continue;
+    const dt = getDispositionTier(getNpcDisposition(k)), rt = getReputationTier(state.reputation);
+    const barkObj = { text: generateProceduralNpcBark(k), expiresAt: now + 5200 };
+    const nameKey = String(npc.name || '').replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase();
+    window._rsNpcOverheadBarks[k] = barkObj;
+    if (nameKey && nameKey !== k) window._rsNpcOverheadBarks[nameKey] = barkObj;
+    if (!window._rsNpcBarkCache[k] || !window._rsNpcBarkCache[k].length) maybeQueueAiNpcBarks(npc, dt, rt);
+  }
+}
+
+window.ensureNpcSocialState = ensureNpcSocialState;
+window.getNpcPersonality = getNpcPersonality;
+window.getNpcDisposition = getNpcDisposition;
+window.adjustNpcDisposition = adjustNpcDisposition;
+window.adjustPlayerReputation = adjustPlayerReputation;
+window.getReputationTier = getReputationTier;
+window.getDispositionTier = getDispositionTier;
+window.tickNpcProximityBarks = tickNpcProximityBarks;
 
 function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0, immediate = false) {
   window.openTownNpcDialogueModal = openTownNpcDialogueModal; window.handleTownNpcDialogueAction = handleTownNpcDialogueAction;
@@ -21293,7 +21526,8 @@ function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0, immediate = false)
     elowen: { title: 'The Briar-Bow Inn (Seerwood)', greet: 'Rest beneath the living rafters, ranger. Our scouts track every active rift and Dawn Wayshrine across The Outer Marches.', topics: [['Heartwood Fletching Bench', 'Use the Fletching Bench outside to open Bag Artisan Mode with Seerwood Archery Haste!']] },
     soren: { title: 'The Rime-Hearth Tavern (Frosthold)', greet: 'Warm your hands by the sapphire flame while our astrolabe charts active rifts in The Outer Marches.', topics: [['Astral Runecrafting Conduit', 'Click the Runecrafting Conduit outside to infuse and condense Magic Stones in your Bag!']] },
     barnaby: { title: "The Salted Kraken Tavern (Mariner's Port)", greet: 'Fresh off the southern quay! Grind T1-T4 catches into Fish Spice (+12% cooking save) or brew potions right in Bag Artisan Mode.', topics: [['Smokehouse & Spice Prep', 'Click below or use the Wharf Smokehouse outside to jump straight into Bag Cooking & Herblist!']] },
-    nyx: { title: "The Black Flagon Smuggler's Den (Riftway)", greet: 'Keep your hood low, corsair. Trade swept Market arbitrage lots at our Fence or let me wipe any pickpocket heat off your name.', topics: [['Riftway Fence & Heat Wipe', 'Opening the Contraband Fence here also clears any active pickpocket stun immediately!']] }
+    nyx: { title: "The Black Flagon Smuggler's Den (Riftway)", greet: 'Keep your hood low, corsair. Trade swept Market arbitrage lots at our Fence or let me wipe any pickpocket heat off your name.', topics: [['Riftway Fence & Heat Wipe', 'Opening the Contraband Fence here also clears any active pickpocket stun immediately!']] },
+    hans: { title: 'Calderon Roads', greet: 'Still walking the stones. Ask what you need, keep it brief.', topics: [['Past Work', 'Used to keep the grounds for some old Duke. Slit his throat and left the coat behind. Don\'t ask twice.'], ['The Crater', 'Every greenhorn stares down the pit like it owes them a living. Stock food, check your bag, and stay off the wrong end of a gate.']] }
   };
   let info = LORE[npc.npcId];
   const gObjNpc = npc.guildId && typeof GUILDS_DATA !== 'undefined' ? GUILDS_DATA.find(g => g.id === npc.guildId) : null;
@@ -21311,6 +21545,19 @@ function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0, immediate = false)
     };
   }
   if (!info) info = { title: npc.role || 'Realm Steward', greet: `${npc.name} greets you.`, topics: [['Crucible Guidance', 'Hone your stones, rites, and prayers before descending deeper into Akaros Crater.']] };
+  const npcSocialKey = String(npc.npcId || npc.name || '').toLowerCase();
+  if (!window._rsNpcTalkCd) window._rsNpcTalkCd = {};
+  if (topicIdx === 0 && Date.now() - (window._rsNpcTalkCd[npcSocialKey] || 0) > 60000) {
+    window._rsNpcTalkCd[npcSocialKey] = Date.now();
+    if (typeof adjustNpcDisposition === 'function') adjustNpcDisposition(npcSocialKey, 1);
+  }
+  const npcDisp = typeof getNpcDisposition === 'function' ? getNpcDisposition(npcSocialKey) : 20;
+  const npcDispTier = typeof getDispositionTier === 'function' ? getDispositionTier(npcDisp) : 'wary';
+  const repVal = typeof state.reputation === 'number' ? state.reputation : 0;
+  const repTier = typeof getReputationTier === 'function' ? getReputationTier(repVal) : 'unknown';
+  const dispTonePre = npcDisp >= 75 ? 'Ah, good to see you again. ' : (npcDisp < 15 ? 'Keep your hands where I can see them. ' : '');
+  const dispTonePost = npcDisp >= 75 ? ' (Trusted: favored standing)' : (npcDisp < 15 ? ' (Wary: cold terms)' : '');
+  const tonedGreet = dispTonePre + info.greet;
   const tIdx = Math.max(0, Math.min(info.topics.length - 1, Number(topicIdx) || 0)), curTopic = info.topics[tIdx];
   let el = document.getElementById('rsNpcDialogueModal');
   if (!el) { el = document.createElement('div'); el.id = 'rsNpcDialogueModal'; el.className = 'fixed inset-0 z-[145] bg-black/75 flex items-center justify-center p-3 select-none'; el.onclick = (ev) => { if (ev.target === el) handleTownNpcDialogueAction('close', ''); }; document.body.appendChild(el); if (!window._rsNpcDialogueEscBound) { window._rsNpcDialogueEscBound = true; document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { const m = document.getElementById('rsNpcDialogueModal'); if (m && !m.classList.contains('hidden')) handleTownNpcDialogueAction('close', ''); } }); } }
@@ -21318,7 +21565,7 @@ function openTownNpcDialogueModal(npcKeyOrName, topicIdx = 0, immediate = false)
   const topicBtns = info.topics.map((tp, i) => `<button onclick="handleTownNpcDialogueAction('topic', '${i}')" class="px-2.5 py-1.5 rounded-sm border-2 border-[#060408] shadow-[2px_2px_0_#060408] text-left mono text-[11px] font-bold ${i === tIdx ? 'bg-amber-950/90 text-amber-200 border-[#ffff00]' : 'bg-[#14110e] text-stone-300 hover:border-amber-400'}">💬 ${tp[0]}</button>`).join('');
   const enlistBtn = (gObjNpc && !gEnrolled) ? `<button onclick="handleTownNpcDialogueAction('join_guild', '${gObjNpc.id}')" class="w-full sm:w-auto px-3.5 py-2 rounded-sm font-extrabold mono text-xs bg-amber-700 hover:bg-amber-600 border-2 border-[#060408] shadow-[2px_2px_0_#060408] text-white">🏛️ Enlist in ${gObjNpc.name}</button>` : '';
   const svcBtn = enlistBtn + (npc.svcAct && npc.svcAct !== 'talk' ? `<button onclick="handleTownNpcDialogueAction('service', '${npc.svcAct}')" class="w-full sm:w-auto px-3.5 py-2 rounded-sm font-extrabold mono text-xs bg-emerald-700 hover:bg-emerald-600 border-2 border-[#060408] shadow-[2px_2px_0_#060408] text-white">⚡ ${npc.svcLbl || 'Interact'}</button>` : '');
-  el.innerHTML = `<div class="w-full max-w-lg rounded-sm border-[3px] border-[#060408] bg-[#1a171c] shadow-[5px_5px_0_#060408] p-4 text-stone-100 space-y-3"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b-2 border-[#060408] pb-2"><div><div class="mono text-sm font-extrabold text-amber-300">${npc.name}</div><div class="mono text-[11px] text-stone-400">${npc.role || ''} • ${info.title}</div></div><button onclick="handleTownNpcDialogueAction('close', '')" class="self-end sm:self-auto px-2.5 py-0.5 text-xs mono rounded-sm bg-stone-800 hover:bg-rose-900 border-2 border-[#060408] shadow-[2px_2px_0_#060408]">✕</button></div><div class="bg-[#121015] border-2 border-[#060408] rounded-sm p-3 text-xs leading-relaxed text-stone-200"><p class="text-amber-100/95 italic mb-2">"${info.greet}"</p><div class="border-t-2 border-[#2c2620] pt-2 mt-2"><div class="mono text-[11px] font-bold text-amber-300 mb-1">${curTopic[0]}</div><p class="text-stone-300">${curTopic[1]}</p></div></div><div class="flex flex-wrap gap-1.5">${topicBtns}</div><div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">${svcBtn}<button onclick="handleTownNpcDialogueAction('close', '')" class="px-3.5 py-2 rounded-sm font-bold mono text-xs bg-stone-800 hover:bg-stone-700 border-2 border-[#060408] shadow-[2px_2px_0_#060408] text-stone-200">Farewell</button></div></div>`;
+  el.innerHTML = `<div class="w-full max-w-lg rounded-sm border-[3px] border-[#060408] bg-[#1a171c] shadow-[5px_5px_0_#060408] p-4 text-stone-100 space-y-3"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b-2 border-[#060408] pb-2"><div><div class="mono text-sm font-extrabold text-amber-300">${npc.name}</div><div class="mono text-[11px] text-stone-400">${npc.role || ''} • ${info.title}</div><div class="mono text-[10px] text-stone-400 mt-0.5">Disposition: <span class="text-amber-200 uppercase">${npcDispTier}</span> (${npcDisp}/100)${dispTonePost} • Rep: <span class="text-sky-200 uppercase">${repTier}</span> (${repVal})</div></div><button onclick="handleTownNpcDialogueAction('close', '')" class="self-end sm:self-auto px-2.5 py-0.5 text-xs mono rounded-sm bg-stone-800 hover:bg-rose-900 border-2 border-[#060408] shadow-[2px_2px_0_#060408]">✕</button></div><div class="bg-[#121015] border-2 border-[#060408] rounded-sm p-3 text-xs leading-relaxed text-stone-200"><p class="text-amber-100/95 italic mb-2">"${tonedGreet}"</p><div class="border-t-2 border-[#2c2620] pt-2 mt-2"><div class="mono text-[11px] font-bold text-amber-300 mb-1">${curTopic[0]}</div><p class="text-stone-300">${curTopic[1]}</p></div></div><div class="flex flex-wrap gap-1.5">${topicBtns}</div><div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">${svcBtn}<button onclick="handleTownNpcDialogueAction('close', '')" class="px-3.5 py-2 rounded-sm font-bold mono text-xs bg-stone-800 hover:bg-stone-700 border-2 border-[#060408] shadow-[2px_2px_0_#060408] text-stone-200">Farewell</button></div></div>`;
 }
 
 function handleTownNpcDialogueAction(action, val) {
@@ -21327,6 +21574,8 @@ function handleTownNpcDialogueAction(action, val) {
   if (action === 'topic') { openTownNpcDialogueModal(npc?.npcId || npc?.name, Number(val) || 0); return; }
   if (action === 'join_guild' && val) {
     if (typeof joinGuild === 'function') joinGuild(val);
+    if (typeof adjustNpcDisposition === 'function') adjustNpcDisposition(npc?.npcId || npc?.name || val, 8);
+    if (typeof adjustPlayerReputation === 'function') adjustPlayerReputation(3);
     openTownNpcDialogueModal(npc?.npcId || npc?.name, 0);
     return;
   }
@@ -21337,6 +21586,19 @@ function handleTownNpcDialogueAction(action, val) {
       else switchMainTab(tabId);
     };
     if (val === 'bank') { clickBankerNpcDirect(npc?.npcId || 'aldric'); return; }
+    if (val === 'hans_chat') {
+      if (!window._rsNpcActionCd) window._rsNpcActionCd = {};
+      if (Date.now() - (window._rsNpcActionCd.hans_chat || 0) > 60000) {
+        window._rsNpcActionCd.hans_chat = Date.now();
+        if (typeof adjustNpcDisposition === 'function') adjustNpcDisposition('hans', 2);
+      }
+      if (!state.classicUiMode && typeof switchMainTab === 'function') switchMainTab('chat');
+      setTimeout(() => {
+        const inp = document.getElementById('chatInput') || document.getElementById('classicChatInput') || document.querySelector('#classicBottomChatbox input[type="text"]');
+        if (inp) { inp.focus(); if (!inp.value.trim()) inp.value = 'Hans '; }
+      }, 60);
+      return;
+    }
     if (String(val || '').startsWith('velvet:')) { purchaseVelvetVeilVitalityBuff(String(val).slice(7)); return; }
     if (val === 'roulette') { openVelvetRouletteModal(1); return; }
     if (val === 'artisan_bag') { state.bagBankMode = false; state.bagArtisanMode = true; switchMainTab('bag'); showToast('⚒️ Opened 28-Slot Bag Artisan Mode!', 'border-amber-400'); }
@@ -21346,6 +21608,11 @@ function handleTownNpcDialogueAction(action, val) {
       if (state.combat && Number.isFinite(state.combat.maxHp) && state.combat.maxHp > 0) state.combat.hp = state.combat.maxHp;
       state._pickpocketStunUntilMs = 0;
       if (val === 'fence' && typeof window.openGuildNpcServiceModal === 'function') {
+        if (!window._rsNpcActionCd) window._rsNpcActionCd = {};
+        if (Date.now() - (window._rsNpcActionCd.fence || 0) > 60000) {
+          window._rsNpcActionCd.fence = Date.now();
+          if (typeof adjustPlayerReputation === 'function') adjustPlayerReputation(-3);
+        }
         window.openGuildNpcServiceModal('thieves', 'fence', npc?.name || 'Master Fence Talia');
         showToast('🏴‍☠️ Cleared pickpocket heat & opened The Riftway Fence!', 'border-purple-400');
       } else { openViewOrTab('market', 'market'); showToast('⚖️ Opened Calderon Market Offer Book!', 'border-amber-400'); }
@@ -21476,6 +21743,12 @@ function clickBankerNpcDirect(npcKey, immediate = false) {
       window.queueWalkToOverworldInteractive(bx, by, 'open_banker', npcKey);
       return;
     }
+  }
+  if (!window._rsNpcActionCd) window._rsNpcActionCd = {};
+  const bKey = String(npcKey || 'banker').toLowerCase();
+  if (Date.now() - (window._rsNpcActionCd['bank:' + bKey] || 0) > 45000) {
+    window._rsNpcActionCd['bank:' + bKey] = Date.now();
+    if (typeof adjustNpcDisposition === 'function') adjustNpcDisposition(bKey, 1);
   }
   state._inBankZone = typeof isPlayerAtBankZone === 'function' ? isPlayerAtBankZone() : false;
   if (state.classicUiMode) { state.classicViewportTab = 'bank'; renderActiveTab(); } else switchMainTab('bank');

@@ -372,12 +372,41 @@ if (typeof window.pushOverheadChat !== 'function') {
 
 function drawOverlayLabel(x, y, scale, primaryColor, label, subLabel, overheadPrayer) {
   if (typeof ctx === 'undefined' || !ctx) return;
+  const _nowMs = Date.now();
+  if (_nowMs - (drawOverlayLabel._lastBarkTick || 0) > 650 && typeof window.tickNpcProximityBarks === 'function') {
+    drawOverlayLabel._lastBarkTick = _nowMs;
+    window.tickNpcProximityBarks();
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.textAlign = 'center';
   const cw = (ctx.canvas && ctx.canvas.width) || 800;
   const ix = Math.round(x), topY = Math.max(18, Math.round(y - (subLabel ? 78 : 64) * (scale || 1)));
   if (overheadPrayer) { ctx.font = 'bold 14px sans-serif'; ctx.fillText(overheadPrayer, Math.max(12, Math.min(cw - 12, ix)), topY - 14); }
+  const barks = window._rsNpcOverheadBarks;
+  if (barks && label) {
+    const cleanLbl = String(label).replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase();
+    let bark = barks[cleanLbl];
+    if (!bark) {
+      const bKeys = Object.keys(barks);
+      for (let bi = 0; bi < bKeys.length; bi++) {
+        const bk = bKeys[bi];
+        if (bk && cleanLbl.includes(bk)) { bark = barks[bk]; break; }
+      }
+    }
+    if (bark && bark.expiresAt > _nowMs && bark.text) {
+      const bt = String(bark.text);
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      const btw = Math.ceil(ctx.measureText(bt).width) + 14;
+      const bbx = Math.max(6, Math.min(cw - btw - 6, ix - (btw >> 1)));
+      const bby = Math.max(4, topY - (overheadPrayer ? 44 : 30));
+      ctx.fillStyle = '#07050a'; ctx.fillRect(bbx + 2, bby + 2, btw, 17);
+      ctx.fillStyle = 'rgba(24,20,28,0.96)'; ctx.fillRect(bbx, bby, btw, 17);
+      ctx.strokeStyle = '#d4a446'; ctx.lineWidth = 1.5; ctx.strokeRect(bbx, bby, btw, 17);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(bt, bbx + (btw >> 1), bby + 12);
+    }
+  }
   if (label) {
     ctx.font = 'bold 10px "JetBrains Mono", monospace';
     const wc = drawOverlayLabel._wCache || (drawOverlayLabel._wCache = new Map());
